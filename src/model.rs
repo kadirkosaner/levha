@@ -58,7 +58,12 @@ impl Board {
         }
         let columns = board.projects[&id].column_order.clone();
         let specs = [
-            (columns[0], "Market listesini çıkar", "Süt, yumurta, ekmek ve domates.", 2),
+            (
+                columns[0],
+                "Market listesini çıkar",
+                "Süt, yumurta, ekmek ve domates.",
+                2,
+            ),
             (columns[0], "Perde boyunu ölç", "Salon penceresi.", 1),
             (columns[1], "Dolap kapağını sık", "Sol menteşe gevşek.", 0),
             (columns[2], "Antre ampulünü değiştir", "", 5),
@@ -235,11 +240,7 @@ impl Board {
                 created_at,
             },
         );
-        project
-            .columns
-            .get_mut(&column_id)?
-            .card_ids
-            .push(id);
+        project.columns.get_mut(&column_id)?.card_ids.push(id);
         Some(id)
     }
 
@@ -359,15 +360,20 @@ impl Board {
     }
 
     pub fn active(&self) -> Option<&Project> {
-        self.active_project_id
-            .and_then(|id| self.projects.get(&id))
+        self.active_project_id.and_then(|id| self.projects.get(&id))
     }
 
     pub fn card_count(project: &Project) -> usize {
         project
             .column_order
             .iter()
-            .map(|id| project.columns.get(id).map(|column| column.card_ids.len()).unwrap_or(0))
+            .map(|id| {
+                project
+                    .columns
+                    .get(id)
+                    .map(|column| column.card_ids.len())
+                    .unwrap_or(0)
+            })
             .sum()
     }
 
@@ -379,11 +385,15 @@ impl Board {
 }
 
 pub fn normalize(mut board: Board) -> Board {
-    board.project_order.retain(|id| board.projects.contains_key(id));
+    board
+        .project_order
+        .retain(|id| board.projects.contains_key(id));
     let mut max_id = 0_u64;
     for project in board.projects.values_mut() {
         max_id = max_id.max(project.id);
-        project.column_order.retain(|id| project.columns.contains_key(id));
+        project
+            .column_order
+            .retain(|id| project.columns.contains_key(id));
         if project.column_order.is_empty() {
             continue;
         }
@@ -404,7 +414,9 @@ pub fn normalize(mut board: Board) -> Board {
         project.id = *id;
         !project.column_order.is_empty() && !project.name.trim().is_empty()
     });
-    board.project_order.retain(|id| board.projects.contains_key(id));
+    board
+        .project_order
+        .retain(|id| board.projects.contains_key(id));
     if !board
         .active_project_id
         .is_some_and(|id| board.projects.contains_key(&id))
@@ -419,7 +431,11 @@ pub fn normalize(mut board: Board) -> Board {
 
 fn clean_title(value: &str, fallback: &str) -> String {
     let trimmed = trim_chars(value.trim(), MAX_TITLE);
-    if trimmed.is_empty() { fallback.to_owned() } else { trimmed }
+    if trimmed.is_empty() {
+        fallback.to_owned()
+    } else {
+        trimmed
+    }
 }
 
 fn trim_chars(value: &str, max: usize) -> String {
@@ -432,7 +448,10 @@ pub fn format_date(unix: i64) -> String {
     ];
     let (year, month, day) = civil_date(unix);
     let _ = year;
-    format!("{day} {}", MONTHS[(month.saturating_sub(1) as usize).min(11)])
+    format!(
+        "{day} {}",
+        MONTHS[(month.saturating_sub(1) as usize).min(11)]
+    )
 }
 
 fn civil_date(unix: i64) -> (i32, u32, u32) {

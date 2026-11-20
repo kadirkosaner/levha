@@ -4,7 +4,7 @@ Windows için proje tahtası. Tarayıcı yok: `Levha.exe` dosyasına çift tıkl
 
 Soldan bir proje seçilir veya yenisi oluşturulur. Her yeni proje üç sütunla başlar: Yapılacak, Sürüyor, Bitti. Sütunların arasındaki `+` ile araya yeni bir sütun eklenir. Kartlar sürüklenerek başka sütuna veya aynı sütunda başka bir sıraya taşınır.
 
-Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır.
+Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır. Soldaki **Ayarlar**’dan görünüm seçilir: Kağıt, Gece (koyu mod), Deniz ve Zeytin. Seçim aynı dosyada durur.
 
 ## Çalıştırma
 

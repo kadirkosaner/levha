@@ -3,6 +3,7 @@
 mod app;
 mod model;
 mod store;
+mod theme;
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
