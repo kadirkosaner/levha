@@ -2,9 +2,13 @@
 
 mod app;
 mod card_modal;
+mod command_palette;
 mod filter;
 mod history;
+mod i18n;
+mod icons;
 mod model;
+mod settings;
 mod store;
 mod theme;
 mod widgets;
