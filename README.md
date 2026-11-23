@@ -4,19 +4,23 @@ Windows için proje tahtası. Tarayıcı yok: `Levha.exe` dosyasına çift tıkl
 
 Soldan bir proje seçilir veya yenisi oluşturulur. Her yeni proje üç listeyle başlar: Yapılacak, Sürüyor, Bitti. Yeni liste en sağdaki **Liste ekle** kutusundan eklenir; bir listenin `...` menüsünden soluna veya sağına da liste açılabilir, liste sola-sağa taşınabilir. Kartlar sürüklenerek başka listeye veya aynı listede başka bir sıraya taşınır.
 
-Karta tıklayınca büyük kart penceresi açılır:
+Karta tıklayınca kart penceresi açılır:
 
-- **Etiketler:** Her projede altı hazır renkli etiket vardır (Kolay, Bekliyor, Önemli, Acil, Fikir, Bilgi). Adı ve rengi değiştirilebilir, yenisi eklenebilir.
-- **Son tarih:** Takvimden seçilir. Yaklaşınca sarı, geçince kırmızı, tamamlandı işaretlenince yeşil görünür.
-- **Kapak:** Kartın üstüne renkli bir şerit.
+- **Etiketler:** Her projede altı hazır etiket vardır (Kolay, Bekliyor, Önemli, Acil, Fikir, Bilgi). Kartta küçük renkli bir nokta ve adıyla görünür. Adı ve rengi değiştirilebilir, yenisi eklenebilir.
+- **Son tarih:** Takvimden seçilir. Yaklaşınca sarı, geçince kırmızı zeminle görünür; tamamlandı işaretlenince yeşil bir onay işareti olur.
+- **Kapak:** Kartın üstüne soluk renkli bir şerit.
 - **Yapılacaklar:** İşaretlenebilir maddeler; kartta `☑ 2/4` gibi ilerleme görünür.
 - **Açıklama** ve kartın hangi listede olduğu.
 
 Değişiklikler anında kaydedilir. Kart penceresi Esc ile, × ile ya da dışına tıklayınca kapanır.
 
-Her projenin tahtasına **Arka plan** düğmesinden renk geçişli bir arka plan seçilir. **Görünüm ve tema**’dan on temadan biri seçilir: Kağıt, Deniz, Zeytin, Lavanta, Gül, Kontrast ile koyu Gece, Lacivert, Orman ve Grafit.
+Tahtanın üstündeki arama kutusu (Ctrl+F) kart başlığında, açıklamada ve yapılacaklarda arar. **Filtre** etikete ya da son tarih durumuna göre süzer. Uymayan kartlar gizlenmez, soluklaşır.
 
-Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır; tema da aynı dosyada durur. Eski sürümün dosyaları olduğu gibi açılır.
+Arayüz sade tutuldu: renk yalnızca bir şey anlatınca görünür. **Görünüm ve tema**’dan dört tema seçilir: Açık, Kum, Koyu ve Grafit. Her projenin tahtasına **Zemin** düğmesinden hafif bir ton verilebilir (Düz, Taş, Sis, Kâğıt).
+
+Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır; tema da aynı dosyada durur. Eski sürümlerin dosyaları olduğu gibi açılır: eski on temanın her biri en yakın yeni temaya geçer, renk geçişli arka planlar düz zemine döner.
+
+Yazı tipi [Inter](https://rsms.me/inter/) (SIL Open Font License, `assets/Inter-LICENSE.txt`).
 
 ## Çalıştırma
 

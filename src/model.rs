@@ -7,8 +7,8 @@ pub const DEFAULT_COLUMNS: [&str; 3] = ["Yapılacak", "Sürüyor", "Bitti"];
 pub const MAX_COLUMNS: usize = 16;
 /// Number of label and cover colors; the colors themselves live in `theme::LABEL_COLORS`.
 pub const COLOR_COUNT: u8 = 10;
-/// Number of board backgrounds, including 0 for the theme's own paper.
-pub const BACKGROUND_COUNT: u8 = 9;
+/// Number of board grounds: Düz, Taş, Sis, Kâğıt. 0 is the theme's own board color.
+pub const BACKGROUND_COUNT: u8 = 4;
 pub const MAX_LABELS: usize = 20;
 pub const MAX_LABEL_NAME: usize = 30;
 pub const MAX_CHECK_ITEMS: usize = 50;
@@ -112,8 +112,10 @@ pub struct Project {
     pub sample: bool,
     #[serde(default = "default_labels")]
     pub labels: Vec<Label>,
+    /// The board ground. The old gradient `background` field is ignored on load,
+    /// so boards from the colorful version open on the plain ground.
     #[serde(default)]
-    pub background: u8,
+    pub ground: u8,
 }
 
 impl Project {
@@ -242,7 +244,7 @@ impl Board {
                 cards: BTreeMap::new(),
                 sample: false,
                 labels: default_labels(),
-                background: 0,
+                ground: 0,
             },
         );
         self.project_order.push(id);
@@ -469,15 +471,15 @@ impl Board {
         true
     }
 
-    pub fn set_background(&mut self, project_id: u64, background: u8) -> bool {
+    pub fn set_ground(&mut self, project_id: u64, ground: u8) -> bool {
         let Some(project) = self.projects.get_mut(&project_id) else {
             return false;
         };
-        let background = background.min(BACKGROUND_COUNT - 1);
-        if project.background == background {
+        let ground = ground.min(BACKGROUND_COUNT - 1);
+        if project.ground == ground {
             return false;
         }
-        project.background = background;
+        project.ground = ground;
         true
     }
 
@@ -641,7 +643,9 @@ pub fn normalize(mut board: Board) -> Board {
             label.color = label.color.min(COLOR_COUNT - 1);
             label.name = trim_chars(label.name.trim(), MAX_LABEL_NAME);
         }
-        project.background = project.background.min(BACKGROUND_COUNT - 1);
+        if project.ground >= BACKGROUND_COUNT {
+            project.ground = 0;
+        }
         for card in project.cards.values_mut() {
             let mut seen = std::collections::BTreeSet::new();
             card.labels

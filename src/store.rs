@@ -21,11 +21,11 @@ pub struct Loaded {
 /// Reads the board and the saved theme.
 /// A missing file comes back as the sample board, marked unsaved.
 /// An unreadable file is first moved aside, so the sample never overwrites it.
-/// Older files without a theme stay on Kağıt.
+/// Older files without a theme open on Açık; old theme names map to the new four (see ThemeId).
 pub fn load(path: &Path) -> Loaded {
     let fresh = |backup| Loaded {
         board: Board::sample(now_unix()),
-        theme: ThemeId::Kagit,
+        theme: ThemeId::default(),
         from_disk: false,
         backup,
     };
@@ -86,7 +86,7 @@ mod tests {
     use crate::model::Board;
 
     #[test]
-    fn an_older_file_without_a_theme_stays_on_paper() {
+    fn an_older_file_without_a_theme_opens_on_the_default() {
         let path = std::env::temp_dir().join(format!("levha-old-{}.json", std::process::id()));
         let mut board = Board::empty();
         board.add_project("Mutfak");
@@ -94,7 +94,7 @@ mod tests {
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.theme, ThemeId::Kagit);
+        assert_eq!(loaded.theme, ThemeId::Acik);
         assert_eq!(loaded.board.projects.len(), 1);
     }
 
@@ -103,16 +103,16 @@ mod tests {
         let path = std::env::temp_dir().join(format!("levha-theme-{}.json", std::process::id()));
         let mut board = Board::empty();
         board.add_project("Mutfak");
-        save(&path, &board, ThemeId::Gece).unwrap();
+        save(&path, &board, ThemeId::Grafit).unwrap();
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.theme, ThemeId::Gece);
+        assert_eq!(loaded.theme, ThemeId::Grafit);
         assert_eq!(loaded.board.active().unwrap().name, "Mutfak");
     }
 
     #[test]
-    fn an_unknown_theme_name_falls_back_to_paper() {
+    fn an_unknown_theme_name_falls_back_to_the_default() {
         let path =
             std::env::temp_dir().join(format!("levha-bad-theme-{}.json", std::process::id()));
         let board = Board::empty();
@@ -125,7 +125,7 @@ mod tests {
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.theme, ThemeId::Kagit);
+        assert_eq!(loaded.theme, ThemeId::Acik);
     }
 
     #[test]
@@ -141,7 +141,7 @@ mod tests {
         assert!(loaded.from_disk);
         let project = loaded.board.active().unwrap();
         assert_eq!(project.labels.len(), 6);
-        assert_eq!(project.background, 0);
+        assert_eq!(project.ground, 0);
         let card = &project.cards[&5];
         assert!(card.labels.is_empty() && card.due.is_none() && card.checklist.is_empty());
     }

@@ -2,20 +2,25 @@ use std::sync::Arc;
 
 use chrono::{Datelike, NaiveDate};
 use eframe::egui::{
-    self, Align, Button, Color32, FontData, FontDefinitions, FontFamily, Frame, Id, Layout, Margin,
-    PopupCloseBehavior, Rect, RichText, ScrollArea, Sense, Stroke, TextEdit, pos2, vec2,
+    self, Align, Button, Color32, FontData, FontDefinitions, FontFamily, Frame, Id, Key,
+    KeyboardShortcut, Layout, Margin, Modifiers, PopupCloseBehavior, Rect, RichText, ScrollArea,
+    Sense, Stroke, TextEdit, pos2, vec2,
 };
 
-use crate::model::{BACKGROUND_COUNT, Board, Card, Label, MAX_COLUMNS};
+use crate::filter::Filter;
+use crate::model::{BACKGROUND_COUNT, Board, Card, DueState, Label, MAX_COLUMNS};
 use crate::store::{self, now_unix};
 use crate::theme::{Palette, ThemeId, label_color};
 use crate::widgets::{
-    accent_button, background, background_swatch, brand, card_badges, clay_button, has_badges,
-    label_pill, modal_frame, overflow_menu, paint_gradient, quiet_button, semibold, top_rounded,
+    accent_button, brand, card_badges, count_pill, danger_button, danger_menu_item, ground_swatch,
+    has_badges, label_chip, medium, modal_frame, outline_button, overflow_menu, overline,
+    quiet_button, quiet_icon, semibold, top_rounded,
 };
 
+const SIDEBAR_WIDTH: f32 = 240.0;
 const LIST_WIDTH: f32 = 272.0;
 const LIST_INNER: f32 = LIST_WIDTH - 16.0;
+const FIND: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::F);
 
 #[derive(Clone, Copy)]
 struct CardDrag {
@@ -98,6 +103,8 @@ pub struct LevhaApp {
     dialog: Dialog,
     composer: Option<Composer>,
     list_composer: Option<String>,
+    filter: Filter,
+    focus_search: bool,
     notice: Option<(String, f64)>,
     pub(crate) today: NaiveDate,
 }
@@ -128,6 +135,8 @@ impl LevhaApp {
             dialog: Dialog::None,
             composer: None,
             list_composer: None,
+            filter: Filter::default(),
+            focus_search: false,
             notice,
             today: chrono::Local::now().date_naive(),
         }
@@ -161,12 +170,15 @@ impl eframe::App for LevhaApp {
         {
             self.notice = None;
         }
-        // Open windows close themselves on Esc; without one, Esc closes the composers.
-        if matches!(self.dialog, Dialog::None)
-            && ctx.input(|input| input.key_pressed(egui::Key::Escape))
-        {
-            self.composer = None;
-            self.list_composer = None;
+        if matches!(self.dialog, Dialog::None) {
+            if ctx.input_mut(|input| input.consume_shortcut(&FIND)) {
+                self.focus_search = true;
+            }
+            // Open windows close themselves on Esc; without one, Esc closes the composers.
+            if ctx.input(|input| input.key_pressed(Key::Escape)) {
+                self.composer = None;
+                self.list_composer = None;
+            }
         }
 
         self.side_panel(ui);
@@ -186,32 +198,34 @@ impl LevhaApp {
     fn side_panel(&mut self, ui: &mut egui::Ui) {
         let p = self.palette;
         egui::Panel::left("projects")
-            .exact_size(260.0)
+            .exact_size(SIDEBAR_WIDTH)
             .resizable(false)
-            .frame(Frame::new().fill(p.sidebar).inner_margin(Margin::same(16)))
-            .show(ui, |ui| {
-                ui.visuals_mut().override_text_color = Some(p.sidebar_text);
-                self.side_panel_contents(ui);
-            });
+            .frame(
+                Frame::new()
+                    .fill(p.sidebar)
+                    .stroke(Stroke::new(1.0, p.line))
+                    .inner_margin(Margin::symmetric(12, 14)),
+            )
+            .show(ui, |ui| self.side_panel_contents(ui));
     }
 
     fn side_panel_contents(&mut self, ui: &mut egui::Ui) {
         let p = self.palette;
         brand(ui, p);
-        ui.add_space(16.0);
-        if clay_button(ui, "Yeni proje", p.accent).clicked() {
-            self.dialog = Dialog::NewProject {
-                name: String::new(),
-            };
-        }
         ui.add_space(18.0);
-        ui.label(
-            RichText::new("PROJELER")
-                .size(11.0)
-                .color(p.sidebar_text.gamma_multiply(0.62)),
-        );
-        ui.add_space(6.0);
-        let projects: Vec<(u64, String, usize, u8, bool)> = self
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            overline(ui, "Projeler", p);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if quiet_icon(ui, "+", p).on_hover_text("Yeni proje").clicked() {
+                    self.dialog = Dialog::NewProject {
+                        name: String::new(),
+                    };
+                }
+            });
+        });
+        ui.add_space(2.0);
+        let projects: Vec<(u64, String, usize, bool)> = self
             .board
             .project_order
             .iter()
@@ -221,12 +235,11 @@ impl LevhaApp {
                     project.id,
                     project.name.clone(),
                     Board::card_count(project),
-                    project.background,
                     self.board.active_project_id == Some(project.id),
                 )
             })
             .collect();
-        let footer = 92.0;
+        let footer = 44.0;
         let list_height = (ui.available_height() - footer).max(48.0);
         ui.allocate_ui_with_layout(
             vec2(ui.available_width(), list_height),
@@ -234,117 +247,132 @@ impl LevhaApp {
             |ui| {
                 ui.set_min_height(list_height);
                 ScrollArea::vertical().show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
                     if projects.is_empty() {
-                        ui.label(
-                            RichText::new("Henüz proje yok.")
-                                .color(p.sidebar_text.gamma_multiply(0.75)),
-                        );
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.add_space(8.0);
+                            ui.label(RichText::new("Henüz proje yok.").color(p.text_secondary));
+                        });
                     }
-                    for (id, name, count, bg, active) in projects {
-                        self.project_row(ui, id, &name, count, bg, active);
+                    for (id, name, count, active) in projects {
+                        self.project_row(ui, id, &name, count, active);
                     }
                 });
             },
         );
-        ui.label(
-            RichText::new("Kartlar bu bilgisayarda kalır.")
-                .size(12.0)
-                .color(p.sidebar_text.gamma_multiply(0.62)),
-        );
-        ui.add_space(8.0);
-        let settings = Button::new(RichText::new("Görünüm ve tema").color(p.sidebar_text))
-            .fill(p.sidebar_active)
-            .stroke(Stroke::new(1.0, Color32::from_white_alpha(48)))
-            .min_size(vec2(ui.available_width(), 34.0))
-            .corner_radius(8);
+        let settings = Button::new(RichText::new("Görünüm ve tema").color(p.text_secondary))
+            .frame_when_inactive(false)
+            .stroke(Stroke::NONE)
+            .corner_radius(6)
+            .min_size(vec2(ui.available_width(), 32.0));
         if ui.add(settings).clicked() {
             self.dialog = Dialog::Settings;
         }
     }
 
-    fn project_row(
-        &mut self,
-        ui: &mut egui::Ui,
-        id: u64,
-        name: &str,
-        count: usize,
-        bg: u8,
-        active: bool,
-    ) {
+    fn project_row(&mut self, ui: &mut egui::Ui, id: u64, name: &str, count: usize, active: bool) {
         let p = self.palette;
+        let hover_id = Id::unique(("project-row-hover", id));
+        let hovered = ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(hover_id))
+            .unwrap_or(false);
         let row = Frame::new()
             .fill(if active {
                 p.sidebar_active
+            } else if hovered {
+                p.hover
             } else {
                 Color32::TRANSPARENT
             })
-            .corner_radius(8)
-            .inner_margin(Margin::symmetric(8, 4));
-        row.show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.set_width(ui.available_width());
-                let swatch = background_swatch(ui, bg, p, vec2(22.0, 16.0), false);
-                if swatch.clicked() {
-                    self.open_project(id);
-                }
-                let name_width = (ui.available_width() - 40.0).max(40.0);
-                let button = Button::new(RichText::new(name).color(p.sidebar_text))
-                    .right_text(
-                        RichText::new(count.to_string())
-                            .size(12.0)
-                            .color(p.sidebar_text.gamma_multiply(0.55)),
-                    )
-                    .truncate()
-                    .frame(false)
-                    .min_size(vec2(name_width, 28.0));
-                let response = ui
-                    .allocate_ui(vec2(name_width, 28.0), |ui| {
-                        ui.set_max_width(name_width);
-                        ui.add(button)
-                    })
-                    .inner;
-                if response.clicked() {
-                    self.open_project(id);
-                }
-                response.on_hover_text(name);
-                overflow_menu(ui, p.sidebar_text, p.ink, |ui| {
-                    if ui.button("Yeniden adlandır").clicked() {
-                        self.dialog = Dialog::RenameProject {
-                            id,
-                            name: name.to_owned(),
-                        };
-                        ui.close();
+            .stroke(if active && !p.dark {
+                Stroke::new(1.0, p.line)
+            } else {
+                Stroke::NONE
+            })
+            .corner_radius(6)
+            .inner_margin(Margin::symmetric(8, 2));
+        let response = row
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.set_width(ui.available_width());
+                    let (dot, _) = ui.allocate_exact_size(vec2(10.0, 28.0), Sense::hover());
+                    ui.painter()
+                        .circle_filled(dot.center(), 4.0, project_color(id));
+                    let name_width = (ui.available_width() - 32.0).max(40.0);
+                    let text = if active {
+                        RichText::new(name).font(medium(13.0)).color(p.ink)
+                    } else {
+                        RichText::new(name).size(13.0).color(p.ink)
+                    };
+                    let button = Button::new(text)
+                        .right_text(
+                            RichText::new(count.to_string())
+                                .size(12.0)
+                                .color(p.text_tertiary),
+                        )
+                        .truncate()
+                        .frame(false)
+                        .min_size(vec2(name_width, 28.0));
+                    let clicked = ui
+                        .allocate_ui(vec2(name_width, 28.0), |ui| {
+                            ui.set_max_width(name_width);
+                            ui.add(button).on_hover_text(name).clicked()
+                        })
+                        .inner;
+                    if clicked {
+                        self.open_project(id);
                     }
-                    if ui.button("Projeyi sil").clicked() {
-                        self.dialog = Dialog::DeleteProject { id };
-                        ui.close();
+                    if active || hovered {
+                        overflow_menu(ui, p, |ui| {
+                            if ui.button("Yeniden adlandır").clicked() {
+                                self.dialog = Dialog::RenameProject {
+                                    id,
+                                    name: name.to_owned(),
+                                };
+                                ui.close();
+                            }
+                            ui.separator();
+                            if danger_menu_item(ui, "Projeyi sil…", p).clicked() {
+                                self.dialog = Dialog::DeleteProject { id };
+                                ui.close();
+                            }
+                        });
                     }
                 });
-            });
-        });
+            })
+            .response;
+        let now_hovered = ui.rect_contains_pointer(response.rect);
+        ui.ctx().data_mut(|d| d.insert_temp(hover_id, now_hovered));
     }
 
     fn open_project(&mut self, id: u64) {
         self.board.active_project_id = Some(id);
         self.composer = None;
         self.list_composer = None;
+        self.filter.clear();
     }
 
     fn board_panel(&mut self, ui: &mut egui::Ui) {
         let p = self.palette;
-        let bg = self.board.active().map(|project| project.background);
+        let ground = self
+            .board
+            .active()
+            .map(|project| project.ground)
+            .unwrap_or(0);
         egui::CentralPanel::default()
             .frame(
                 Frame::new()
-                    .fill(p.paper)
-                    .inner_margin(Margin::symmetric(16, 14)),
+                    .fill(p.background(ground))
+                    .inner_margin(Margin {
+                        left: 24,
+                        right: 0,
+                        top: 12,
+                        bottom: 12,
+                    }),
             )
             .show(ui, |ui| {
-                let colors = bg.and_then(background);
-                if let Some((top, bottom)) = colors {
-                    let full = ui.max_rect().expand2(vec2(16.0, 14.0));
-                    paint_gradient(ui.painter(), full, top, bottom);
-                }
                 let Some(project_id) = self.board.active_project_id else {
                     empty_state(ui, &mut self.dialog, p);
                     return;
@@ -353,149 +381,194 @@ impl LevhaApp {
                     empty_state(ui, &mut self.dialog, p);
                     return;
                 }
-                let on_color = colors.is_some();
-                self.project_header(ui, project_id, on_color);
+                self.project_header(ui, project_id);
                 if let Some((text, _)) = &self.notice {
                     Frame::new()
-                        .fill(p.banner)
-                        .corner_radius(8)
-                        .inner_margin(Margin::symmetric(12, 6))
+                        .fill(p.chip)
+                        .corner_radius(6)
+                        .inner_margin(Margin::symmetric(10, 5))
                         .show(ui, |ui| {
-                            ui.label(RichText::new(text).color(p.ink));
+                            ui.label(RichText::new(text).size(12.0).color(p.ink));
                         });
-                    ui.add_space(8.0);
+                    ui.add_space(6.0);
                 }
-                self.columns(ui, project_id, on_color);
+                self.columns(ui, project_id);
             });
     }
 
-    fn project_header(&mut self, ui: &mut egui::Ui, project_id: u64, on_color: bool) {
+    fn project_header(&mut self, ui: &mut egui::Ui, project_id: u64) {
         let p = self.palette;
         let project = &self.board.projects[&project_id];
         let name = project.name.clone();
-        let columns = project.column_order.len();
+        let column_count = project.column_order.len();
         let cards = Board::card_count(project);
         let sample = project.sample;
-        let current_bg = project.background;
-        let (ink, muted) = if on_color {
-            (Color32::WHITE, Color32::from_white_alpha(210))
-        } else {
-            (p.ink, p.muted)
-        };
-        let bar = if on_color {
-            Color32::from_black_alpha(56)
-        } else {
-            Color32::TRANSPARENT
-        };
-        let mut chosen_bg = None;
-        Frame::new()
-            .fill(bar)
-            .corner_radius(10)
-            .inner_margin(Margin::symmetric(12, 6))
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let title = Button::new(RichText::new(&name).font(semibold(22.0)).color(ink))
-                        .frame(false);
-                    if ui.add(title).on_hover_text("Adı değiştir").clicked() {
+        let current_ground = project.ground;
+        let labels = project.labels.clone();
+        let mut chosen_ground = None;
+        ui.horizontal(|ui| {
+            ui.set_height(40.0);
+            let title = Button::new(RichText::new(&name).font(semibold(18.0)).color(p.ink))
+                .frame(false)
+                .truncate();
+            if ui.add(title).on_hover_text("Adı değiştir").clicked() {
+                self.dialog = Dialog::RenameProject {
+                    id: project_id,
+                    name: name.clone(),
+                };
+            }
+            ui.label(
+                RichText::new(format!("{column_count} liste · {cards} kart"))
+                    .size(12.0)
+                    .color(p.text_secondary),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(24.0);
+                overflow_menu(ui, p, |ui| {
+                    if ui.button("Yeniden adlandır").clicked() {
                         self.dialog = Dialog::RenameProject {
                             id: project_id,
                             name: name.clone(),
                         };
+                        ui.close();
                     }
-                    ui.label(RichText::new(format!("{columns} liste · {cards} kart")).color(muted));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if quiet_button(ui, "Projeyi sil", muted).clicked() {
-                            self.dialog = Dialog::DeleteProject { id: project_id };
-                        }
-                        let fill = if on_color {
-                            Color32::from_white_alpha(40)
-                        } else {
-                            p.card
-                        };
-                        let stroke = if on_color {
-                            Stroke::NONE
-                        } else {
-                            Stroke::new(1.0, p.line)
-                        };
-                        let button = Button::new(RichText::new("Arka plan").color(ink))
-                            .fill(fill)
-                            .stroke(stroke)
-                            .corner_radius(6)
-                            .min_size(vec2(0.0, 30.0));
-                        let response = ui.add(button);
-                        egui::Popup::from_toggle_button_response(&response)
-                            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-                            .show(|ui| {
-                                ui.label(
-                                    RichText::new("Tahta arka planı")
-                                        .font(semibold(14.0))
-                                        .color(p.ink),
-                                );
-                                ui.add_space(4.0);
-                                egui::Grid::new("backgrounds").spacing(vec2(8.0, 8.0)).show(
-                                    ui,
-                                    |ui| {
-                                        for index in 0..BACKGROUND_COUNT {
-                                            if background_swatch(
-                                                ui,
-                                                index,
-                                                p,
-                                                vec2(80.0, 48.0),
-                                                index == current_bg,
-                                            )
-                                            .clicked()
-                                            {
-                                                chosen_bg = Some(index);
-                                            }
-                                            if index % 3 == 2 {
-                                                ui.end_row();
-                                            }
-                                        }
-                                    },
-                                );
-                            });
-                    });
+                    ui.separator();
+                    if danger_menu_item(ui, "Projeyi sil…", p).clicked() {
+                        self.dialog = Dialog::DeleteProject { id: project_id };
+                        ui.close();
+                    }
                 });
+
+                let ground_button = outline_button(ui, "Zemin", p);
+                egui::Popup::from_toggle_button_response(&ground_button)
+                    .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+                    .show(|ui| {
+                        overline(ui, "Tahta zemini", p);
+                        ui.horizontal(|ui| {
+                            for index in 0..BACKGROUND_COUNT {
+                                if ground_swatch(
+                                    ui,
+                                    index,
+                                    p,
+                                    vec2(52.0, 36.0),
+                                    index == current_ground,
+                                )
+                                .clicked()
+                                {
+                                    chosen_ground = Some(index);
+                                }
+                            }
+                        });
+                    });
+
+                let choices = self.filter.choice_count();
+                let filter_text = if choices > 0 {
+                    format!("Filtre · {choices}")
+                } else {
+                    "Filtre".to_owned()
+                };
+                let filter_button = outline_button(ui, &filter_text, p);
+                egui::Popup::from_toggle_button_response(&filter_button)
+                    .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+                    .width(240.0)
+                    .show(|ui| self.filter_popup(ui, &labels));
+
+                let search_width = if self.filter.text.is_empty() {
+                    200.0
+                } else {
+                    240.0
+                };
+                let search = ui.add(
+                    TextEdit::singleline(&mut self.filter.text)
+                        .id_salt("board-search")
+                        .hint_text("Ara  (Ctrl+F)")
+                        .desired_width(search_width)
+                        .margin(Margin::symmetric(10, 6)),
+                );
+                if self.focus_search {
+                    search.request_focus();
+                    self.focus_search = false;
+                }
             });
-        if let Some(index) = chosen_bg
-            && self.board.set_background(project_id, index)
+        });
+        if let Some(index) = chosen_ground
+            && self.board.set_ground(project_id, index)
         {
             self.touch();
         }
         if sample {
-            ui.add_space(8.0);
+            ui.add_space(2.0);
+            let mut dismiss = false;
             Frame::new()
-                .fill(p.banner)
-                .corner_radius(10)
-                .inner_margin(Margin::symmetric(12, 8))
+                .fill(p.chip)
+                .corner_radius(6)
+                .inner_margin(Margin::symmetric(10, 4))
                 .show(ui, |ui| {
-                    let dismiss = egui::Sides::new().height(32.0).show(
-                        ui,
-                        |ui| {
-                            ui.label(
-                                RichText::new("Örnek tahta. Kartı tutup başka listeye bırak; açmak için üstüne tıkla. Etiket, son tarih, kapak ve yapılacaklar kartın içinde.")
-                                    .color(p.ink),
-                            );
-                        },
-                        |ui| {
-                            ui.add(
-                                Button::new(RichText::new("Anladım").color(Color32::WHITE))
-                                    .fill(p.accent)
-                                    .corner_radius(8)
-                                    .min_size(vec2(88.0, 30.0)),
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(
+                                "İpucu: Karta tıklayınca ayrıntılar açılır, tutup sürükleyince taşınır.",
                             )
-                            .clicked()
-                        },
-                    );
-                    if dismiss.1 && self.board.dismiss_sample(project_id) {
-                        self.touch();
-                    }
+                            .size(12.0)
+                            .color(p.text_secondary),
+                        );
+                        dismiss = ui
+                            .add(
+                                Button::new(
+                                    RichText::new("Anladım")
+                                        .font(medium(12.0))
+                                        .underline()
+                                        .color(p.ink),
+                                )
+                                .frame(false),
+                            )
+                            .clicked();
+                    });
                 });
+            if dismiss && self.board.dismiss_sample(project_id) {
+                self.touch();
+            }
         }
         ui.add_space(12.0);
     }
 
-    fn columns(&mut self, ui: &mut egui::Ui, project_id: u64, on_color: bool) {
+    fn filter_popup(&mut self, ui: &mut egui::Ui, labels: &[Label]) {
+        let p = self.palette;
+        ui.set_width(240.0);
+        overline(ui, "Etiket", p);
+        for label in labels {
+            ui.horizontal(|ui| {
+                let mut on = self.filter.labels.contains(&label.id);
+                let was = on;
+                ui.checkbox(&mut on, "");
+                if label_chip(ui, label, p, false, None, Sense::click()).clicked() {
+                    on = !on;
+                }
+                if on != was {
+                    if on {
+                        self.filter.labels.push(label.id);
+                    } else {
+                        self.filter.labels.retain(|id| *id != label.id);
+                    }
+                }
+            });
+        }
+        ui.add_space(4.0);
+        overline(ui, "Son tarih", p);
+        let due = &mut self.filter.due;
+        ui.radio_value(due, None, "Hepsi");
+        ui.radio_value(due, Some(DueState::Overdue), "Gecikenler");
+        ui.radio_value(due, Some(DueState::Soon), "Bugün ya da yarın");
+        ui.radio_value(due, Some(DueState::Done), "Tamamlananlar");
+        ui.add_space(4.0);
+        if self.filter.is_active()
+            && quiet_button(ui, "Filtreyi temizle", p.text_secondary).clicked()
+        {
+            self.filter.clear();
+        }
+    }
+
+    fn columns(&mut self, ui: &mut egui::Ui, project_id: u64) {
         let project = &self.board.projects[&project_id];
         let labels = project.labels.clone();
         let order = project.column_order.clone();
@@ -524,20 +597,16 @@ impl LevhaApp {
 
         let mut actions = Vec::new();
         let height = ui.available_height().max(240.0);
-        // The edge fade is painted in the panel color, which shows as a pale band
-        // over a colored board; keep it only inside the lists.
-        let fade = ui.spacing().scroll.fade.strength;
-        ui.spacing_mut().scroll.fade.strength = 0.0;
         ScrollArea::horizontal()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ui.spacing_mut().scroll.fade.strength = fade;
                 ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = 12.0;
+                    ui.spacing_mut().item_spacing.x = 16.0;
                     for column in &views {
                         self.column_ui(ui, column, &labels, height, &mut actions);
                     }
-                    self.add_list_ui(ui, project_id, views.len(), on_color);
+                    self.add_list_ui(ui, project_id, views.len());
+                    ui.add_space(8.0);
                 });
             });
 
@@ -593,7 +662,12 @@ impl LevhaApp {
         let frame = Frame::new()
             .fill(p.column)
             .corner_radius(12)
-            .inner_margin(Margin::same(8));
+            .inner_margin(Margin {
+                left: 8,
+                right: 8,
+                top: 4,
+                bottom: 6,
+            });
         ui.allocate_ui_with_layout(
             vec2(LIST_WIDTH, height),
             Layout::top_down(Align::Min),
@@ -602,16 +676,11 @@ impl LevhaApp {
                     ui.set_width(LIST_INNER);
                     ui.horizontal(|ui| {
                         ui.set_width(LIST_INNER);
+                        ui.set_min_height(36.0);
                         ui.add_space(4.0);
-                        let (dot, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
-                        ui.painter().circle_filled(
-                            dot.center(),
-                            4.0,
-                            p.tones[column.index % p.tones.len()],
-                        );
                         let title = Button::new(
                             RichText::new(&column.title)
-                                .font(semibold(14.0))
+                                .font(semibold(13.0))
                                 .color(p.ink),
                         )
                         .frame(false)
@@ -620,13 +689,14 @@ impl LevhaApp {
                             actions
                                 .push(BoardAction::RenameColumn(column.id, column.title.clone()));
                         }
-                        ui.label(
-                            RichText::new(column.cards.len().to_string())
-                                .size(12.0)
-                                .color(p.muted),
+                        count_pill(
+                            ui,
+                            &column.cards.len().to_string(),
+                            p.text_secondary,
+                            crate::theme::mix(p.column, p.ink, 0.07),
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            overflow_menu(ui, p.muted, p.ink, |ui| {
+                            overflow_menu(ui, p, |ui| {
                                 if ui.button("Yeniden adlandır").clicked() {
                                     actions.push(BoardAction::RenameColumn(
                                         column.id,
@@ -658,9 +728,8 @@ impl LevhaApp {
                                     ui.close();
                                 }
                                 ui.separator();
-                                if ui
-                                    .add_enabled(column.can_delete, Button::new("Listeyi sil"))
-                                    .clicked()
+                                if column.can_delete
+                                    && danger_menu_item(ui, "Listeyi sil…", p).clicked()
                                 {
                                     actions.push(BoardAction::DeleteColumn(column.id));
                                     ui.close();
@@ -668,28 +737,35 @@ impl LevhaApp {
                             });
                         });
                     });
-                    ui.add_space(2.0);
                     let composer_open = self
                         .composer
                         .as_ref()
                         .is_some_and(|composer| composer.column_id == column.id);
-                    let footer = if composer_open { 92.0 } else { 44.0 };
+                    let footer = if composer_open { 92.0 } else { 40.0 };
                     let list_max = (ui.available_height() - footer).max(60.0);
                     ui.scope(|ui| {
                         ui.set_width(LIST_INNER);
-                        ui.set_min_height(if column.cards.is_empty() { 28.0 } else { 4.0 });
+                        ui.set_min_height(if column.cards.is_empty() { 24.0 } else { 2.0 });
                         ScrollArea::vertical()
                             .id_salt(("cards", column.id))
                             .max_height(list_max)
                             .auto_shrink([false, true])
                             .show(ui, |ui| {
                                 ui.spacing_mut().item_spacing.y = 8.0;
+                                ui.add_space(2.0);
                                 for (index, card) in column.cards.iter().enumerate() {
-                                    self.card_ui(ui, card, index, column, labels, actions);
+                                    let dim = self.filter.is_active()
+                                        && !self.filter.matches(card, self.today);
+                                    ui.scope(|ui| {
+                                        if dim {
+                                            ui.multiply_opacity(0.3);
+                                        }
+                                        self.card_ui(ui, card, index, column, labels, actions);
+                                    });
                                 }
                             });
                     });
-                    ui.add_space(4.0);
+                    ui.add_space(2.0);
                     self.composer_ui(ui, column.id);
                 });
                 // Anywhere else in the list counts as "drop at the end". A card that
@@ -699,7 +775,7 @@ impl LevhaApp {
                     ui.painter().rect_stroke(
                         response.rect,
                         12.0,
-                        Stroke::new(2.0, p.accent),
+                        Stroke::new(1.5, p.line_strong),
                         egui::StrokeKind::Inside,
                     );
                 }
@@ -722,62 +798,73 @@ impl LevhaApp {
         actions: &mut Vec<BoardAction>,
     ) {
         let p = self.palette;
+        let drag_id = Id::unique(("card", card.id));
+        let hover_id = drag_id.with("hover");
+        let hovered = ui
+            .ctx()
+            .data(|d| d.get_temp::<bool>(hover_id))
+            .unwrap_or(false);
+        let lifted = ui.ctx().is_being_dragged(drag_id);
+        let (offset, blur, alpha) = match (lifted, hovered) {
+            (true, _) => (8, 24, if p.dark { 150 } else { 40 }),
+            (false, true) => (2, 6, if p.dark { 110 } else { 18 }),
+            _ => (1, 2, if p.dark { 90 } else { 10 }),
+        };
         let frame = Frame::new()
             .fill(p.card)
-            .stroke(Stroke::new(1.0, p.line))
+            .stroke(Stroke::new(
+                1.0,
+                if hovered { p.line_strong } else { p.line },
+            ))
             .corner_radius(8)
-            .inner_margin(Margin::symmetric(12, 8))
+            .inner_margin(Margin::symmetric(12, 10))
             .shadow(egui::Shadow {
-                offset: [0, 1],
-                blur: 2,
+                offset: [0, offset],
+                blur,
                 spread: 0,
-                color: Color32::from_black_alpha(28),
+                color: Color32::from_black_alpha(alpha),
             });
         // The frame sits inside the drag source so the card keeps its look while it moves.
         let response = ui
-            .dnd_drag_source(
-                Id::unique(("card", card.id)),
-                CardDrag { card_id: card.id },
-                |ui| {
-                    frame.show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.spacing_mut().item_spacing.y = 6.0;
-                        if let Some(color) = card.cover {
-                            let (rect, _) = ui.allocate_exact_size(
-                                vec2(ui.available_width(), 26.0),
-                                Sense::hover(),
-                            );
-                            let band = Rect::from_min_max(
-                                pos2(rect.min.x - 12.0, rect.min.y - 8.0),
-                                pos2(rect.max.x + 12.0, rect.max.y),
-                            );
-                            ui.painter()
-                                .rect_filled(band, top_rounded(8), label_color(color));
-                        }
-                        let worn: Vec<&Label> = card
-                            .labels
-                            .iter()
-                            .filter_map(|id| labels.iter().find(|label| label.id == *id))
-                            .collect();
-                        if !worn.is_empty() {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                                for label in worn {
-                                    label_pill(ui, label, true, None, Sense::hover());
-                                }
-                            });
-                        }
-                        ui.label(RichText::new(&card.title).color(p.ink));
-                        if has_badges(card) {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
-                                card_badges(ui, card, self.today, p);
-                            });
-                        }
-                    });
-                },
-            )
+            .dnd_drag_source(drag_id, CardDrag { card_id: card.id }, |ui| {
+                frame.show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.spacing_mut().item_spacing.y = 6.0;
+                    if let Some(color) = card.cover {
+                        let (rect, _) = ui
+                            .allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
+                        let band = Rect::from_min_max(
+                            pos2(rect.min.x - 12.0, rect.min.y - 10.0),
+                            pos2(rect.max.x + 12.0, rect.max.y),
+                        );
+                        ui.painter()
+                            .rect_filled(band, top_rounded(8), p.cover(color));
+                    }
+                    let worn: Vec<&Label> = card
+                        .labels
+                        .iter()
+                        .filter_map(|id| labels.iter().find(|label| label.id == *id))
+                        .collect();
+                    if !worn.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+                            for label in worn {
+                                label_chip(ui, label, p, false, None, Sense::hover());
+                            }
+                        });
+                    }
+                    ui.label(RichText::new(&card.title).size(14.0).color(p.ink));
+                    if has_badges(card) {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(10.0, 4.0);
+                            card_badges(ui, card, self.today, p);
+                        });
+                    }
+                });
+            })
             .response;
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(hover_id, response.hovered()));
         // A drag source only senses drags, so a click shows up as a drag
         // that ends where it began.
         if response.drag_stopped() && ui.input(|input| input.pointer.any_click()) {
@@ -795,7 +882,7 @@ impl LevhaApp {
                 response.rect.top() - 4.0
             };
             ui.painter()
-                .hline(response.rect.x_range(), y, Stroke::new(3.0, p.accent));
+                .hline(response.rect.x_range(), y, Stroke::new(2.0, p.focus));
         }
         if let Some(payload) = response.dnd_release_payload::<CardDrag>() {
             actions.push(BoardAction::MoveCard(
@@ -813,11 +900,11 @@ impl LevhaApp {
             .as_ref()
             .is_some_and(|composer| composer.column_id == column_id);
         if !open {
-            let add = Button::new(RichText::new("+  Kart ekle").color(p.muted))
-                .fill(Color32::TRANSPARENT)
+            let add = Button::new(RichText::new("+  Kart ekle").color(p.text_secondary))
+                .frame_when_inactive(false)
                 .stroke(Stroke::NONE)
                 .min_size(vec2(ui.available_width(), 32.0))
-                .corner_radius(8);
+                .corner_radius(6);
             if ui.add(add).clicked() {
                 self.list_composer = None;
                 self.composer = Some(Composer {
@@ -831,22 +918,19 @@ impl LevhaApp {
         let mut cancel = false;
         if let Some(composer) = &mut self.composer {
             let edit = TextEdit::singleline(&mut composer.title)
-                .hint_text("Bu kart için bir başlık girin…")
+                .hint_text("Bu kart için bir başlık gir…")
                 .desired_width(f32::INFINITY)
                 .margin(Margin::symmetric(10, 8));
             let response = ui.add(edit);
             if ui.memory(|memory| memory.focused().is_none()) {
                 response.request_focus();
             }
-            if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+            if response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
                 submit = true;
             }
             ui.horizontal(|ui| {
                 submit |= accent_button(ui, "Kart ekle", p).clicked();
-                cancel = ui
-                    .add(Button::new("×").frame(false).min_size(vec2(30.0, 30.0)))
-                    .on_hover_text("Vazgeç")
-                    .clicked();
+                cancel = quiet_button(ui, "Vazgeç", p.text_secondary).clicked();
             });
         }
         if cancel {
@@ -871,15 +955,10 @@ impl LevhaApp {
         }
     }
 
-    /// The translucent box after the last list, like Trello's "Add another list".
-    fn add_list_ui(&mut self, ui: &mut egui::Ui, project_id: u64, count: usize, on_color: bool) {
+    /// The outlined box after the last list.
+    fn add_list_ui(&mut self, ui: &mut egui::Ui, project_id: u64, count: usize) {
         let p = self.palette;
         let open = self.list_composer.is_some();
-        let (fill, ink) = match (open, on_color) {
-            (true, _) => (p.column, p.ink),
-            (false, true) => (Color32::from_white_alpha(56), Color32::WHITE),
-            (false, false) => (p.column.gamma_multiply(0.6), p.ink),
-        };
         let mut submit = false;
         let mut cancel = false;
         ui.allocate_ui_with_layout(
@@ -887,16 +966,25 @@ impl LevhaApp {
             Layout::top_down(Align::Min),
             |ui| {
                 Frame::new()
-                    .fill(fill)
+                    .fill(if open { p.column } else { Color32::TRANSPARENT })
+                    .stroke(if open {
+                        Stroke::NONE
+                    } else {
+                        Stroke::new(1.0, p.line_strong)
+                    })
                     .corner_radius(12)
-                    .inner_margin(Margin::same(8))
+                    .inner_margin(Margin::same(6))
                     .show(ui, |ui| {
-                        ui.set_width(LIST_INNER);
+                        ui.set_width(LIST_WIDTH - 12.0);
                         match &mut self.list_composer {
                             None => {
-                                let button = Button::new(RichText::new("+  Liste ekle").color(ink))
-                                    .frame(false)
-                                    .min_size(vec2(LIST_INNER, 32.0));
+                                let button = Button::new(
+                                    RichText::new("+  Liste ekle").color(p.text_secondary),
+                                )
+                                .frame_when_inactive(false)
+                                .stroke(Stroke::NONE)
+                                .corner_radius(8)
+                                .min_size(vec2(LIST_WIDTH - 12.0, 32.0));
                                 if ui.add(button).clicked() {
                                     self.composer = None;
                                     self.list_composer = Some(String::new());
@@ -913,20 +1001,13 @@ impl LevhaApp {
                                     response.request_focus();
                                 }
                                 if response.lost_focus()
-                                    && ui.input(|input| input.key_pressed(egui::Key::Enter))
+                                    && ui.input(|input| input.key_pressed(Key::Enter))
                                 {
                                     submit = true;
                                 }
                                 ui.horizontal(|ui| {
                                     submit |= accent_button(ui, "Liste ekle", p).clicked();
-                                    cancel = ui
-                                        .add(
-                                            Button::new("×")
-                                                .frame(false)
-                                                .min_size(vec2(30.0, 30.0)),
-                                        )
-                                        .on_hover_text("Vazgeç")
-                                        .clicked();
+                                    cancel = quiet_button(ui, "Vazgeç", p.text_secondary).clicked();
                                 });
                             }
                         }
@@ -973,6 +1054,7 @@ impl LevhaApp {
                     self.board.add_project(name);
                     self.composer = None;
                     self.list_composer = None;
+                    self.filter.clear();
                     self.touch();
                     false
                 }
@@ -1062,6 +1144,7 @@ impl LevhaApp {
                         if self.board.remove_project(*id) {
                             self.composer = None;
                             self.list_composer = None;
+                            self.filter.clear();
                             self.touch();
                         }
                         false
@@ -1105,23 +1188,28 @@ impl LevhaApp {
         let current = self.theme;
         let mut chosen = None;
         let mut keep = true;
+        let folder = self
+            .path
+            .parent()
+            .map(|path| path.display().to_string())
+            .unwrap_or_default();
         let response = egui::Modal::new(Id::unique("settings"))
-            .frame(modal_frame(p, p.card, 20))
+            .frame(modal_frame(p, 24))
             .show(ctx, |ui| {
                 ui.set_width(492.0);
-                ui.label(RichText::new("Görünüm").font(semibold(20.0)).color(p.ink));
+                ui.label(RichText::new("Görünüm").font(semibold(18.0)).color(p.ink));
                 ui.label(
-                    RichText::new("Seçtiğin tema bu bilgisayarda kalır. Her projenin arka planını tahtanın üstündeki “Arka plan” düğmesinden ayrıca seçebilirsin.")
+                    RichText::new("Seçtiğin tema bu bilgisayarda kalır.")
                         .size(12.0)
-                        .color(p.muted),
+                        .color(p.text_secondary),
                 );
-                ui.add_space(8.0);
+                ui.add_space(10.0);
                 egui::Grid::new("themes")
                     .num_columns(2)
-                    .spacing(vec2(8.0, 8.0))
+                    .spacing(vec2(12.0, 12.0))
                     .show(ui, |ui| {
                         for (index, theme) in ThemeId::ALL.into_iter().enumerate() {
-                            if theme_choice(ui, p, theme, theme == current, 242.0).clicked() {
+                            if theme_choice(ui, p, theme, theme == current, 240.0).clicked() {
                                 chosen = Some(theme);
                             }
                             if index % 2 == 1 {
@@ -1129,9 +1217,15 @@ impl LevhaApp {
                             }
                         }
                     });
-                ui.add_space(8.0);
+                ui.add_space(14.0);
+                ui.label(
+                    RichText::new(format!("Kartlar bu bilgisayarda kalır: {folder}"))
+                        .size(12.0)
+                        .color(p.text_secondary),
+                );
+                ui.add_space(6.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Kapat").clicked() {
+                    if accent_button(ui, "Kapat", p).clicked() {
                         keep = false;
                     }
                 });
@@ -1146,7 +1240,7 @@ impl LevhaApp {
     }
 }
 
-struct ColumnView {
+pub(crate) struct ColumnView {
     id: u64,
     title: String,
     index: usize,
@@ -1154,6 +1248,11 @@ struct ColumnView {
     can_move_left: bool,
     can_move_right: bool,
     can_delete: bool,
+}
+
+/// A steady color per project, used for the small dot in the sidebar.
+fn project_color(id: u64) -> Color32 {
+    label_color((id % 10) as u8)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1169,15 +1268,19 @@ fn text_modal(
 ) -> Outcome {
     let mut outcome = Outcome::Open;
     let response = egui::Modal::new(Id::unique(("text-modal", title)))
-        .frame(modal_frame(p, p.card, 20))
+        .frame(modal_frame(p, 24))
         .show(ctx, |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new(title).font(semibold(18.0)).color(p.ink));
+            ui.label(RichText::new(title).font(semibold(17.0)).color(p.ink));
             if !description.is_empty() {
-                ui.label(RichText::new(description).color(p.muted));
+                ui.label(
+                    RichText::new(description)
+                        .size(13.0)
+                        .color(p.text_secondary),
+                );
             }
-            ui.add_space(4.0);
-            ui.label(label);
+            ui.add_space(6.0);
+            overline(ui, label, p);
             let response = ui.add(
                 TextEdit::singleline(value)
                     .hint_text(hint)
@@ -1187,13 +1290,13 @@ fn text_modal(
             if ui.memory(|memory| memory.focused().is_none()) {
                 response.request_focus();
             }
-            let submit = ui.input(|input| input.key_pressed(egui::Key::Enter));
-            ui.add_space(4.0);
+            let submit = ui.input(|input| input.key_pressed(Key::Enter));
+            ui.add_space(8.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if (accent_button(ui, confirm, p).clicked() || submit) && !value.trim().is_empty() {
                     outcome = Outcome::Confirm;
                 }
-                if ui.button("Vazgeç").clicked() {
+                if quiet_button(ui, "Vazgeç", p.text_secondary).clicked() {
                     outcome = Outcome::Close;
                 }
             });
@@ -1213,21 +1316,21 @@ fn confirm_modal(
 ) -> Outcome {
     let mut outcome = Outcome::Open;
     let response = egui::Modal::new(Id::unique(("confirm-modal", title)))
-        .frame(modal_frame(p, p.card, 20))
+        .frame(modal_frame(p, 24))
         .show(ctx, |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new(title).font(semibold(18.0)).color(p.ink));
-            ui.label(description);
-            ui.add_space(4.0);
+            ui.label(RichText::new(title).font(semibold(17.0)).color(p.ink));
+            ui.label(
+                RichText::new(description)
+                    .size(13.0)
+                    .color(p.text_secondary),
+            );
+            ui.add_space(8.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let danger = Button::new(RichText::new(confirm).color(Color32::WHITE))
-                    .fill(label_color(3))
-                    .corner_radius(6)
-                    .min_size(vec2(0.0, 30.0));
-                if ui.add(danger).clicked() {
+                if danger_button(ui, confirm, p).clicked() {
                     outcome = Outcome::Confirm;
                 }
-                if ui.button("Vazgeç").clicked() {
+                if quiet_button(ui, "Vazgeç", p.text_secondary).clicked() {
                     outcome = Outcome::Close;
                 }
             });
@@ -1238,18 +1341,21 @@ fn confirm_modal(
     outcome
 }
 
-fn empty_state(ui: &mut egui::Ui, dialog: &mut Dialog, palette: Palette) {
+fn empty_state(ui: &mut egui::Ui, dialog: &mut Dialog, p: Palette) {
     ui.vertical_centered(|ui| {
-        ui.add_space(80.0);
+        ui.add_space(120.0);
         ui.label(
             RichText::new("İlk projeni aç")
-                .font(semibold(32.0))
-                .color(palette.ink),
+                .font(semibold(22.0))
+                .color(p.ink),
         );
-        ui.add_space(8.0);
-        ui.label("Her proje üç listeyle başlar: Yapılacak, Sürüyor ve Bitti.\nİstersen yanlarına yeni listeler eklersin.");
-        ui.add_space(12.0);
-        if clay_button(ui, "Proje oluştur", palette.accent).clicked() {
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new("Her proje üç listeyle başlar: Yapılacak, Sürüyor ve Bitti.")
+                .color(p.text_secondary),
+        );
+        ui.add_space(14.0);
+        if accent_button(ui, "Proje oluştur", p).clicked() {
             *dialog = Dialog::NewProject {
                 name: String::new(),
             };
@@ -1257,6 +1363,7 @@ fn empty_state(ui: &mut egui::Ui, dialog: &mut Dialog, palette: Palette) {
     });
 }
 
+/// A theme tile: a tiny board drawn in the theme's own colors, then its name.
 fn theme_choice(
     ui: &mut egui::Ui,
     active: Palette,
@@ -1265,62 +1372,96 @@ fn theme_choice(
     width: f32,
 ) -> egui::Response {
     let sample = theme.palette();
-    let (rect, response) = ui.allocate_exact_size(vec2(width, 60.0), Sense::click());
-    let fill = if selected {
-        active.banner
-    } else if response.hovered() {
-        active.hover
-    } else {
-        active.field
-    };
-    let stroke = Stroke::new(
-        if selected { 2.0 } else { 1.0 },
-        if selected { active.accent } else { active.line },
-    );
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 132.0), Sense::click());
     let painter = ui.painter().clone();
-    painter.rect_filled(rect, 10.0, fill);
+    let stroke = if selected {
+        Stroke::new(1.5, active.ink)
+    } else if response.hovered() {
+        Stroke::new(1.0, active.line_strong)
+    } else {
+        Stroke::new(1.0, active.line)
+    };
+
+    let preview = Rect::from_min_size(rect.min, vec2(width, 80.0));
+    painter.rect_filled(preview, top_rounded(10), sample.board);
+    let side = Rect::from_min_size(preview.min, vec2(52.0, 80.0));
+    painter.rect_filled(
+        side,
+        egui::CornerRadius {
+            nw: 10,
+            ne: 0,
+            sw: 0,
+            se: 0,
+        },
+        sample.sidebar,
+    );
+    painter.vline(side.right(), side.y_range(), Stroke::new(1.0, sample.line));
+    for (row, width_bar) in [(0.0, 28.0), (12.0, 22.0), (24.0, 30.0)] {
+        painter.rect_filled(
+            Rect::from_min_size(side.min + vec2(10.0, 16.0 + row), vec2(width_bar, 5.0)),
+            2.0,
+            sample.text_tertiary,
+        );
+    }
+    for column in 0..3 {
+        let list = Rect::from_min_size(
+            preview.min + vec2(64.0 + column as f32 * 56.0, 12.0),
+            vec2(48.0, 56.0),
+        );
+        painter.rect_filled(list, 5.0, sample.column);
+        for card in 0..(3 - column) {
+            let card_rect = Rect::from_min_size(
+                list.min + vec2(4.0, 4.0 + card as f32 * 16.0),
+                vec2(40.0, 13.0),
+            );
+            painter.rect_filled(card_rect, 3.0, sample.card);
+            painter.rect_filled(
+                Rect::from_min_size(card_rect.min + vec2(4.0, 4.0), vec2(22.0, 3.0)),
+                1.0,
+                sample.ink.gamma_multiply(0.7),
+            );
+        }
+    }
+    let footer = Rect::from_min_max(pos2(rect.left(), preview.bottom()), rect.max);
+    painter.rect_filled(
+        footer,
+        egui::CornerRadius {
+            nw: 0,
+            ne: 0,
+            sw: 10,
+            se: 10,
+        },
+        active.raised,
+    );
+    painter.hline(
+        preview.x_range(),
+        preview.bottom(),
+        Stroke::new(1.0, active.line),
+    );
     painter.rect_stroke(rect, 10.0, stroke, egui::StrokeKind::Inside);
-
-    let swatch = Rect::from_min_size(rect.min + vec2(10.0, 10.0), vec2(64.0, 40.0));
-    painter.rect_filled(swatch, 6.0, sample.sidebar);
-    let board = Rect::from_min_size(swatch.min + vec2(18.0, 5.0), vec2(42.0, 30.0));
-    painter.rect_filled(board, 3.0, sample.paper);
-    painter.rect_filled(
-        Rect::from_min_size(board.min + vec2(4.0, 4.0), vec2(16.0, 22.0)),
-        2.0,
-        sample.column,
-    );
-    painter.rect_filled(
-        Rect::from_min_size(board.min + vec2(6.0, 7.0), vec2(12.0, 7.0)),
-        2.0,
-        sample.card,
-    );
-    painter.circle_filled(board.min + vec2(31.0, 10.0), 4.0, sample.accent);
-
-    let text_x = swatch.max.x + 12.0;
     painter.text(
-        pos2(text_x, rect.min.y + 12.0),
+        pos2(rect.left() + 12.0, footer.top() + 10.0),
         egui::Align2::LEFT_TOP,
         theme.label(),
-        semibold(14.0),
+        semibold(13.0),
         active.ink,
     );
     painter.text(
-        pos2(text_x, rect.min.y + 32.0),
+        pos2(rect.left() + 12.0, footer.top() + 30.0),
         egui::Align2::LEFT_TOP,
         theme.blurb(),
-        egui::FontId::proportional(12.0),
-        active.muted,
+        egui::FontId::proportional(11.0),
+        active.text_secondary,
     );
     if selected {
-        let tick = pos2(rect.max.x - 18.0, rect.center().y);
+        let tick = pos2(rect.right() - 18.0, footer.center().y);
         painter.circle_filled(tick, 8.0, active.accent);
         painter.text(
             tick,
             egui::Align2::CENTER_CENTER,
             "✔",
             egui::FontId::proportional(10.0),
-            Color32::WHITE,
+            active.on_accent,
         );
     }
     response
@@ -1328,33 +1469,41 @@ fn theme_choice(
 
 fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
-    fonts.font_data.insert(
-        "opensans".to_owned(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../assets/OpenSans-Regular.ttf"
-        ))),
-    );
-    fonts.font_data.insert(
-        "opensans-semibold".to_owned(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../assets/OpenSans-SemiBold.ttf"
-        ))),
-    );
-    fonts
+    for (name, bytes) in [
+        (
+            "inter",
+            include_bytes!("../assets/Inter-Regular.ttf").as_slice(),
+        ),
+        (
+            "inter-medium",
+            include_bytes!("../assets/Inter-Medium.ttf").as_slice(),
+        ),
+        (
+            "inter-semibold",
+            include_bytes!("../assets/Inter-SemiBold.ttf").as_slice(),
+        ),
+    ] {
+        fonts
+            .font_data
+            .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
+    }
+    let proportional = fonts
         .families
         .get_mut(&FontFamily::Proportional)
-        .expect("proportional family")
-        .insert(0, "opensans".to_owned());
+        .expect("proportional family");
+    proportional.insert(0, "inter".to_owned());
     // Icons such as 🕒 and ☑ fall back to egui's built-in emoji fonts.
-    let mut semibold = vec!["opensans-semibold".to_owned(), "opensans".to_owned()];
-    semibold.extend(
-        fonts.families[&FontFamily::Proportional]
-            .iter()
-            .skip(1)
-            .cloned(),
-    );
-    fonts
-        .families
-        .insert(FontFamily::Name("semibold".into()), semibold);
+    let fallbacks: Vec<String> = fonts.families[&FontFamily::Proportional]
+        .iter()
+        .skip(1)
+        .cloned()
+        .collect();
+    for (family, face) in [("semibold", "inter-semibold"), ("medium", "inter-medium")] {
+        let mut stack = vec![face.to_owned()];
+        stack.extend(fallbacks.iter().cloned());
+        fonts
+            .families
+            .insert(FontFamily::Name(family.into()), stack);
+    }
     ctx.set_fonts(fonts);
 }
