@@ -16,9 +16,23 @@ Değişiklikler anında kaydedilir. Kart penceresi Esc ile, × ile ya da dışı
 
 Tahtanın üstündeki arama kutusu (Ctrl+F) kart başlığında, açıklamada ve yapılacaklarda arar. **Filtre** etikete ya da son tarih durumuna göre süzer. Uymayan kartlar gizlenmez, soluklaşır.
 
-Arayüz sade tutuldu: renk yalnızca bir şey anlatınca görünür. **Görünüm ve tema**’dan dört tema seçilir: Açık, Kum, Koyu ve Grafit. Her projenin tahtasına **Zemin** düğmesinden hafif bir ton verilebilir (Düz, Taş, Sis, Kâğıt).
+Kenar çubuğundaki **Bugün**, bütün projelerde geciken ve bugün ya da yarın teslim edilecek kartları tek listede toplar.
 
-Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır; tema da aynı dosyada durur. Eski sürümlerin dosyaları olduğu gibi açılır: eski on temanın her biri en yakın yeni temaya geçer, renk geçişli arka planlar düz zemine döner.
+Kart eklerken birden çok satır yazılır ya da yapıştırılırsa her satır ayrı kart olur (yeni satır için Shift+Enter). Kart sürüklenirken bırakılacağı yerde kesik çizgili bir boşluk açılır.
+
+Bir listenin `···` menüsünden:
+
+- **Listeyi daralt:** Liste dik yazılı ince bir şeride döner; tıklayınca açılır, üstüne kart bırakılabilir.
+- **İş sınırı:** Kart sayısı sınırı aşınca sayaç kırmızıya döner; ekleme engellenmez.
+- **Bütün kartları arşivle:** Örneğin "Bitti" listesini temizlemek için.
+
+Kartlar silinmeden **arşivlenebilir** (kart penceresinde "Arşivle" ya da seçili kartta Delete). Tahtanın `···` menüsündeki **Arşiv**'den geri alınır. Her değişiklik **Ctrl+Z** ile geri alınır, **Ctrl+Y** ile yinelenir (son 50 adım).
+
+Klavye kısayollarının listesi için `?` tuşuna bas: oklarla kartlar arasında gezilir, Enter kartı açar, Ctrl+oklar kartı taşır, N kart ekler, Ctrl+B kenar çubuğunu gizler.
+
+Arayüz sade tutuldu: renk yalnızca bir şey anlatınca görünür. **Görünüm ve tema**’dan dört tema seçilir: Açık, Kum, Koyu ve Grafit. Aynı yerden **sık görünüm** açılır: kartlar küçülür, etiketler yalnızca nokta olur. Her projenin tahtasına **Zemin** düğmesinden hafif bir ton verilebilir (Düz, Taş, Sis, Kâğıt).
+
+Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır; tema ve sık görünüm ayarı da aynı dosyada durur. Her gün ilk açılışta dosyanın bir kopyası `%APPDATA%\Levha\yedekler\` klasörüne alınır, son 10 gün saklanır. **Görünüm ve tema**'daki "Klasörü aç" bu klasörü açar. Eski sürümlerin dosyaları olduğu gibi açılır: eski on temanın her biri en yakın yeni temaya geçer, renk geçişli arka planlar düz zemine döner.
 
 Yazı tipi [Inter](https://rsms.me/inter/) (SIL Open Font License, `assets/Inter-LICENSE.txt`).
 

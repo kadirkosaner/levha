@@ -46,6 +46,9 @@ pub struct Card {
     pub due_done: bool,
     #[serde(default)]
     pub checklist: Vec<CheckItem>,
+    /// The list an archived card came from, so it can go back there.
+    #[serde(default)]
+    pub archived_from: Option<u64>,
 }
 
 impl Card {
@@ -60,6 +63,7 @@ impl Card {
             due: None,
             due_done: false,
             checklist: Vec::new(),
+            archived_from: None,
         }
     }
 
@@ -100,6 +104,29 @@ pub struct Column {
     pub id: u64,
     pub title: String,
     pub card_ids: Vec<u64>,
+    /// Shown as a narrow strip with its title turned on its side.
+    #[serde(default)]
+    pub collapsed: bool,
+    /// Work-in-progress limit. Going over it only turns the count red.
+    #[serde(default)]
+    pub limit: Option<u32>,
+}
+
+impl Column {
+    fn new(id: u64, title: String) -> Self {
+        Self {
+            id,
+            title,
+            card_ids: Vec::new(),
+            collapsed: false,
+            limit: None,
+        }
+    }
+
+    pub fn over_limit(&self) -> bool {
+        self.limit
+            .is_some_and(|limit| self.card_ids.len() > limit as usize)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -116,6 +143,9 @@ pub struct Project {
     /// so boards from the colorful version open on the plain ground.
     #[serde(default)]
     pub ground: u8,
+    /// Archived cards, newest first. They live in `cards` but in no column.
+    #[serde(default)]
+    pub archived: Vec<u64>,
 }
 
 impl Project {
@@ -225,14 +255,7 @@ impl Board {
         for title in DEFAULT_COLUMNS {
             let column_id = self.alloc();
             column_order.push(column_id);
-            columns.insert(
-                column_id,
-                Column {
-                    id: column_id,
-                    title: title.to_owned(),
-                    card_ids: Vec::new(),
-                },
-            );
+            columns.insert(column_id, Column::new(column_id, title.to_owned()));
         }
         self.projects.insert(
             id,
@@ -245,6 +268,7 @@ impl Board {
                 sample: false,
                 labels: default_labels(),
                 ground: 0,
+                archived: Vec::new(),
             },
         );
         self.project_order.push(id);
@@ -297,14 +321,7 @@ impl Board {
         let project = self.projects.get_mut(&project_id)?;
         let at = index.min(project.column_order.len());
         project.column_order.insert(at, id);
-        project.columns.insert(
-            id,
-            Column {
-                id,
-                title,
-                card_ids: Vec::new(),
-            },
-        );
+        project.columns.insert(id, Column::new(id, title));
         Some(id)
     }
 
@@ -493,6 +510,134 @@ impl Board {
         for column in project.columns.values_mut() {
             column.card_ids.retain(|id| *id != card_id);
         }
+        project.archived.retain(|id| *id != card_id);
+        true
+    }
+
+    /// Takes a card off the board and keeps it in the project's archive.
+    pub fn archive_card(&mut self, project_id: u64, card_id: u64) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let Some(column_id) = project.column_of(card_id) else {
+            return false;
+        };
+        if let Some(column) = project.columns.get_mut(&column_id) {
+            column.card_ids.retain(|id| *id != card_id);
+        }
+        if let Some(card) = project.cards.get_mut(&card_id) {
+            card.archived_from = Some(column_id);
+        }
+        project.archived.insert(0, card_id);
+        true
+    }
+
+    /// Archives every card in a list, e.g. to clear out "Bitti".
+    pub fn archive_column_cards(&mut self, project_id: u64, column_id: u64) -> usize {
+        let ids = self
+            .projects
+            .get(&project_id)
+            .and_then(|project| project.columns.get(&column_id))
+            .map(|column| column.card_ids.clone())
+            .unwrap_or_default();
+        ids.iter()
+            .rev()
+            .filter(|id| self.archive_card(project_id, **id))
+            .count()
+    }
+
+    /// Puts an archived card back at the end of the list it came from,
+    /// or of the first list when that one is gone.
+    pub fn restore_card(&mut self, project_id: u64, card_id: u64) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        if !project.archived.contains(&card_id) {
+            return false;
+        }
+        let from = project
+            .cards
+            .get(&card_id)
+            .and_then(|card| card.archived_from)
+            .filter(|id| project.columns.contains_key(id));
+        let Some(column_id) = from.or_else(|| project.column_order.first().copied()) else {
+            return false;
+        };
+        project.archived.retain(|id| *id != card_id);
+        if let Some(card) = project.cards.get_mut(&card_id) {
+            card.archived_from = None;
+        }
+        if let Some(column) = project.columns.get_mut(&column_id) {
+            column.card_ids.push(card_id);
+        }
+        true
+    }
+
+    /// Moves a card to `index` in `to_column`, counting positions as they are
+    /// once the card has been lifted out. An index past the end appends.
+    pub fn place_card(
+        &mut self,
+        project_id: u64,
+        card_id: u64,
+        to_column: u64,
+        index: usize,
+    ) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        if !project.columns.contains_key(&to_column) {
+            return false;
+        }
+        let Some(from_column) = project.column_of(card_id) else {
+            return false;
+        };
+        let from_ids = &mut project
+            .columns
+            .get_mut(&from_column)
+            .expect("source column")
+            .card_ids;
+        let Some(old) = from_ids.iter().position(|id| *id == card_id) else {
+            return false;
+        };
+        from_ids.remove(old);
+        let to_ids = &mut project
+            .columns
+            .get_mut(&to_column)
+            .expect("destination column")
+            .card_ids;
+        let index = index.min(to_ids.len());
+        to_ids.insert(index, card_id);
+        from_column != to_column || index != old
+    }
+
+    pub fn set_collapsed(&mut self, project_id: u64, column_id: u64, collapsed: bool) -> bool {
+        let Some(column) = self
+            .projects
+            .get_mut(&project_id)
+            .and_then(|project| project.columns.get_mut(&column_id))
+        else {
+            return false;
+        };
+        if column.collapsed == collapsed {
+            return false;
+        }
+        column.collapsed = collapsed;
+        true
+    }
+
+    pub fn set_limit(&mut self, project_id: u64, column_id: u64, limit: Option<u32>) -> bool {
+        let limit = limit.filter(|limit| *limit > 0);
+        let Some(column) = self
+            .projects
+            .get_mut(&project_id)
+            .and_then(|project| project.columns.get_mut(&column_id))
+        else {
+            return false;
+        };
+        if column.limit == limit {
+            return false;
+        }
+        column.limit = limit;
         true
     }
 
@@ -631,6 +776,9 @@ pub fn normalize(mut board: Board) -> Board {
                 .card_ids
                 .retain(|id| project.cards.contains_key(id) && used.insert(*id));
         }
+        project
+            .archived
+            .retain(|id| project.cards.contains_key(id) && used.insert(*id));
         project.cards.retain(|id, card| {
             max_id = max_id.max(*id);
             card.id = *id;
@@ -883,6 +1031,69 @@ mod tests {
         assert_eq!(card.due_state(today), Some(DueState::Overdue));
         card.due_done = true;
         assert_eq!(card.due_state(today), Some(DueState::Done));
+    }
+
+    #[test]
+    fn archived_cards_leave_the_board_and_come_back_to_their_list() {
+        let mut board = Board::empty();
+        let id = board.add_project("İş");
+        let columns = board.projects[&id].column_order.clone();
+        let a = board.add_card(id, columns[2], "A", "", 0).unwrap();
+        let b = board.add_card(id, columns[2], "B", "", 0).unwrap();
+        assert_eq!(board.archive_column_cards(id, columns[2]), 2);
+        assert!(board.projects[&id].columns[&columns[2]].card_ids.is_empty());
+        assert_eq!(board.projects[&id].archived.len(), 2);
+        assert_eq!(Board::card_count(&board.projects[&id]), 0);
+        let board_again = normalize(board.clone());
+        assert_eq!(
+            board_again.projects[&id].archived.len(),
+            2,
+            "normalize keeps the archive"
+        );
+        assert!(board.restore_card(id, a));
+        assert_eq!(board.projects[&id].columns[&columns[2]].card_ids, vec![a]);
+        assert!(board.delete_card(id, b));
+        assert!(board.projects[&id].archived.is_empty());
+    }
+
+    #[test]
+    fn a_card_can_be_placed_at_an_exact_spot() {
+        let mut board = Board::empty();
+        let id = board.add_project("İş");
+        let columns = board.projects[&id].column_order.clone();
+        let a = board.add_card(id, columns[0], "A", "", 0).unwrap();
+        let b = board.add_card(id, columns[0], "B", "", 0).unwrap();
+        let c = board.add_card(id, columns[0], "C", "", 0).unwrap();
+        assert!(board.place_card(id, a, columns[0], 2));
+        assert_eq!(
+            board.projects[&id].columns[&columns[0]].card_ids,
+            vec![b, c, a]
+        );
+        assert!(
+            !board.place_card(id, a, columns[0], 2),
+            "same spot is no change"
+        );
+        assert!(board.place_card(id, c, columns[1], 9));
+        assert_eq!(board.projects[&id].columns[&columns[1]].card_ids, vec![c]);
+    }
+
+    #[test]
+    fn a_list_over_its_limit_says_so() {
+        let mut board = Board::empty();
+        let id = board.add_project("İş");
+        let column = board.projects[&id].column_order[1];
+        assert!(board.set_limit(id, column, Some(1)));
+        board.add_card(id, column, "A", "", 0);
+        assert!(!board.projects[&id].columns[&column].over_limit());
+        board.add_card(id, column, "B", "", 0);
+        assert!(board.projects[&id].columns[&column].over_limit());
+        assert!(
+            board.set_limit(id, column, Some(0)),
+            "zero clears the limit"
+        );
+        assert_eq!(board.projects[&id].columns[&column].limit, None);
+        assert!(board.set_collapsed(id, column, true));
+        assert!(!board.set_collapsed(id, column, true));
     }
 
     #[test]

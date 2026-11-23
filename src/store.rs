@@ -12,6 +12,8 @@ pub fn data_path() -> PathBuf {
 pub struct Loaded {
     pub board: Board,
     pub theme: ThemeId,
+    /// Compact cards: smaller padding, labels as dots only.
+    pub compact: bool,
     /// False when the board is the sample and still needs to be written.
     pub from_disk: bool,
     /// Where an unreadable file was moved before the sample replaced it.
@@ -26,6 +28,7 @@ pub fn load(path: &Path) -> Loaded {
     let fresh = |backup| Loaded {
         board: Board::sample(now_unix()),
         theme: ThemeId::default(),
+        compact: false,
         from_disk: false,
         backup,
     };
@@ -43,13 +46,19 @@ pub fn load(path: &Path) -> Loaded {
         .cloned()
         .and_then(|theme| serde_json::from_value(theme).ok())
         .unwrap_or_default();
+    let compact = value
+        .get("compact")
+        .and_then(|compact| compact.as_bool())
+        .unwrap_or(false);
     if let Some(object) = value.as_object_mut() {
         object.remove("theme");
+        object.remove("compact");
     }
     match serde_json::from_value::<Board>(value) {
         Ok(board) => Loaded {
             board: normalize(board),
             theme,
+            compact,
             from_disk: true,
             backup: None,
         },
@@ -62,7 +71,7 @@ fn set_aside(path: &Path) -> Option<PathBuf> {
     fs::rename(path, &backup).ok().map(|_| backup)
 }
 
-pub fn save(path: &Path, board: &Board, theme: ThemeId) -> std::io::Result<()> {
+pub fn save(path: &Path, board: &Board, theme: ThemeId, compact: bool) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -72,12 +81,53 @@ pub fn save(path: &Path, board: &Board, theme: ThemeId) -> std::io::Result<()> {
             "theme".to_owned(),
             serde_json::to_value(theme).expect("theme serializes"),
         );
+        object.insert("compact".to_owned(), serde_json::Value::Bool(compact));
     }
     let text = serde_json::to_string_pretty(&value).expect("board serializes");
     let temporary = path.with_extension("json.tmp");
     fs::write(&temporary, text)?;
     fs::rename(temporary, path)?;
     Ok(())
+}
+
+/// How many daily copies `daily_backup` keeps.
+pub const BACKUPS_KEPT: usize = 10;
+
+pub fn backup_dir(path: &Path) -> PathBuf {
+    path.with_file_name("yedekler")
+}
+
+/// On the first run of a day, copies the save file into `yedekler/` as
+/// `levha-YYYY-MM-DD.json` and drops all but the newest ten copies.
+/// Returns the copy it made, if any.
+pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Option<PathBuf>> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let dir = backup_dir(path);
+    fs::create_dir_all(&dir)?;
+    let target = dir.join(format!("levha-{today}.json"));
+    let made = if target.exists() {
+        None
+    } else {
+        fs::copy(path, &target)?;
+        Some(target)
+    };
+    let mut copies: Vec<PathBuf> = fs::read_dir(&dir)?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("levha-") && name.ends_with(".json"))
+        })
+        .collect();
+    // Dates in the names sort the same way as the days themselves.
+    copies.sort();
+    let extra = copies.len().saturating_sub(BACKUPS_KEPT);
+    for old in copies.into_iter().take(extra) {
+        let _ = fs::remove_file(old);
+    }
+    Ok(made)
 }
 
 #[cfg(test)]
@@ -103,11 +153,12 @@ mod tests {
         let path = std::env::temp_dir().join(format!("levha-theme-{}.json", std::process::id()));
         let mut board = Board::empty();
         board.add_project("Mutfak");
-        save(&path, &board, ThemeId::Grafit).unwrap();
+        save(&path, &board, ThemeId::Grafit, true).unwrap();
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
         assert_eq!(loaded.theme, ThemeId::Grafit);
+        assert!(loaded.compact);
         assert_eq!(loaded.board.active().unwrap().name, "Mutfak");
     }
 
@@ -144,6 +195,29 @@ mod tests {
         assert_eq!(project.ground, 0);
         let card = &project.cards[&5];
         assert!(card.labels.is_empty() && card.due.is_none() && card.checklist.is_empty());
+    }
+
+    #[test]
+    fn one_backup_a_day_and_only_the_last_ten() {
+        let dir = std::env::temp_dir().join(format!("levha-backup-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("levha.json");
+        fs::write(&path, "{}").unwrap();
+        let start = chrono::NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
+        for day in 0..14 {
+            let today = start + chrono::Duration::days(day);
+            assert!(daily_backup(&path, today).unwrap().is_some());
+            assert!(daily_backup(&path, today).unwrap().is_none(), "once a day");
+        }
+        let mut names: Vec<_> = fs::read_dir(backup_dir(&path))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        assert_eq!(names.len(), BACKUPS_KEPT);
+        assert_eq!(names[0], "levha-2026-11-05.json");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
