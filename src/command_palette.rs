@@ -1,0 +1,380 @@
+//! The command palette (Ctrl+P): one search box for commands, projects and
+//! cards from every project.
+
+use eframe::egui::{
+    self, Align2, Frame, Id, Key, Margin, Modifiers, RichText, ScrollArea, Sense, TextEdit, vec2,
+};
+
+use crate::app::LevhaApp;
+use crate::filter::fold;
+use crate::i18n::{self, Lang, fill, t};
+use crate::icons::{self, icon};
+use crate::theme::ThemeId;
+use crate::widgets::{overline, semibold};
+
+#[derive(Default)]
+pub(crate) struct PaletteState {
+    pub query: String,
+    pub selected: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Command {
+    NewProject,
+    NewCard,
+    Today,
+    Archive,
+    Settings,
+    Shortcuts,
+    ToggleSidebar,
+    ToggleCompact,
+    Undo,
+    Redo,
+    Theme(ThemeId),
+    Language(Lang),
+    OpenProject(u64),
+    OpenCard(u64, u64),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Group {
+    Commands,
+    Projects,
+    Cards,
+}
+
+struct Entry {
+    group: Group,
+    glyph: &'static str,
+    title: String,
+    detail: String,
+    command: Command,
+}
+
+const MAX_RESULTS: usize = 60;
+
+impl LevhaApp {
+    fn palette_entries(&self) -> Vec<Entry> {
+        let s = t();
+        let command = |glyph, title: &str, detail: &str, command| Entry {
+            group: Group::Commands,
+            glyph,
+            title: title.to_owned(),
+            detail: detail.to_owned(),
+            command,
+        };
+        let mut entries = vec![
+            command(icons::PLUS, s.cmd_new_card, "N", Command::NewCard),
+            command(icons::PROJECT, s.new_project, "", Command::NewProject),
+            command(icons::TODAY, s.today, "", Command::Today),
+            command(icons::ARCHIVE, s.archive, "", Command::Archive),
+            command(
+                icons::UNDO,
+                s.undo_menu.split("  ").next().unwrap_or_default(),
+                "Ctrl+Z",
+                Command::Undo,
+            ),
+            command(
+                icons::REDO,
+                s.redo_menu.split("  ").next().unwrap_or_default(),
+                "Ctrl+Y",
+                Command::Redo,
+            ),
+            command(
+                icons::SIDEBAR,
+                s.cmd_toggle_sidebar,
+                "Ctrl+B",
+                Command::ToggleSidebar,
+            ),
+            command(
+                icons::LAYOUT,
+                s.cmd_toggle_compact,
+                "",
+                Command::ToggleCompact,
+            ),
+            command(icons::SETTINGS, s.settings, "Ctrl+,", Command::Settings),
+            command(icons::KEYBOARD, s.shortcuts_title, "?", Command::Shortcuts),
+        ];
+        for theme in ThemeId::ALL {
+            entries.push(command(
+                icons::APPEARANCE,
+                &fill(s.cmd_theme, &[&theme.label()]),
+                "",
+                Command::Theme(theme),
+            ));
+        }
+        for language in Lang::ALL {
+            entries.push(command(
+                icons::LANGUAGES,
+                &fill(s.cmd_language, &[&language.native_name()]),
+                "",
+                Command::Language(language),
+            ));
+        }
+        for project in self
+            .board
+            .project_order
+            .iter()
+            .filter_map(|id| self.board.projects.get(id))
+        {
+            entries.push(Entry {
+                group: Group::Projects,
+                glyph: icons::PROJECT,
+                title: project.name.clone(),
+                detail: fill(
+                    s.board_meta,
+                    &[
+                        &project.column_order.len(),
+                        &crate::model::Board::card_count(project),
+                    ],
+                ),
+                command: Command::OpenProject(project.id),
+            });
+            for column in project
+                .column_order
+                .iter()
+                .filter_map(|id| project.columns.get(id))
+            {
+                for card in column
+                    .card_ids
+                    .iter()
+                    .filter_map(|id| project.cards.get(id))
+                {
+                    entries.push(Entry {
+                        group: Group::Cards,
+                        glyph: icons::CARD,
+                        title: card.title.clone(),
+                        detail: format!("{} · {}", project.name, column.title),
+                        command: Command::OpenCard(project.id, card.id),
+                    });
+                }
+            }
+        }
+        entries
+    }
+
+    /// Returns false once the palette should close.
+    pub(crate) fn palette_modal(&mut self, ctx: &egui::Context, state: &mut PaletteState) -> bool {
+        let p = self.palette;
+        let needles: Vec<String> = fold(&state.query)
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        let results: Vec<Entry> = self
+            .palette_entries()
+            .into_iter()
+            .filter(|entry| {
+                if needles.is_empty() {
+                    // Without a query, cards would flood the list.
+                    return entry.group != Group::Cards;
+                }
+                let haystack = fold(&format!("{} {}", entry.title, entry.detail));
+                needles.iter().all(|needle| haystack.contains(needle))
+            })
+            .take(MAX_RESULTS)
+            .collect();
+        if state.selected >= results.len() {
+            state.selected = results.len().saturating_sub(1);
+        }
+
+        // Keys are read before the text field so it doesn't act on them too.
+        let (down, up, enter) = ctx.input_mut(|input| {
+            (
+                input.consume_key(Modifiers::NONE, Key::ArrowDown),
+                input.consume_key(Modifiers::NONE, Key::ArrowUp),
+                input.consume_key(Modifiers::NONE, Key::Enter),
+            )
+        });
+        if down && !results.is_empty() {
+            state.selected = (state.selected + 1) % results.len();
+        }
+        if up && !results.is_empty() {
+            state.selected = (state.selected + results.len() - 1) % results.len();
+        }
+        let mut run = if enter {
+            results.get(state.selected).map(|entry| entry.command)
+        } else {
+            None
+        };
+
+        let id = Id::unique("command-palette");
+        let response = egui::Modal::new(id)
+            .area(egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, vec2(0.0, 90.0)))
+            .frame(crate::widgets::modal_frame(p, 0))
+            .show(ctx, |ui| {
+                ui.set_width(620.0);
+                Frame::new()
+                    .inner_margin(Margin::symmetric(16, 12))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(icon(icons::SEARCH, 17.0, p.text_secondary));
+                            let edit = ui.add(
+                                TextEdit::singleline(&mut state.query)
+                                    .id_salt("palette-query")
+                                    .hint_text(t().palette_hint)
+                                    .frame(Frame::NONE)
+                                    .font(egui::FontId::proportional(15.0))
+                                    .desired_width(f32::INFINITY),
+                            );
+                            edit.request_focus();
+                            if edit.changed() {
+                                state.selected = 0;
+                            }
+                        });
+                    });
+                let top = ui.cursor().top();
+                ui.painter()
+                    .hline(ui.max_rect().x_range(), top, egui::Stroke::new(1.0, p.line));
+                Frame::new()
+                    .inner_margin(Margin::symmetric(8, 8))
+                    .show(ui, |ui| {
+                        ScrollArea::vertical()
+                            .max_height(380.0)
+                            .auto_shrink([false, true])
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 1.0;
+                                if results.is_empty() {
+                                    ui.add_space(10.0);
+                                    ui.horizontal(|ui| {
+                                        ui.add_space(10.0);
+                                        ui.label(
+                                            RichText::new(t().palette_empty)
+                                                .color(p.text_secondary),
+                                        );
+                                    });
+                                    ui.add_space(10.0);
+                                }
+                                let mut last_group = None;
+                                for (index, entry) in results.iter().enumerate() {
+                                    if last_group != Some(entry.group) {
+                                        last_group = Some(entry.group);
+                                        ui.add_space(6.0);
+                                        ui.horizontal(|ui| {
+                                            ui.add_space(10.0);
+                                            overline(
+                                                ui,
+                                                match entry.group {
+                                                    Group::Commands => t().palette_commands,
+                                                    Group::Projects => t().projects,
+                                                    Group::Cards => t().palette_cards,
+                                                },
+                                                p,
+                                            );
+                                        });
+                                        ui.add_space(2.0);
+                                    }
+                                    let selected = index == state.selected;
+                                    let row = result_row(ui, entry, selected, p);
+                                    if selected && (down || up) {
+                                        row.scroll_to_me(None);
+                                    }
+                                    if row.hovered()
+                                        && ui.input(|i| i.pointer.delta() != egui::Vec2::ZERO)
+                                    {
+                                        state.selected = index;
+                                    }
+                                    if row.clicked() {
+                                        run = Some(entry.command);
+                                    }
+                                }
+                            });
+                    });
+                let top = ui.cursor().top();
+                ui.painter()
+                    .hline(ui.max_rect().x_range(), top, egui::Stroke::new(1.0, p.line));
+                Frame::new()
+                    .inner_margin(Margin::symmetric(16, 8))
+                    .show(ui, |ui| {
+                        ui.label(
+                            RichText::new(t().palette_footer)
+                                .size(11.5)
+                                .color(p.text_tertiary),
+                        );
+                    });
+            });
+
+        if let Some(command) = run {
+            self.run_command(ctx, command);
+            return false;
+        }
+        !response.should_close()
+    }
+
+    pub(crate) fn run_command(&mut self, ctx: &egui::Context, command: Command) {
+        match command {
+            Command::NewProject => self.open_new_project(),
+            Command::NewCard => self.start_new_card(),
+            Command::Today => self.show_today(),
+            Command::Archive => self.open_archive(),
+            Command::Settings => self.open_settings(),
+            Command::Shortcuts => self.open_shortcuts(),
+            Command::ToggleSidebar => self.toggle_sidebar(),
+            Command::ToggleCompact => {
+                self.prefs.compact = !self.prefs.compact;
+                self.touch();
+            }
+            Command::Undo => self.undo(ctx),
+            Command::Redo => self.redo(ctx),
+            Command::Theme(theme) => self.set_theme(ctx, theme),
+            Command::Language(language) => self.set_language(language),
+            Command::OpenProject(id) => self.open_project(id),
+            Command::OpenCard(project_id, card_id) => {
+                self.open_project(project_id);
+                self.open_card(card_id);
+            }
+        }
+        // Keep the language the person sees in step with what was chosen.
+        let _ = i18n::current();
+    }
+}
+
+fn result_row(
+    ui: &mut egui::Ui,
+    entry: &Entry,
+    selected: bool,
+    p: crate::theme::Palette,
+) -> egui::Response {
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 34.0), Sense::click());
+    if selected {
+        ui.painter().rect_filled(rect, 6.0, p.hover);
+    }
+    let painter = ui.painter();
+    let left = rect.left() + 12.0;
+    painter.text(
+        egui::pos2(left + 8.0, rect.center().y),
+        Align2::CENTER_CENTER,
+        entry.glyph,
+        icons::font(15.0),
+        if selected { p.ink } else { p.text_secondary },
+    );
+    let title_font = if selected {
+        semibold(13.5)
+    } else {
+        egui::FontId::proportional(13.5)
+    };
+    let title = painter.layout_no_wrap(entry.title.clone(), title_font, p.ink);
+    let detail = painter.layout_no_wrap(
+        entry.detail.clone(),
+        egui::FontId::proportional(12.0),
+        p.text_tertiary,
+    );
+    let detail_x = rect.right() - 12.0 - detail.size().x;
+    let title_room = (detail_x - (left + 28.0) - 12.0).max(40.0);
+    painter
+        .with_clip_rect(egui::Rect::from_min_size(
+            egui::pos2(left + 28.0, rect.top()),
+            vec2(title_room, rect.height()),
+        ))
+        .galley(
+            egui::pos2(left + 28.0, rect.center().y - title.size().y / 2.0),
+            title,
+            p.ink,
+        );
+    painter.galley(
+        egui::pos2(detail_x, rect.center().y - detail.size().y / 2.0),
+        detail,
+        p.text_tertiary,
+    );
+    response
+}

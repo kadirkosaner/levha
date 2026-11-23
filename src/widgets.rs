@@ -7,6 +7,7 @@ use eframe::egui::{
 };
 
 use crate::i18n::t;
+use crate::icons::{self, icon};
 use crate::model::{Card, DueState, Label, format_day};
 use crate::theme::{Palette, label_color, mix};
 
@@ -120,20 +121,31 @@ pub fn due_word(state: DueState) -> &'static str {
 
 pub fn due_icon(state: DueState) -> &'static str {
     if state == DueState::Done {
-        "✔"
+        icons::CHECK
     } else {
-        "🕒"
+        icons::CLOCK
     }
 }
 
-fn badge(ui: &mut egui::Ui, text: RichText, fill: Color32) -> egui::Response {
+/// A small icon and text, on a tinted ground when `fill` isn't transparent.
+pub fn badge(
+    ui: &mut egui::Ui,
+    glyph: &str,
+    text: RichText,
+    color: Color32,
+    fill: Color32,
+) -> egui::Response {
     let margin = if fill == Color32::TRANSPARENT { 0 } else { 6 };
     Frame::new()
         .fill(fill)
         .corner_radius(4)
         .inner_margin(Margin::symmetric(margin, 1))
         .show(ui, |ui| {
-            ui.label(text);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.label(icon(glyph, 12.0, color));
+                ui.label(text);
+            });
         })
         .response
 }
@@ -142,20 +154,20 @@ fn badge(ui: &mut egui::Ui, text: RichText, fill: Color32) -> egui::Response {
 pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette) {
     if let (Some(due), Some(state)) = (card.due, card.due_state(today)) {
         let (fill, color) = due_colors(state, p);
-        let mut text = RichText::new(format!("{} {}", due_icon(state), format_day(due, today)))
+        let mut text = RichText::new(format_day(due, today))
             .size(12.0)
             .color(color);
         if state == DueState::Overdue {
             text = text.font(semibold(12.0));
         }
-        let response = badge(ui, text, fill);
+        let response = badge(ui, due_icon(state), text, color, fill);
         let word = due_word(state);
         if !word.is_empty() {
             response.on_hover_text(word);
         }
     }
     if !card.note.trim().is_empty() {
-        ui.label(RichText::new("☰").size(12.0).color(p.text_tertiary))
+        ui.label(icon(icons::DESCRIPTION, 13.0, p.text_tertiary))
             .on_hover_text(t().has_description);
     }
     if let Some((done, total)) = card.progress() {
@@ -166,9 +178,11 @@ pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette)
         };
         badge(
             ui,
-            RichText::new(format!("☑ {done}/{total}"))
+            icons::CHECKLIST,
+            RichText::new(format!("{done}/{total}"))
                 .size(12.0)
                 .color(color),
+            color,
             Color32::TRANSPARENT,
         );
     }
@@ -202,7 +216,7 @@ pub fn calendar(
     let first = month.with_day(1).unwrap_or(*month);
     let mut picked = None;
     ui.horizontal(|ui| {
-        if quiet_icon(ui, "‹", p)
+        if quiet_icon(ui, icons::CHEVRON_LEFT, p)
             .on_hover_text(t().prev_month)
             .clicked()
         {
@@ -213,7 +227,7 @@ pub fn calendar(
             vec2(176.0, 24.0),
             egui::Label::new(RichText::new(title).font(semibold(14.0)).color(p.ink)),
         );
-        if quiet_icon(ui, "›", p)
+        if quiet_icon(ui, icons::CHEVRON_RIGHT, p)
             .on_hover_text(t().next_month)
             .clicked()
         {
@@ -289,23 +303,29 @@ pub fn caption(ui: &mut egui::Ui, text: &str, p: Palette) {
 }
 
 /// A full-width, left-aligned button for the card window's side column.
-pub fn side_button(ui: &mut egui::Ui, text: &str, p: Palette) -> egui::Response {
+pub fn side_button(ui: &mut egui::Ui, glyph: &str, text: &str, p: Palette) -> egui::Response {
     ui.add(
-        Button::new(RichText::new(text).color(p.ink))
-            .fill(p.chip)
-            .stroke(Stroke::NONE)
-            .corner_radius(6)
-            .min_size(vec2(ui.available_width(), 32.0)),
+        Button::new((
+            icon(glyph, 14.0, p.text_secondary),
+            RichText::new(text).color(p.ink),
+        ))
+        .fill(p.chip)
+        .stroke(Stroke::NONE)
+        .corner_radius(6)
+        .min_size(vec2(ui.available_width(), 32.0)),
     )
 }
 
 pub fn danger_side_button(ui: &mut egui::Ui, text: &str, p: Palette) -> egui::Response {
     ui.add(
-        Button::new(RichText::new(text).color(p.danger))
-            .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::NONE)
-            .corner_radius(6)
-            .min_size(vec2(ui.available_width(), 32.0)),
+        Button::new((
+            icon(icons::TRASH, 14.0, p.danger),
+            RichText::new(text).color(p.danger),
+        ))
+        .fill(Color32::TRANSPARENT)
+        .stroke(Stroke::NONE)
+        .corner_radius(6)
+        .min_size(vec2(ui.available_width(), 32.0)),
     )
 }
 
@@ -334,14 +354,22 @@ pub fn danger_button(ui: &mut egui::Ui, text: &str, p: Palette) -> egui::Respons
     )
 }
 
-/// A plain outlined button, for header actions.
-pub fn outline_button(ui: &mut egui::Ui, text: &str, p: Palette) -> egui::Response {
+/// An outlined button with an icon in front of its text.
+pub fn outline_icon_button(
+    ui: &mut egui::Ui,
+    glyph: &str,
+    text: &str,
+    p: Palette,
+) -> egui::Response {
     ui.add(
-        Button::new(RichText::new(text).color(p.ink))
-            .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::new(1.0, p.line))
-            .corner_radius(6)
-            .min_size(vec2(32.0, 30.0)),
+        Button::new((
+            icon(glyph, 14.0, p.text_secondary),
+            RichText::new(text).color(p.ink),
+        ))
+        .fill(Color32::TRANSPARENT)
+        .stroke(Stroke::new(1.0, p.line))
+        .corner_radius(6)
+        .min_size(vec2(32.0, 30.0)),
     )
 }
 
@@ -354,9 +382,9 @@ pub fn quiet_button(ui: &mut egui::Ui, text: &str, color: Color32) -> egui::Resp
 }
 
 /// A square, frameless icon button that shows a soft ground on hover.
-pub fn quiet_icon(ui: &mut egui::Ui, icon: &str, p: Palette) -> egui::Response {
+pub fn quiet_icon(ui: &mut egui::Ui, glyph: &str, p: Palette) -> egui::Response {
     ui.add(
-        Button::new(RichText::new(icon).size(15.0).color(p.text_secondary))
+        Button::new(icon(glyph, 16.0, p.text_secondary))
             .frame_when_inactive(false)
             .stroke(Stroke::NONE)
             .corner_radius(6)
@@ -365,7 +393,7 @@ pub fn quiet_icon(ui: &mut egui::Ui, icon: &str, p: Palette) -> egui::Response {
 }
 
 pub fn overflow_menu(ui: &mut egui::Ui, p: Palette, add_contents: impl FnOnce(&mut egui::Ui)) {
-    let button = Button::new(RichText::new("···").size(15.0).color(p.text_secondary))
+    let button = Button::new(icon(icons::MORE, 16.0, p.text_secondary))
         .frame_when_inactive(false)
         .stroke(Stroke::NONE)
         .corner_radius(6)
@@ -421,4 +449,123 @@ pub fn brand(ui: &mut egui::Ui, p: Palette) {
         ui.add_space(4.0);
         ui.label(RichText::new("Levha").font(semibold(16.0)).color(p.ink));
     });
+}
+
+/// An on/off switch, as in system settings. Returns the response; the value
+/// flips on click.
+pub fn toggle(ui: &mut egui::Ui, on: &mut bool, p: Palette) -> egui::Response {
+    let size = vec2(34.0, 20.0);
+    let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    let t = ui.ctx().animate_bool_with_time(response.id, *on, 0.12);
+    let track = mix(p.line_strong, p.accent, t);
+    let painter = ui.painter();
+    painter.rect_filled(rect, 10.0, track);
+    let knob_x = egui::lerp((rect.left() + 10.0)..=(rect.right() - 10.0), t);
+    let knob = match (*on, p.dark) {
+        (true, _) => p.on_accent,
+        (false, true) => p.text_secondary,
+        (false, false) => p.raised,
+    };
+    painter.circle_filled(pos2(knob_x, rect.center().y), 7.0, knob);
+    if response.has_focus() {
+        painter.rect_stroke(
+            rect.expand(2.0),
+            12.0,
+            Stroke::new(1.5, p.focus),
+            egui::StrokeKind::Outside,
+        );
+    }
+    response
+}
+
+/// A row of joined buttons, one of them chosen. Returns true when it changes.
+pub fn segmented(ui: &mut egui::Ui, options: &[&str], selected: &mut u8, p: Palette) -> bool {
+    let mut changed = false;
+    Frame::new()
+        .fill(p.chip)
+        .corner_radius(8)
+        .inner_margin(Margin::same(2))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                // In a right-aligned row the first button added sits rightmost,
+                // so add them backwards to keep the reading order.
+                let backwards = ui.layout().main_dir() == egui::Direction::RightToLeft;
+                let mut order: Vec<usize> = (0..options.len()).collect();
+                if backwards {
+                    order.reverse();
+                }
+                for index in order {
+                    let option = &options[index];
+                    let chosen = *selected as usize == index;
+                    let button = Button::new(RichText::new(*option).size(12.5).color(if chosen {
+                        p.ink
+                    } else {
+                        p.text_secondary
+                    }))
+                    .fill(if chosen {
+                        p.raised
+                    } else {
+                        Color32::TRANSPARENT
+                    })
+                    .stroke(if chosen {
+                        Stroke::new(1.0, p.line)
+                    } else {
+                        Stroke::NONE
+                    })
+                    .corner_radius(6)
+                    .min_size(vec2(64.0, 26.0));
+                    if ui.add(button).clicked() && !chosen {
+                        *selected = index as u8;
+                        changed = true;
+                    }
+                }
+            });
+        });
+    changed
+}
+
+/// One line in the settings window: name and explanation on the left, the
+/// control on the right, a hairline below.
+pub fn setting_row(
+    ui: &mut egui::Ui,
+    p: Palette,
+    title: &str,
+    description: &str,
+    control: impl FnOnce(&mut egui::Ui),
+) {
+    let width = ui.available_width();
+    ui.horizontal(|ui| {
+        ui.set_width(width);
+        ui.set_min_height(52.0);
+        let text_width = (width - 230.0).max(200.0);
+        ui.allocate_ui_with_layout(
+            vec2(text_width, 0.0),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                ui.set_max_width(text_width);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.label(RichText::new(title).font(medium(13.5)).color(p.ink));
+                if !description.is_empty() {
+                    ui.label(
+                        RichText::new(description)
+                            .size(12.0)
+                            .color(p.text_secondary),
+                    );
+                }
+            },
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), control);
+    });
+    let y = ui.cursor().top() + 4.0;
+    ui.painter().hline(
+        ui.max_rect().left()..=ui.max_rect().left() + width,
+        y,
+        Stroke::new(1.0, p.line),
+    );
+    ui.add_space(9.0);
 }

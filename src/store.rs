@@ -10,37 +10,115 @@ pub fn data_path() -> PathBuf {
     base.join("Levha")
 }
 
-/// Settings kept next to the board in the save file.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Settings kept next to the board in the save file, each as its own
+/// top-level key, so one unreadable value falls back alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Prefs {
     pub theme: ThemeId,
     /// Compact cards: smaller padding, labels as dots only.
     pub compact: bool,
     /// `None` until the person picks one; then the computer's language is used.
     pub language: Option<Lang>,
+    /// Interface size: 0 small, 1 normal, 2 large.
+    pub zoom: u8,
+    /// Label names on cards; off shows only the colored dots.
+    pub label_names: bool,
+    pub status_bar: bool,
+    /// List width: 0 narrow, 1 normal, 2 wide.
+    pub list_width: u8,
+    /// Open on the Today view instead of the last project.
+    pub start_on_today: bool,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            theme: ThemeId::default(),
+            compact: false,
+            language: None,
+            zoom: 1,
+            label_names: true,
+            status_bar: true,
+            list_width: 1,
+            start_on_today: false,
+        }
+    }
+}
+
+impl Prefs {
+    pub fn zoom_factor(&self) -> f32 {
+        [0.9, 1.0, 1.15][self.zoom.min(2) as usize]
+    }
+
+    pub fn list_width(&self) -> f32 {
+        [240.0, 272.0, 320.0][self.list_width.min(2) as usize]
+    }
+
+    fn read(value: &serde_json::Value) -> Self {
+        fn get<T: serde::de::DeserializeOwned>(value: &serde_json::Value, key: &str) -> Option<T> {
+            value
+                .get(key)
+                .cloned()
+                .and_then(|value| serde_json::from_value(value).ok())
+        }
+        let defaults = Self::default();
+        Self {
+            theme: get(value, "theme").unwrap_or(defaults.theme),
+            compact: get(value, "compact").unwrap_or(defaults.compact),
+            language: get(value, "language"),
+            zoom: get::<u8>(value, "zoom").unwrap_or(defaults.zoom).min(2),
+            label_names: get(value, "label_names").unwrap_or(defaults.label_names),
+            status_bar: get(value, "status_bar").unwrap_or(defaults.status_bar),
+            list_width: get::<u8>(value, "list_width")
+                .unwrap_or(defaults.list_width)
+                .min(2),
+            start_on_today: get(value, "start_on_today").unwrap_or(defaults.start_on_today),
+        }
+    }
+
+    const KEYS: [&str; 8] = [
+        "theme",
+        "compact",
+        "language",
+        "zoom",
+        "label_names",
+        "status_bar",
+        "list_width",
+        "start_on_today",
+    ];
+
+    fn write(&self, object: &mut serde_json::Map<String, serde_json::Value>) {
+        use serde_json::json;
+        object.insert("theme".to_owned(), json!(self.theme));
+        object.insert("compact".to_owned(), json!(self.compact));
+        if let Some(language) = self.language {
+            object.insert("language".to_owned(), json!(language));
+        }
+        object.insert("zoom".to_owned(), json!(self.zoom));
+        object.insert("label_names".to_owned(), json!(self.label_names));
+        object.insert("status_bar".to_owned(), json!(self.status_bar));
+        object.insert("list_width".to_owned(), json!(self.list_width));
+        object.insert("start_on_today".to_owned(), json!(self.start_on_today));
+    }
 }
 
 pub struct Loaded {
     pub board: Board,
-    pub theme: ThemeId,
-    pub compact: bool,
-    pub language: Option<Lang>,
+    pub prefs: Prefs,
     /// False when the board is the sample and still needs to be written.
     pub from_disk: bool,
     /// Where an unreadable file was moved before the sample replaced it.
     pub backup: Option<PathBuf>,
 }
 
-/// Reads the board and the saved theme.
+/// Reads the board and the saved settings.
 /// A missing file comes back as the sample board, marked unsaved.
 /// An unreadable file is first moved aside, so the sample never overwrites it.
 /// Older files without a theme open on Açık; old theme names map to the new four (see ThemeId).
 pub fn load(path: &Path) -> Loaded {
     let fresh = |backup| Loaded {
         board: Board::sample(now_unix()),
-        theme: ThemeId::default(),
-        compact: false,
-        language: None,
+        prefs: Prefs::default(),
         from_disk: false,
         backup,
     };
@@ -50,38 +128,34 @@ pub fn load(path: &Path) -> Loaded {
         }
         return fresh(None);
     };
-    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return fresh(set_aside(path));
-    };
-    let theme = value
-        .get("theme")
-        .cloned()
-        .and_then(|theme| serde_json::from_value(theme).ok())
-        .unwrap_or_default();
-    let compact = value
-        .get("compact")
-        .and_then(|compact| compact.as_bool())
-        .unwrap_or(false);
-    let language = value
-        .get("language")
-        .cloned()
-        .and_then(|language| serde_json::from_value(language).ok());
-    if let Some(object) = value.as_object_mut() {
-        object.remove("theme");
-        object.remove("compact");
-        object.remove("language");
-    }
-    match serde_json::from_value::<Board>(value) {
-        Ok(board) => Loaded {
-            board: normalize(board),
-            theme,
-            compact,
-            language,
+    match parse(&text) {
+        Some((board, prefs)) => Loaded {
+            board,
+            prefs,
             from_disk: true,
             backup: None,
         },
-        Err(_) => fresh(set_aside(path)),
+        None => fresh(set_aside(path)),
     }
+}
+
+/// The board and settings in a save file's text, or `None` if it isn't one.
+fn parse(text: &str) -> Option<(Board, Prefs)> {
+    let mut value = serde_json::from_str::<serde_json::Value>(text).ok()?;
+    let prefs = Prefs::read(&value);
+    if let Some(object) = value.as_object_mut() {
+        for key in Prefs::KEYS {
+            object.remove(key);
+        }
+    }
+    let board = serde_json::from_value::<Board>(value).ok()?;
+    Some((normalize(board), prefs))
+}
+
+/// Reads only the board from a backup copy, leaving the file as it is.
+pub fn read_backup(path: &Path) -> Option<Board> {
+    let text = fs::read_to_string(path).ok()?;
+    parse(&text).map(|(board, _)| board)
 }
 
 fn set_aside(path: &Path) -> Option<PathBuf> {
@@ -95,17 +169,7 @@ pub fn save(path: &Path, board: &Board, prefs: Prefs) -> std::io::Result<()> {
     }
     let mut value = serde_json::to_value(board).expect("board serializes");
     if let Some(object) = value.as_object_mut() {
-        object.insert(
-            "theme".to_owned(),
-            serde_json::to_value(prefs.theme).expect("theme serializes"),
-        );
-        object.insert("compact".to_owned(), serde_json::Value::Bool(prefs.compact));
-        if let Some(language) = prefs.language {
-            object.insert(
-                "language".to_owned(),
-                serde_json::to_value(language).expect("language serializes"),
-            );
-        }
+        prefs.write(object);
     }
     let text = serde_json::to_string_pretty(&value).expect("board serializes");
     let temporary = path.with_extension("json.tmp");
@@ -137,21 +201,54 @@ pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Op
         fs::copy(path, &target)?;
         Some(target)
     };
-    let mut copies: Vec<PathBuf> = fs::read_dir(&dir)?
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("levha-") && name.ends_with(".json"))
+    prune_backups(&dir)?;
+    Ok(made)
+}
+
+/// Copies the save file into `yedekler/` right now, named by date and time,
+/// and keeps the newest ten copies.
+pub fn backup_now(path: &Path) -> std::io::Result<PathBuf> {
+    let dir = backup_dir(path);
+    fs::create_dir_all(&dir)?;
+    let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
+    let target = dir.join(format!("levha-{stamp}.json"));
+    fs::copy(path, &target)?;
+    prune_backups(&dir)?;
+    Ok(target)
+}
+
+/// Backup copies, newest first.
+pub fn list_backups(path: &Path) -> Vec<PathBuf> {
+    let mut copies = backup_files(&backup_dir(path));
+    copies.reverse();
+    copies
+}
+
+fn backup_files(dir: &Path) -> Vec<PathBuf> {
+    let mut copies: Vec<PathBuf> = fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+                .filter(|path| {
+                    path.file_name()
+                        .and_then(|name| name.to_str())
+                        .is_some_and(|name| name.starts_with("levha-") && name.ends_with(".json"))
+                })
+                .collect()
         })
-        .collect();
+        .unwrap_or_default();
     // Dates in the names sort the same way as the days themselves.
     copies.sort();
+    copies
+}
+
+fn prune_backups(dir: &Path) -> std::io::Result<()> {
+    let copies = backup_files(dir);
     let extra = copies.len().saturating_sub(BACKUPS_KEPT);
     for old in copies.into_iter().take(extra) {
         let _ = fs::remove_file(old);
     }
-    Ok(made)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -168,7 +265,7 @@ mod tests {
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.theme, ThemeId::Acik);
+        assert_eq!(loaded.prefs.theme, ThemeId::Acik);
         assert_eq!(loaded.board.projects.len(), 1);
     }
 
@@ -184,15 +281,19 @@ mod tests {
                 theme: ThemeId::Grafit,
                 compact: true,
                 language: Some(Lang::En),
+                zoom: 2,
+                ..Prefs::default()
             },
         )
         .unwrap();
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.theme, ThemeId::Grafit);
-        assert!(loaded.compact);
-        assert_eq!(loaded.language, Some(Lang::En));
+        assert_eq!(loaded.prefs.theme, ThemeId::Grafit);
+        assert!(loaded.prefs.compact);
+        assert_eq!(loaded.prefs.language, Some(Lang::En));
+        assert_eq!(loaded.prefs.zoom, 2);
+        assert!(loaded.prefs.label_names, "missing keys keep their defaults");
         assert_eq!(loaded.board.active().unwrap().name, "Mutfak");
     }
 
@@ -210,7 +311,7 @@ mod tests {
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.theme, ThemeId::Acik);
+        assert_eq!(loaded.prefs.theme, ThemeId::Acik);
     }
 
     #[test]
