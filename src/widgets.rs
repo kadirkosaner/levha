@@ -371,7 +371,8 @@ pub fn overflow_menu(ui: &mut egui::Ui, p: Palette, add_contents: impl FnOnce(&m
 
 /// A menu row in the danger color.
 pub fn danger_menu_item(ui: &mut egui::Ui, text: &str, p: Palette) -> egui::Response {
-    ui.add(Button::new(RichText::new(text).color(p.danger)).frame(false))
+    // Same padding as the menu's other rows, so the text lines up.
+    ui.button(RichText::new(text).color(p.danger))
 }
 
 pub fn modal_frame(p: Palette, margin: i8) -> Frame {

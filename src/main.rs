@@ -3,6 +3,7 @@
 mod app;
 mod card_modal;
 mod filter;
+mod history;
 mod model;
 mod store;
 mod theme;

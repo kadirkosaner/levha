@@ -54,6 +54,7 @@ impl LevhaApp {
         let mut keep = true;
         let mut move_to = None;
         let mut delete = false;
+        let mut archive = false;
         let mut ops = Vec::new();
 
         let max_height = (ctx.content_rect().height() - 80.0).max(320.0);
@@ -109,7 +110,16 @@ impl LevhaApp {
                                 ui.add_space(16.0);
                                 ui.vertical(|ui| {
                                     ui.set_width(SIDE);
-                                    side_column(ui, ed, &labels, p, today, &mut ops, &mut delete);
+                                    side_column(
+                                        ui,
+                                        ed,
+                                        &labels,
+                                        p,
+                                        today,
+                                        &mut ops,
+                                        &mut delete,
+                                        &mut archive,
+                                    );
                                 });
                             });
                         });
@@ -169,6 +179,14 @@ impl LevhaApp {
         }
         if delete {
             if self.board.delete_card(project_id, ed.id) {
+                self.touch();
+            }
+            return false;
+        }
+        if archive {
+            // Save the last edits first, then take the card off the board.
+            self.board.save_card(project_id, &ed.draft);
+            if self.board.archive_card(project_id, ed.id) {
                 self.touch();
             }
             return false;
@@ -369,6 +387,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn side_column(
     ui: &mut egui::Ui,
     ed: &mut CardEditor,
@@ -377,6 +396,7 @@ fn side_column(
     today: NaiveDate,
     ops: &mut Vec<LabelOp>,
     delete: &mut bool,
+    archive: &mut bool,
 ) {
     // Only what the card doesn't have yet; what it has is edited on the left.
     let missing_labels = ed.draft.labels.is_empty();
@@ -407,6 +427,12 @@ fn side_column(
     if !missing_cover {
         let response = side_button(ui, "🎨  Kapak", p);
         cover_popup(&response, ed, p);
+    }
+    if side_button(ui, "Arşivle", p)
+        .on_hover_text("Kart tahtadan kalkar, Arşiv'den geri alınabilir")
+        .clicked()
+    {
+        *archive = true;
     }
     if !ed.confirm_delete {
         if danger_side_button(ui, "Kartı sil…", p).clicked() {
