@@ -1,9 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod card_modal;
+mod filter;
+mod history;
 mod model;
 mod store;
 mod theme;
+mod widgets;
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
