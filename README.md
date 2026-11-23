@@ -43,20 +43,33 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 
 - **Undo** with Ctrl+Z and **redo** with Ctrl+Y, up to 50 steps.
 - **Archive** a card instead of deleting it (Archive in the card window, or Delete on a selected card). Restore it from **Archive** in the board's `···` menu.
-- A **daily backup** of the save file is kept for 10 days.
+- A **daily backup** of the save file is kept for 10 days. Back up by hand or restore any copy under **Settings → Files and backups**; a restore can itself be undone with Ctrl+Z.
 - If the save file can't be read, Levha does not overwrite it. It moves it aside as `levha-bozuk-<time>.json` and opens with a sample board.
+
+**Getting around**
+
+- The **ribbon** on the far left switches between the board and Today, and opens search, the command palette, the archive, keyboard shortcuts and settings.
+- The **command palette** (Ctrl+P or Ctrl+K) finds any command, project or card from one box.
+- The **status bar** at the bottom shows the open project, how many cards are late and when the board was last saved. Click the theme or language there to switch.
+
+![The command palette](docs/palette.png)
 
 **Keyboard**
 
-Press `?` for the full list. Arrows move between cards, Enter opens one, Ctrl+arrows move the card, N adds a card, Delete archives, Ctrl+B hides the sidebar.
+Press `?` for the full list. Arrows move between cards, Enter opens one, Ctrl+arrows move the card, N adds a card, Delete archives, Ctrl+B hides the sidebar, Ctrl+, opens settings.
 
-**Appearance and language**
+**Settings**
 
-The interface is quiet on purpose: color appears only when it means something. Under **Appearance and language** you can choose:
+The interface is quiet on purpose: color appears only when it means something. Settings (the gear in the ribbon, or Ctrl+,) are grouped like in other modern apps:
 
-- one of four themes: Light, Sand, Dark and Graphite
-- **compact view**: smaller cards, with labels shown as dots only
-- the language: English or Türkçe
+- **General**: language (English or Türkçe), and whether to open on Today.
+- **Appearance**: one of four themes (Light, Sand, Dark, Graphite), interface size, compact view, label names on cards, the status bar.
+- **Board**: list width.
+- **Hotkeys**: every keyboard shortcut.
+- **Files and backups**: the data folder, a "Back up now" button and the list of backups, each with **Restore**.
+- **About**: version and credits.
+
+![Settings](docs/settings.png)
 
 Each board can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
 
@@ -66,7 +79,7 @@ Each board can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
 
 Download `release/Levha.exe` and double-click it. The first start opens a sample board. Click "Got it" and the tip doesn't come back.
 
-On first start Levha uses your computer's language: Turkish if Windows is set to Turkish, English otherwise. Change it any time under **Appearance and language**. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
+On first start Levha uses your computer's language: Turkish if Windows is set to Turkish, English otherwise. Change it any time under **Settings → General**, or by clicking the language in the status bar. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
 
 ## Where your data lives
 
@@ -76,7 +89,7 @@ Everything is in one file on your computer. On Windows:
 %APPDATA%\Levha\levha.json
 ```
 
-The theme, compact view and language are stored in the same file. On the first start of each day a copy goes to `%APPDATA%\Levha\yedekler\`, and the last 10 days are kept. **Open folder** under **Appearance and language** opens this folder.
+All settings are stored in the same file. On the first start of each day a copy goes to `%APPDATA%\Levha\yedekler\`, and the last 10 copies are kept. **Open folder** under **Settings → Files and backups** opens the data folder.
 
 Files from older versions open unchanged. Each of the old ten themes maps to the closest new one, gradient backgrounds become the plain background, and new fields start empty.
 
@@ -144,8 +157,11 @@ All interface text is in `src/i18n.rs`. Each language fills in the same `Strings
 
 | File | What it holds |
 |---|---|
-| `src/app.rs` | The window: sidebar, board, lists, cards, dialogs, keyboard |
+| `src/app.rs` | The window: ribbon, sidebar, board, lists, cards, status bar, dialogs, keyboard |
 | `src/card_modal.rs` | The card window |
+| `src/settings.rs` | The settings window |
+| `src/command_palette.rs` | The command palette |
+| `src/icons.rs` | Icon names |
 | `src/model.rs` | Projects, lists, cards and the operations on them |
 | `src/store.rs` | Loading, saving and daily backups |
 | `src/history.rs` | Undo and redo |
@@ -158,4 +174,4 @@ Levha is written in Rust with [egui](https://github.com/emilk/egui).
 
 ## Credits
 
-The typeface is [Inter](https://rsms.me/inter/), under the SIL Open Font License (`assets/Inter-LICENSE.txt`).
+The typeface is [Inter](https://rsms.me/inter/), under the SIL Open Font License (`assets/Inter-LICENSE.txt`). Icons are from [Lucide](https://lucide.dev), under the ISC license (`assets/Lucide-LICENSE.txt`); `assets/Lucide.ttf` holds only the icons Levha uses.

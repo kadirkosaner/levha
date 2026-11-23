@@ -9,6 +9,7 @@ use eframe::egui::{
 
 use crate::app::{CardEditor, LabelEdit, LevhaApp};
 use crate::i18n::{fill, t};
+use crate::icons::{self, icon};
 use crate::model::{CheckItem, Label, MAX_CHECK_ITEMS, MAX_LABELS, date_of, format_long};
 use crate::theme::{LABEL_COLORS, Palette};
 use crate::widgets::{
@@ -134,7 +135,7 @@ impl LevhaApp {
                 let corner = ui.min_rect().right_top();
                 let close_rect =
                     egui::Rect::from_min_size(corner + vec2(-42.0, 12.0), vec2(30.0, 30.0));
-                let close = Button::new(RichText::new("×").size(20.0).color(p.text_secondary))
+                let close = Button::new(icon(icons::CLOSE, 18.0, p.text_secondary))
                     .stroke(Stroke::NONE)
                     .corner_radius(15);
                 let close = if ed.draft.cover.is_some() {
@@ -264,16 +265,19 @@ fn main_column(
                         };
                         let word = due_word(state);
                         let text = if word.is_empty() {
-                            format!("{} {}", due_icon(state), format_long(due))
+                            format_long(due)
                         } else {
-                            format!("{} {} · {word}", due_icon(state), format_long(due))
+                            format!("{} · {word}", format_long(due))
                         };
                         let response = ui.add(
-                            Button::new(RichText::new(text).size(13.0).color(color))
-                                .fill(fill)
-                                .stroke(Stroke::NONE)
-                                .corner_radius(6)
-                                .min_size(vec2(0.0, 28.0)),
+                            Button::new((
+                                icon(due_icon(state), 14.0, color),
+                                RichText::new(text).size(13.0).color(color),
+                            ))
+                            .fill(fill)
+                            .stroke(Stroke::NONE)
+                            .corner_radius(6)
+                            .min_size(vec2(0.0, 28.0)),
                         );
                         date_popup(&response, ed, p, today);
                     });
@@ -352,7 +356,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
                     .desired_width(MAIN - 80.0),
             );
             if ui
-                .add(Button::new(RichText::new("×").color(p.text_tertiary)).frame(false))
+                .add(Button::new(icon(icons::CLOSE, 14.0, p.text_tertiary)).frame(false))
                 .on_hover_text(t().delete_item)
                 .clicked()
             {
@@ -412,18 +416,18 @@ fn side_column(
     if missing_labels || missing_due || missing_cover || missing_checklist {
         overline(ui, t().add_to_card, p);
         if missing_labels {
-            let response = side_button(ui, t().side_label, p);
+            let response = side_button(ui, icons::TAG, t().side_label, p);
             labels_popup(&response, ed, labels, p, ops);
         }
         if missing_due {
-            let response = side_button(ui, t().side_due, p);
+            let response = side_button(ui, icons::CLOCK, t().side_due, p);
             date_popup(&response, ed, p, today);
         }
         if missing_cover {
-            let response = side_button(ui, t().side_cover, p);
+            let response = side_button(ui, icons::COVER, t().side_cover, p);
             cover_popup(&response, ed, p);
         }
-        if missing_checklist && side_button(ui, t().side_checklist, p).clicked() {
+        if missing_checklist && side_button(ui, icons::CHECKLIST, t().side_checklist, p).clicked() {
             ed.show_checklist = true;
             ed.focus_new_item = true;
         }
@@ -431,10 +435,10 @@ fn side_column(
     }
     overline(ui, t().card, p);
     if !missing_cover {
-        let response = side_button(ui, t().side_cover, p);
+        let response = side_button(ui, icons::COVER, t().side_cover, p);
         cover_popup(&response, ed, p);
     }
-    if side_button(ui, t().archive_card, p)
+    if side_button(ui, icons::ARCHIVE, t().archive_card, p)
         .on_hover_text(t().archive_card_hint)
         .clicked()
     {
@@ -494,7 +498,7 @@ fn labels_popup(
                         }
                         if ui
                             .add(
-                                Button::new(RichText::new("✏").color(p.text_secondary))
+                                Button::new(icon(icons::PENCIL, 14.0, p.text_secondary))
                                     .frame(false),
                             )
                             .on_hover_text(t().edit_label)
@@ -650,8 +654,8 @@ fn color_grid(ui: &mut egui::Ui, selected: Option<u8>, p: Palette, mut pick: imp
                     ui.painter().text(
                         rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        "✔",
-                        egui::FontId::proportional(13.0),
+                        icons::CHECK,
+                        icons::font(14.0),
                         Color32::WHITE,
                     );
                 }
