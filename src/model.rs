@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_COLUMNS: [&str; 3] = ["Yapılacak", "Sürüyor", "Bitti"];
 pub const MAX_COLUMNS: usize = 16;
 /// Number of label and cover colors; the colors themselves live in `theme::LABEL_COLORS`.
 pub const COLOR_COUNT: u8 = 10;
@@ -160,22 +159,17 @@ impl Project {
 
 /// Every new project starts with six named labels, like a fresh Trello board.
 pub fn default_labels() -> Vec<Label> {
-    [
-        ("Kolay", 0),
-        ("Bekliyor", 1),
-        ("Önemli", 2),
-        ("Acil", 3),
-        ("Fikir", 4),
-        ("Bilgi", 5),
-    ]
-    .into_iter()
-    .enumerate()
-    .map(|(index, (name, color))| Label {
-        id: index as u64 + 1,
-        name: name.to_owned(),
-        color,
-    })
-    .collect()
+    // Named in the interface language at the moment the project is made.
+    crate::i18n::t()
+        .default_labels
+        .iter()
+        .enumerate()
+        .map(|(index, name)| Label {
+            id: index as u64 + 1,
+            name: (*name).to_owned(),
+            color: index as u8,
+        })
+        .collect()
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -198,22 +192,18 @@ impl Board {
 
     pub fn sample(now: i64) -> Self {
         let mut board = Self::empty();
-        let id = board.add_project("Ev işleri");
+        let text = crate::i18n::t();
+        let id = board.add_project(text.sample_project);
         let today = date_of(now);
         let columns = board.projects[&id].column_order.clone();
-        let specs = [
-            (
-                columns[0],
-                "Market listesini çıkar",
-                "Süt, yumurta, ekmek ve domates.",
-                2,
-            ),
-            (columns[0], "Perde boyunu ölç", "Salon penceresi.", 1),
-            (columns[1], "Dolap kapağını sık", "Sol menteşe gevşek.", 0),
-            (columns[2], "Antre ampulünü değiştir", "", 5),
+        let placement = [
+            (columns[0], 2),
+            (columns[0], 1),
+            (columns[1], 0),
+            (columns[2], 5),
         ];
         let mut ids = Vec::new();
-        for (column_id, title, note, age) in specs {
+        for ((column_id, age), (title, note)) in placement.into_iter().zip(text.sample_cards) {
             ids.extend(board.add_card(id, column_id, title, note, now - age * 86_400));
         }
         if let Some(project) = board.projects.get_mut(&id) {
@@ -222,7 +212,8 @@ impl Board {
             if let Some(card) = cards.get_mut(&ids[0]) {
                 card.labels = vec![3];
                 card.due = today.succ_opt();
-                card.checklist = ["Süt", "Yumurta", "Ekmek", "Domates"]
+                card.checklist = text
+                    .sample_checklist
                     .iter()
                     .enumerate()
                     .map(|(index, text)| CheckItem {
@@ -252,7 +243,7 @@ impl Board {
         let id = self.alloc();
         let mut column_order = Vec::new();
         let mut columns = BTreeMap::new();
-        for title in DEFAULT_COLUMNS {
+        for title in crate::i18n::t().default_columns {
             let column_id = self.alloc();
             column_order.push(column_id);
             columns.insert(column_id, Column::new(column_id, title.to_owned()));
@@ -261,7 +252,7 @@ impl Board {
             id,
             Project {
                 id,
-                name: clean_title(name, "Adsız proje"),
+                name: clean_title(name, crate::i18n::t().untitled_project),
                 column_order,
                 columns,
                 cards: BTreeMap::new(),
@@ -849,14 +840,6 @@ fn trim_chars(value: &str, max: usize) -> String {
     value.chars().take(max).collect()
 }
 
-pub const MONTHS_SHORT: [&str; 12] = [
-    "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara",
-];
-pub const MONTHS: [&str; 12] = [
-    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim",
-    "Kasım", "Aralık",
-];
-
 /// The UTC calendar day of a unix time.
 pub fn date_of(unix: i64) -> NaiveDate {
     chrono::DateTime::from_timestamp(unix, 0)
@@ -864,23 +847,15 @@ pub fn date_of(unix: i64) -> NaiveDate {
         .unwrap_or_default()
 }
 
-/// "20 Kas", with the year added when it is not this year.
+/// "20 Kas" / "Nov 20" in the interface language; the year is added when it
+/// is not this year.
 pub fn format_day(date: NaiveDate, today: NaiveDate) -> String {
-    let month = MONTHS_SHORT[date.month0() as usize];
-    if date.year() == today.year() {
-        format!("{} {month}", date.day())
-    } else {
-        format!("{} {month} {}", date.day(), date.year())
-    }
+    crate::i18n::format_day_in(crate::i18n::current(), date, today)
 }
 
+/// "20 Kasım 2026" / "November 20, 2026" in the interface language.
 pub fn format_long(date: NaiveDate) -> String {
-    format!(
-        "{} {} {}",
-        date.day(),
-        MONTHS[date.month0() as usize],
-        date.year()
-    )
+    crate::i18n::format_long_in(crate::i18n::current(), date)
 }
 
 #[cfg(test)]

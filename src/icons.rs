@@ -1,0 +1,55 @@
+//! Lucide icons (ISC license, assets/Lucide-LICENSE.txt), drawn from a font
+//! that holds only the glyphs below. To add one, find its name in Lucide,
+//! add it here and to the subset in assets/Lucide.ttf.
+
+use eframe::egui::{Color32, FontFamily, FontId, RichText};
+
+pub fn font(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("icons".into()))
+}
+
+/// An icon as text, for labels and buttons.
+pub fn icon(glyph: &str, size: f32, color: Color32) -> RichText {
+    RichText::new(glyph).font(font(size)).color(color)
+}
+
+pub const BOARD: &str = "\u{e174}"; // square-kanban
+pub const TODAY: &str = "\u{e2b9}"; // calendar-days
+pub const ARCHIVE: &str = "\u{e045}"; // archive
+pub const SEARCH: &str = "\u{e155}"; // search
+pub const COMMAND: &str = "\u{e09e}"; // command
+pub const SETTINGS: &str = "\u{e158}"; // settings
+pub const PLUS: &str = "\u{e141}"; // plus
+pub const MORE: &str = "\u{e0ba}"; // ellipsis
+pub const SIDEBAR: &str = "\u{e12e}"; // panel-left
+pub const CLOSE: &str = "\u{e1b2}"; // x
+pub const CLOCK: &str = "\u{e08b}"; // clock
+pub const CHECK: &str = "\u{e070}"; // check
+pub const CHECKLIST: &str = "\u{e1d0}"; // list-checks
+pub const DESCRIPTION: &str = "\u{e041}"; // align-left
+pub const TAG: &str = "\u{e183}"; // tag
+pub const COVER: &str = "\u{e1dd}"; // palette
+pub const TRASH: &str = "\u{e18e}"; // trash-2
+pub const PENCIL: &str = "\u{e1f9}"; // pencil
+pub const CHEVRON_LEFT: &str = "\u{e072}"; // chevron-left
+pub const CHEVRON_RIGHT: &str = "\u{e073}"; // chevron-right
+pub const FILTER: &str = "\u{e465}"; // list-filter
+pub const GROUND: &str = "\u{e2e6}"; // paint-bucket
+pub const UNDO: &str = "\u{e2a1}"; // undo-2
+pub const REDO: &str = "\u{e2a0}"; // redo-2
+pub const KEYBOARD: &str = "\u{e284}"; // keyboard
+pub const FOLDER_OPEN: &str = "\u{e247}"; // folder-open
+pub const DATABASE: &str = "\u{e0b1}"; // database
+pub const INFO: &str = "\u{e0fe}"; // info
+pub const LANGUAGES: &str = "\u{e103}"; // languages
+pub const SLIDERS: &str = "\u{e29a}"; // sliders-horizontal
+pub const COLUMNS: &str = "\u{e09d}"; // columns-3
+pub const SAVED: &str = "\u{e226}"; // circle-check
+pub const ALERT: &str = "\u{e07b}"; // circle-alert
+pub const PROJECT: &str = "\u{e4cb}"; // folder-kanban
+pub const RESTORE: &str = "\u{e2cd}"; // archive-restore
+pub const HISTORY: &str = "\u{e1f5}"; // history
+pub const APPEARANCE: &str = "\u{e2b2}"; // sun-moon
+pub const LAYOUT: &str = "\u{e1c1}"; // layout-dashboard
+pub const CARD: &str = "\u{e16b}"; // square
+pub const DOWNLOAD: &str = "\u{e0b6}"; // download
