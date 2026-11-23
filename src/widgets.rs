@@ -6,8 +6,9 @@ use eframe::egui::{
     Stroke, Vec2, pos2, vec2,
 };
 
-use crate::model::{Card, DueState, Label, MONTHS, format_day};
-use crate::theme::{BACKGROUND_NAMES, Palette, label_color, mix};
+use crate::i18n::t;
+use crate::model::{Card, DueState, Label, format_day};
+use crate::theme::{Palette, label_color, mix};
 
 pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("semibold".into()))
@@ -47,7 +48,8 @@ pub fn ground_swatch(
             egui::StrokeKind::Inside,
         );
     }
-    let name = BACKGROUND_NAMES[(index as usize).min(BACKGROUND_NAMES.len() - 1)];
+    let names = t().ground_names;
+    let name = names[(index as usize).min(names.len() - 1)];
     response.on_hover_text(name)
 }
 
@@ -109,9 +111,9 @@ pub fn due_colors(state: DueState, p: Palette) -> (Color32, Color32) {
 
 pub fn due_word(state: DueState) -> &'static str {
     match state {
-        DueState::Done => "Tamamlandı",
-        DueState::Overdue => "Gecikti",
-        DueState::Soon => "Yaklaşıyor",
+        DueState::Done => t().due_done,
+        DueState::Overdue => t().due_overdue,
+        DueState::Soon => t().due_soon,
         DueState::Later => "",
     }
 }
@@ -154,7 +156,7 @@ pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette)
     }
     if !card.note.trim().is_empty() {
         ui.label(RichText::new("☰").size(12.0).color(p.text_tertiary))
-            .on_hover_text("Bu kartın açıklaması var");
+            .on_hover_text(t().has_description);
     }
     if let Some((done, total)) = card.progress() {
         let color = if done == total {
@@ -200,15 +202,21 @@ pub fn calendar(
     let first = month.with_day(1).unwrap_or(*month);
     let mut picked = None;
     ui.horizontal(|ui| {
-        if quiet_icon(ui, "‹", p).on_hover_text("Önceki ay").clicked() {
+        if quiet_icon(ui, "‹", p)
+            .on_hover_text(t().prev_month)
+            .clicked()
+        {
             *month = first.checked_sub_months(Months::new(1)).unwrap_or(first);
         }
-        let title = format!("{} {}", MONTHS[first.month0() as usize], first.year());
+        let title = format!("{} {}", t().months[first.month0() as usize], first.year());
         ui.add_sized(
             vec2(176.0, 24.0),
             egui::Label::new(RichText::new(title).font(semibold(14.0)).color(p.ink)),
         );
-        if quiet_icon(ui, "›", p).on_hover_text("Sonraki ay").clicked() {
+        if quiet_icon(ui, "›", p)
+            .on_hover_text(t().next_month)
+            .clicked()
+        {
             *month = first.checked_add_months(Months::new(1)).unwrap_or(first);
         }
     });
@@ -216,7 +224,7 @@ pub fn calendar(
     egui::Grid::new("calendar")
         .spacing(vec2(4.0, 4.0))
         .show(ui, |ui| {
-            for name in ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"] {
+            for name in t().weekdays {
                 ui.add_sized(
                     vec2(30.0, 16.0),
                     egui::Label::new(RichText::new(name).size(11.0).color(p.text_secondary)),
@@ -269,7 +277,7 @@ pub fn heading(ui: &mut egui::Ui, text: &str, p: Palette) {
 /// Small uppercase field label, e.g. "ETİKETLER".
 pub fn overline(ui: &mut egui::Ui, text: &str, p: Palette) {
     ui.label(
-        RichText::new(text.to_uppercase())
+        RichText::new(crate::i18n::upper(text))
             .font(semibold(11.0))
             .extra_letter_spacing(0.4)
             .color(p.text_secondary),

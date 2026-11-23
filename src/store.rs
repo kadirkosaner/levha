@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::i18n::Lang;
 use crate::model::{Board, normalize};
 use crate::theme::ThemeId;
 
@@ -9,11 +10,21 @@ pub fn data_path() -> PathBuf {
     base.join("Levha")
 }
 
-pub struct Loaded {
-    pub board: Board,
+/// Settings kept next to the board in the save file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Prefs {
     pub theme: ThemeId,
     /// Compact cards: smaller padding, labels as dots only.
     pub compact: bool,
+    /// `None` until the person picks one; then the computer's language is used.
+    pub language: Option<Lang>,
+}
+
+pub struct Loaded {
+    pub board: Board,
+    pub theme: ThemeId,
+    pub compact: bool,
+    pub language: Option<Lang>,
     /// False when the board is the sample and still needs to be written.
     pub from_disk: bool,
     /// Where an unreadable file was moved before the sample replaced it.
@@ -29,6 +40,7 @@ pub fn load(path: &Path) -> Loaded {
         board: Board::sample(now_unix()),
         theme: ThemeId::default(),
         compact: false,
+        language: None,
         from_disk: false,
         backup,
     };
@@ -50,15 +62,21 @@ pub fn load(path: &Path) -> Loaded {
         .get("compact")
         .and_then(|compact| compact.as_bool())
         .unwrap_or(false);
+    let language = value
+        .get("language")
+        .cloned()
+        .and_then(|language| serde_json::from_value(language).ok());
     if let Some(object) = value.as_object_mut() {
         object.remove("theme");
         object.remove("compact");
+        object.remove("language");
     }
     match serde_json::from_value::<Board>(value) {
         Ok(board) => Loaded {
             board: normalize(board),
             theme,
             compact,
+            language,
             from_disk: true,
             backup: None,
         },
@@ -71,7 +89,7 @@ fn set_aside(path: &Path) -> Option<PathBuf> {
     fs::rename(path, &backup).ok().map(|_| backup)
 }
 
-pub fn save(path: &Path, board: &Board, theme: ThemeId, compact: bool) -> std::io::Result<()> {
+pub fn save(path: &Path, board: &Board, prefs: Prefs) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -79,9 +97,15 @@ pub fn save(path: &Path, board: &Board, theme: ThemeId, compact: bool) -> std::i
     if let Some(object) = value.as_object_mut() {
         object.insert(
             "theme".to_owned(),
-            serde_json::to_value(theme).expect("theme serializes"),
+            serde_json::to_value(prefs.theme).expect("theme serializes"),
         );
-        object.insert("compact".to_owned(), serde_json::Value::Bool(compact));
+        object.insert("compact".to_owned(), serde_json::Value::Bool(prefs.compact));
+        if let Some(language) = prefs.language {
+            object.insert(
+                "language".to_owned(),
+                serde_json::to_value(language).expect("language serializes"),
+            );
+        }
     }
     let text = serde_json::to_string_pretty(&value).expect("board serializes");
     let temporary = path.with_extension("json.tmp");
@@ -153,12 +177,22 @@ mod tests {
         let path = std::env::temp_dir().join(format!("levha-theme-{}.json", std::process::id()));
         let mut board = Board::empty();
         board.add_project("Mutfak");
-        save(&path, &board, ThemeId::Grafit, true).unwrap();
+        save(
+            &path,
+            &board,
+            Prefs {
+                theme: ThemeId::Grafit,
+                compact: true,
+                language: Some(Lang::En),
+            },
+        )
+        .unwrap();
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
         assert_eq!(loaded.theme, ThemeId::Grafit);
         assert!(loaded.compact);
+        assert_eq!(loaded.language, Some(Lang::En));
         assert_eq!(loaded.board.active().unwrap().name, "Mutfak");
     }
 

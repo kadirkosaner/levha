@@ -8,6 +8,7 @@ use eframe::egui::{
 };
 
 use crate::app::{CardEditor, LabelEdit, LevhaApp};
+use crate::i18n::{fill, t};
 use crate::model::{CheckItem, Label, MAX_CHECK_ITEMS, MAX_LABELS, date_of, format_long};
 use crate::theme::{LABEL_COLORS, Palette};
 use crate::widgets::{
@@ -81,6 +82,9 @@ impl LevhaApp {
                             .find(|(id, _)| Some(*id) == current_column)
                             .map(|(_, title)| title.clone())
                             .unwrap_or_default();
+                        if !t().in_list_before.is_empty() {
+                            caption(ui, t().in_list_before, p);
+                        }
                         egui::ComboBox::from_id_salt("card-column")
                             .selected_text(current)
                             .show_ui(ui, |ui| {
@@ -93,7 +97,9 @@ impl LevhaApp {
                                     }
                                 }
                             });
-                        caption(ui, "listesinde", p);
+                        if !t().in_list_after.is_empty() {
+                            caption(ui, t().in_list_after, p);
+                        }
                     });
                     ui.add_space(16.0);
                     let body = max_height - 150.0;
@@ -138,7 +144,7 @@ impl LevhaApp {
                 };
                 if ui
                     .put(close_rect, close)
-                    .on_hover_text("Kapat (Esc)")
+                    .on_hover_text(t().close_esc)
                     .clicked()
                 {
                     keep = false;
@@ -217,7 +223,7 @@ fn main_column(
         ui.horizontal_top(|ui| {
             if has_labels {
                 ui.vertical(|ui| {
-                    overline(ui, "Etiketler", p);
+                    overline(ui, t().labels, p);
                     ui.horizontal_wrapped(|ui| {
                         ui.set_max_width(MAIN - 200.0);
                         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
@@ -246,10 +252,10 @@ fn main_column(
             }
             if let (Some(due), Some(state)) = (ed.draft.due, ed.draft.due_state(today)) {
                 ui.vertical(|ui| {
-                    overline(ui, "Son tarih", p);
+                    overline(ui, t().due_date, p);
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut ed.draft.due_done, "")
-                            .on_hover_text("Tamamlandı olarak işaretle");
+                            .on_hover_text(t().mark_done);
                         let (fill, color) = due_colors(state, p);
                         let fill = if fill == Color32::TRANSPARENT {
                             p.chip
@@ -277,10 +283,10 @@ fn main_column(
         ui.add_space(14.0);
     }
 
-    heading(ui, "Açıklama", p);
+    heading(ui, t().description, p);
     ui.add(
         TextEdit::multiline(&mut ed.draft.note)
-            .hint_text("Daha ayrıntılı bir açıklama ekle…")
+            .hint_text(t().description_hint)
             .desired_rows(5)
             .desired_width(f32::INFINITY)
             .margin(Margin::symmetric(10, 8)),
@@ -301,11 +307,11 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
         done as f32 / total as f32
     };
     ui.horizontal(|ui| {
-        heading(ui, "Yapılacaklar", p);
+        heading(ui, t().checklist, p);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if !ed.draft.checklist.is_empty()
-                && quiet_button(ui, "Listeyi sil", p.text_secondary)
-                    .on_hover_text("Bütün maddeleri kaldırır")
+                && quiet_button(ui, t().delete_checklist, p.text_secondary)
+                    .on_hover_text(t().delete_checklist_hint)
                     .clicked()
             {
                 ed.draft.checklist.clear();
@@ -315,7 +321,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
     });
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new(format!("%{}", (fraction * 100.0).round() as u32))
+            RichText::new(fill(t().percent, &[&((fraction * 100.0).round() as u32)]))
                 .size(12.0)
                 .color(p.text_secondary),
         );
@@ -347,7 +353,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
             );
             if ui
                 .add(Button::new(RichText::new("×").color(p.text_tertiary)).frame(false))
-                .on_hover_text("Maddeyi sil")
+                .on_hover_text(t().delete_item)
                 .clicked()
             {
                 remove = Some(index);
@@ -363,7 +369,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
             let response = ui.add(
                 TextEdit::singleline(&mut ed.new_item)
                     .id_salt("new-check-item")
-                    .hint_text("Bir madde ekle")
+                    .hint_text(t().add_item_hint)
                     .desired_width(MAIN - 70.0)
                     .margin(Margin::symmetric(8, 6)),
             );
@@ -375,7 +381,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
                 add = true;
                 ed.focus_new_item = true;
             }
-            add |= accent_button(ui, "Ekle", p).clicked();
+            add |= accent_button(ui, t().add, p).clicked();
         });
         if add && !ed.new_item.trim().is_empty() {
             ed.draft.checklist.push(CheckItem {
@@ -404,47 +410,47 @@ fn side_column(
     let missing_cover = ed.draft.cover.is_none();
     let missing_checklist = !ed.show_checklist && ed.draft.checklist.is_empty();
     if missing_labels || missing_due || missing_cover || missing_checklist {
-        overline(ui, "Karta ekle", p);
+        overline(ui, t().add_to_card, p);
         if missing_labels {
-            let response = side_button(ui, "🏷  Etiket", p);
+            let response = side_button(ui, t().side_label, p);
             labels_popup(&response, ed, labels, p, ops);
         }
         if missing_due {
-            let response = side_button(ui, "🕒  Son tarih", p);
+            let response = side_button(ui, t().side_due, p);
             date_popup(&response, ed, p, today);
         }
         if missing_cover {
-            let response = side_button(ui, "🎨  Kapak", p);
+            let response = side_button(ui, t().side_cover, p);
             cover_popup(&response, ed, p);
         }
-        if missing_checklist && side_button(ui, "☑  Yapılacaklar", p).clicked() {
+        if missing_checklist && side_button(ui, t().side_checklist, p).clicked() {
             ed.show_checklist = true;
             ed.focus_new_item = true;
         }
         ui.add_space(14.0);
     }
-    overline(ui, "Kart", p);
+    overline(ui, t().card, p);
     if !missing_cover {
-        let response = side_button(ui, "🎨  Kapak", p);
+        let response = side_button(ui, t().side_cover, p);
         cover_popup(&response, ed, p);
     }
-    if side_button(ui, "Arşivle", p)
-        .on_hover_text("Kart tahtadan kalkar, Arşiv'den geri alınabilir")
+    if side_button(ui, t().archive_card, p)
+        .on_hover_text(t().archive_card_hint)
         .clicked()
     {
         *archive = true;
     }
     if !ed.confirm_delete {
-        if danger_side_button(ui, "Kartı sil…", p).clicked() {
+        if danger_side_button(ui, t().delete_card_menu, p).clicked() {
             ed.confirm_delete = true;
         }
     } else {
-        ui.label(RichText::new("Kart silinsin mi?").color(p.ink));
+        ui.label(RichText::new(t().delete_card_question).color(p.ink));
         ui.horizontal(|ui| {
-            if danger_button(ui, "Sil", p).clicked() {
+            if danger_button(ui, t().delete, p).clicked() {
                 *delete = true;
             }
-            if quiet_button(ui, "Vazgeç", p.text_secondary).clicked() {
+            if quiet_button(ui, t().cancel, p.text_secondary).clicked() {
                 ed.confirm_delete = false;
             }
         });
@@ -452,7 +458,10 @@ fn side_column(
     ui.add_space(12.0);
     caption(
         ui,
-        &format!("Oluşturuldu: {}", format_long(date_of(ed.draft.created_at))),
+        &fill(
+            t().created_on,
+            &[&format_long(date_of(ed.draft.created_at))],
+        ),
         p,
     );
 }
@@ -474,7 +483,7 @@ fn labels_popup(
         ui.set_width(280.0);
         match &mut ed.label_edit {
             None => {
-                heading(ui, "Etiketler", p);
+                heading(ui, t().labels, p);
                 for label in labels {
                     ui.horizontal(|ui| {
                         let was = ed.draft.labels.contains(&label.id);
@@ -488,7 +497,7 @@ fn labels_popup(
                                 Button::new(RichText::new("✏").color(p.text_secondary))
                                     .frame(false),
                             )
-                            .on_hover_text("Etiketi düzenle")
+                            .on_hover_text(t().edit_label)
                             .clicked()
                         {
                             ed.label_edit = Some(LabelEdit {
@@ -510,7 +519,7 @@ fn labels_popup(
                 if labels.len() < MAX_LABELS
                     && ui
                         .add(
-                            Button::new(RichText::new("+  Yeni etiket").color(p.ink))
+                            Button::new(RichText::new(t().new_label_button).color(p.ink))
                                 .fill(p.chip)
                                 .stroke(Stroke::NONE)
                                 .min_size(vec2(ui.available_width(), 30.0)),
@@ -529,9 +538,9 @@ fn labels_popup(
                 heading(
                     ui,
                     if edit.id.is_some() {
-                        "Etiketi düzenle"
+                        t().edit_label
                     } else {
-                        "Yeni etiket"
+                        t().new_label
                     },
                     p,
                 );
@@ -541,17 +550,17 @@ fn labels_popup(
                     color: edit.color,
                 };
                 label_chip(ui, &preview, p, true, None, Sense::hover());
-                overline(ui, "Ad", p);
+                overline(ui, t().name, p);
                 ui.add(
                     TextEdit::singleline(&mut edit.name)
-                        .hint_text("Boş bırakılabilir")
+                        .hint_text(t().optional)
                         .desired_width(f32::INFINITY),
                 );
-                overline(ui, "Renk", p);
+                overline(ui, t().color, p);
                 color_grid(ui, Some(edit.color), p, |color| edit.color = color);
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if accent_button(ui, "Kaydet", p).clicked() {
+                    if accent_button(ui, t().save, p).clicked() {
                         ops.push(LabelOp::Save {
                             id: edit.id,
                             name: edit.name.clone(),
@@ -559,13 +568,13 @@ fn labels_popup(
                         });
                         done = true;
                     }
-                    if quiet_button(ui, "Geri", p.text_secondary).clicked() {
+                    if quiet_button(ui, t().back, p.text_secondary).clicked() {
                         done = true;
                     }
                     if let Some(id) = edit.id {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if danger_button(ui, "Sil", p)
-                                .on_hover_text("Etiket bütün kartlardan kalkar")
+                            if danger_button(ui, t().delete, p)
+                                .on_hover_text(t().label_delete_hint)
                                 .clicked()
                             {
                                 ops.push(LabelOp::Delete(id));
@@ -584,13 +593,13 @@ fn labels_popup(
 
 fn date_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette, today: NaiveDate) {
     popup(response).width(250.0).show(|ui| {
-        heading(ui, "Son tarih", p);
+        heading(ui, t().due_date, p);
         if let Some(day) = calendar(ui, &mut ed.month, ed.draft.due, today, p) {
             ed.draft.due = Some(day);
         }
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            for (text, days) in [("Bugün", 0), ("Yarın", 1), ("1 hafta", 7)] {
+            for (text, days) in [(t().today, 0), (t().tomorrow, 1), (t().one_week, 7)] {
                 if ui.button(text).clicked() {
                     let day = today + Duration::days(days);
                     ed.draft.due = Some(day);
@@ -600,7 +609,7 @@ fn date_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette, today:
         });
         if ed.draft.due.is_some() {
             ui.add_space(4.0);
-            if quiet_button(ui, "Tarihi kaldır", p.danger).clicked() {
+            if quiet_button(ui, t().remove_date, p.danger).clicked() {
                 ed.draft.due = None;
                 ed.draft.due_done = false;
                 ui.close();
@@ -611,11 +620,11 @@ fn date_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette, today:
 
 fn cover_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette) {
     popup(response).width(250.0).show(|ui| {
-        heading(ui, "Kapak rengi", p);
+        heading(ui, t().cover_color, p);
         color_grid(ui, ed.draft.cover, p, |color| ed.draft.cover = Some(color));
         if ed.draft.cover.is_some() {
             ui.add_space(4.0);
-            if quiet_button(ui, "Kapağı kaldır", p.danger).clicked() {
+            if quiet_button(ui, t().remove_cover, p.danger).clicked() {
                 ed.draft.cover = None;
             }
         }
@@ -627,7 +636,8 @@ fn color_grid(ui: &mut egui::Ui, selected: Option<u8>, p: Palette, mut pick: imp
     egui::Grid::new(ui.next_auto_id())
         .spacing(vec2(6.0, 6.0))
         .show(ui, |ui| {
-            for (index, (name, color)) in LABEL_COLORS.iter().enumerate() {
+            for (index, color) in LABEL_COLORS.iter().enumerate() {
+                let name = t().color_names[index];
                 let (rect, response) = ui.allocate_exact_size(vec2(42.0, 30.0), Sense::click());
                 ui.painter().rect_filled(rect, 4.0, *color);
                 if selected == Some(index as u8) {
@@ -645,7 +655,7 @@ fn color_grid(ui: &mut egui::Ui, selected: Option<u8>, p: Palette, mut pick: imp
                         Color32::WHITE,
                     );
                 }
-                if response.on_hover_text(*name).clicked() {
+                if response.on_hover_text(name).clicked() {
                     pick(index as u8);
                 }
                 if index % 5 == 4 {

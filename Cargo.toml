@@ -21,3 +21,4 @@ egui = { version = "0.37.0", default-features = false, features = ["monochrome_e
 eframe = { version = "0.37.0", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+sys-locale = "0.3.2"
