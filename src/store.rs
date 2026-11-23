@@ -9,15 +9,34 @@ pub fn data_path() -> PathBuf {
     base.join("Levha")
 }
 
-/// Returns the board, the saved theme, and whether the file was readable.
-/// A missing or unreadable file comes back as the sample board, marked unsaved.
+pub struct Loaded {
+    pub board: Board,
+    pub theme: ThemeId,
+    /// False when the board is the sample and still needs to be written.
+    pub from_disk: bool,
+    /// Where an unreadable file was moved before the sample replaced it.
+    pub backup: Option<PathBuf>,
+}
+
+/// Reads the board and the saved theme.
+/// A missing file comes back as the sample board, marked unsaved.
+/// An unreadable file is first moved aside, so the sample never overwrites it.
 /// Older files without a theme stay on Kağıt.
-pub fn load(path: &Path) -> (Board, ThemeId, bool) {
+pub fn load(path: &Path) -> Loaded {
+    let fresh = |backup| Loaded {
+        board: Board::sample(now_unix()),
+        theme: ThemeId::Kagit,
+        from_disk: false,
+        backup,
+    };
     let Ok(text) = fs::read_to_string(path) else {
-        return (Board::sample(now_unix()), ThemeId::Kagit, false);
+        if path.exists() {
+            return fresh(set_aside(path));
+        }
+        return fresh(None);
     };
     let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return (Board::sample(now_unix()), ThemeId::Kagit, false);
+        return fresh(set_aside(path));
     };
     let theme = value
         .get("theme")
@@ -28,9 +47,19 @@ pub fn load(path: &Path) -> (Board, ThemeId, bool) {
         object.remove("theme");
     }
     match serde_json::from_value::<Board>(value) {
-        Ok(board) => (normalize(board), theme, true),
-        Err(_) => (Board::sample(now_unix()), ThemeId::Kagit, false),
+        Ok(board) => Loaded {
+            board: normalize(board),
+            theme,
+            from_disk: true,
+            backup: None,
+        },
+        Err(_) => fresh(set_aside(path)),
     }
+}
+
+fn set_aside(path: &Path) -> Option<PathBuf> {
+    let backup = path.with_file_name(format!("levha-bozuk-{}.json", now_unix()));
+    fs::rename(path, &backup).ok().map(|_| backup)
 }
 
 pub fn save(path: &Path, board: &Board, theme: ThemeId) -> std::io::Result<()> {
@@ -62,11 +91,11 @@ mod tests {
         let mut board = Board::empty();
         board.add_project("Mutfak");
         fs::write(&path, serde_json::to_string(&board).unwrap()).unwrap();
-        let (loaded, theme, from_disk) = load(&path);
+        let loaded = load(&path);
         let _ = fs::remove_file(&path);
-        assert!(from_disk);
-        assert_eq!(theme, ThemeId::Kagit);
-        assert_eq!(loaded.projects.len(), 1);
+        assert!(loaded.from_disk);
+        assert_eq!(loaded.theme, ThemeId::Kagit);
+        assert_eq!(loaded.board.projects.len(), 1);
     }
 
     #[test]
@@ -75,11 +104,11 @@ mod tests {
         let mut board = Board::empty();
         board.add_project("Mutfak");
         save(&path, &board, ThemeId::Gece).unwrap();
-        let (loaded, theme, from_disk) = load(&path);
+        let loaded = load(&path);
         let _ = fs::remove_file(&path);
-        assert!(from_disk);
-        assert_eq!(theme, ThemeId::Gece);
-        assert_eq!(loaded.active().unwrap().name, "Mutfak");
+        assert!(loaded.from_disk);
+        assert_eq!(loaded.theme, ThemeId::Gece);
+        assert_eq!(loaded.board.active().unwrap().name, "Mutfak");
     }
 
     #[test]
@@ -93,10 +122,24 @@ mod tests {
             .unwrap()
             .insert("theme".to_owned(), serde_json::json!("mor"));
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
-        let (_, theme, from_disk) = load(&path);
+        let loaded = load(&path);
         let _ = fs::remove_file(&path);
-        assert!(from_disk);
-        assert_eq!(theme, ThemeId::Kagit);
+        assert!(loaded.from_disk);
+        assert_eq!(loaded.theme, ThemeId::Kagit);
+    }
+
+    #[test]
+    fn a_broken_file_is_set_aside_before_the_sample_is_saved() {
+        let dir = std::env::temp_dir().join(format!("levha-broken-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("levha.json");
+        fs::write(&path, "{ yarım kalmış").unwrap();
+        let loaded = load(&path);
+        assert!(!loaded.from_disk);
+        let backup = loaded.backup.expect("backup path");
+        assert_eq!(fs::read_to_string(&backup).unwrap(), "{ yarım kalmış");
+        assert!(!path.exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
 

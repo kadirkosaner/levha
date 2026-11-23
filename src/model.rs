@@ -317,11 +317,14 @@ impl Board {
         from_ids.remove(pos);
 
         if from_column == to_column {
+            // Dropping onto a card below puts the moved card after it,
+            // so a card can step down by one place.
             let index = match before {
-                Some(before_id) => from_ids
-                    .iter()
-                    .position(|id| *id == before_id)
-                    .unwrap_or(from_ids.len()),
+                Some(before_id) => match from_ids.iter().position(|id| *id == before_id) {
+                    Some(target) if target >= pos => target + 1,
+                    Some(target) => target,
+                    None => from_ids.len(),
+                },
                 None => from_ids.len(),
             };
             if index == pos {
@@ -391,18 +394,25 @@ pub fn normalize(mut board: Board) -> Board {
     let mut max_id = 0_u64;
     for project in board.projects.values_mut() {
         max_id = max_id.max(project.id);
+        let mut seen = std::collections::BTreeSet::new();
         project
             .column_order
-            .retain(|id| project.columns.contains_key(id));
+            .retain(|id| project.columns.contains_key(id) && seen.insert(*id));
         if project.column_order.is_empty() {
             continue;
         }
-        let mut used = Vec::new();
-        for column in project.columns.values_mut() {
+        let order = project.column_order.clone();
+        project.columns.retain(|id, _| order.contains(id));
+        let mut used = std::collections::BTreeSet::new();
+        for column_id in &order {
+            let Some(column) = project.columns.get_mut(column_id) else {
+                continue;
+            };
+            column.id = *column_id;
             max_id = max_id.max(column.id);
-            column.card_ids.retain(|id| project.cards.contains_key(id));
-            column.card_ids.dedup();
-            used.extend(column.card_ids.iter().copied());
+            column
+                .card_ids
+                .retain(|id| project.cards.contains_key(id) && used.insert(*id));
         }
         project.cards.retain(|id, card| {
             max_id = max_id.max(*id);
@@ -516,6 +526,39 @@ mod tests {
             board.projects[&id].columns[&todo].card_ids,
             vec![third, second]
         );
+    }
+
+    #[test]
+    fn a_card_dropped_on_the_next_card_moves_down_one_place() {
+        let mut board = Board::empty();
+        let id = board.add_project("İş");
+        let todo = board.projects[&id].column_order[0];
+        let a = board.add_card(id, todo, "A", "", 0).unwrap();
+        let b = board.add_card(id, todo, "B", "", 0).unwrap();
+        let c = board.add_card(id, todo, "C", "", 0).unwrap();
+        assert!(board.relocate(id, a, todo, Some(b)));
+        assert_eq!(board.projects[&id].columns[&todo].card_ids, vec![b, a, c]);
+        assert!(board.relocate(id, c, todo, Some(b)));
+        assert_eq!(board.projects[&id].columns[&todo].card_ids, vec![c, b, a]);
+    }
+
+    #[test]
+    fn a_card_listed_in_two_columns_is_kept_once() {
+        let mut board = Board::empty();
+        let id = board.add_project("İş");
+        let columns = board.projects[&id].column_order.clone();
+        let card = board.add_card(id, columns[0], "Bir", "", 0).unwrap();
+        board
+            .projects
+            .get_mut(&id)
+            .unwrap()
+            .columns
+            .get_mut(&columns[1])
+            .unwrap()
+            .card_ids
+            .push(card);
+        let board = normalize(board);
+        assert_eq!(Board::card_count(&board.projects[&id]), 1);
     }
 
     #[test]

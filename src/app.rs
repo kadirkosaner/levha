@@ -67,18 +67,27 @@ impl LevhaApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         install_fonts(&cc.egui_ctx);
         let path = store::data_path().join("levha.json");
-        let (board, theme, loaded) = store::load(&path);
-        let palette = theme.palette();
+        let loaded = store::load(&path);
+        let palette = loaded.theme.palette();
         palette.apply(&cc.egui_ctx);
+        let notice = loaded.backup.map(|backup| {
+            (
+                format!(
+                    "Kayıt dosyası okunamadı. Eski dosya şuraya taşındı: {}",
+                    backup.display()
+                ),
+                60.0,
+            )
+        });
         Self {
-            board,
+            board: loaded.board,
             path,
-            theme,
+            theme: loaded.theme,
             palette,
-            dirty: !loaded,
+            dirty: !loaded.from_disk,
             dialog: Dialog::None,
             composer: None,
-            notice: None,
+            notice,
         }
     }
 
@@ -109,10 +118,12 @@ impl eframe::App for LevhaApp {
                 self.notice = None;
             }
         }
-        if !matches!(self.dialog, Dialog::None)
-            && ctx.input(|input| input.key_pressed(egui::Key::Escape))
-        {
-            self.dialog = Dialog::None;
+        if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+            if matches!(self.dialog, Dialog::None) {
+                self.composer = None;
+            } else {
+                self.dialog = Dialog::None;
+            }
         }
 
         self.side_panel(ui);
@@ -137,109 +148,122 @@ impl LevhaApp {
             .frame(Frame::new().fill(p.sidebar).inner_margin(Margin::same(16)))
             .show(ui, |ui| {
                 ui.visuals_mut().override_text_color = Some(p.sidebar_text);
-                brand(ui, p);
-                ui.add_space(16.0);
-                if clay_button(ui, "Yeni proje", p.accent).clicked() {
-                    self.dialog = Dialog::NewProject {
-                        name: String::new(),
-                    };
-                }
-                ui.add_space(18.0);
-                ui.label(
-                    RichText::new("PROJELER")
-                        .size(11.0)
-                        .color(p.sidebar_text.gamma_multiply(0.62)),
-                );
-                ui.add_space(6.0);
-                let projects: Vec<(u64, String, usize, bool)> = self
-                    .board
-                    .project_order
-                    .iter()
-                    .filter_map(|id| self.board.projects.get(id))
-                    .map(|project| {
-                        (
-                            project.id,
-                            project.name.clone(),
-                            Board::card_count(project),
-                            self.board.active_project_id == Some(project.id),
-                        )
-                    })
-                    .collect();
-                let footer = 132.0;
-                let list_height = (ui.available_height() - footer).max(48.0);
-                ui.allocate_ui_with_layout(
-                    vec2(ui.available_width(), list_height),
-                    Layout::top_down(Align::Min),
-                    |ui| {
-                        ui.set_min_height(list_height);
-                        ScrollArea::vertical().show(ui, |ui| {
-                            if projects.is_empty() {
-                                ui.label(
-                                    RichText::new("Henüz proje yok.")
-                                        .color(p.sidebar_text.gamma_multiply(0.75)),
-                                );
-                            }
-                            for (id, name, count, active) in projects {
-                                let row = Frame::new()
-                                    .fill(if active {
-                                        p.sidebar_active
-                                    } else {
-                                        Color32::TRANSPARENT
-                                    })
-                                    .corner_radius(8)
-                                    .inner_margin(Margin::symmetric(8, 4));
-                                row.show(ui, |ui| {
-                                    ui.horizontal(|ui| {
-                                        ui.set_width(ui.available_width());
-                                        let name_width = (ui.available_width() - 64.0).max(40.0);
-                                        let button = Button::new(
-                                            RichText::new(name.clone()).color(p.sidebar_text),
-                                        )
-                                        .frame(false)
-                                        .min_size(vec2(name_width, 28.0));
-                                        if ui.add(button).clicked() {
-                                            self.board.active_project_id = Some(id);
-                                            self.composer = None;
-                                        }
-                                        ui.label(
+                let enabled = matches!(self.dialog, Dialog::None);
+                ui.add_enabled_ui(enabled, |ui| self.side_panel_contents(ui));
+            });
+    }
+
+    fn side_panel_contents(&mut self, ui: &mut egui::Ui) {
+        let p = self.palette;
+        brand(ui, p);
+        ui.add_space(16.0);
+        if clay_button(ui, "Yeni proje", p.accent).clicked() {
+            self.dialog = Dialog::NewProject {
+                name: String::new(),
+            };
+        }
+        ui.add_space(18.0);
+        ui.label(
+            RichText::new("PROJELER")
+                .size(11.0)
+                .color(p.sidebar_text.gamma_multiply(0.62)),
+        );
+        ui.add_space(6.0);
+        let projects: Vec<(u64, String, usize, bool)> = self
+            .board
+            .project_order
+            .iter()
+            .filter_map(|id| self.board.projects.get(id))
+            .map(|project| {
+                (
+                    project.id,
+                    project.name.clone(),
+                    Board::card_count(project),
+                    self.board.active_project_id == Some(project.id),
+                )
+            })
+            .collect();
+        let footer = 132.0;
+        let list_height = (ui.available_height() - footer).max(48.0);
+        ui.allocate_ui_with_layout(
+            vec2(ui.available_width(), list_height),
+            Layout::top_down(Align::Min),
+            |ui| {
+                ui.set_min_height(list_height);
+                ScrollArea::vertical().show(ui, |ui| {
+                    if projects.is_empty() {
+                        ui.label(
+                            RichText::new("Henüz proje yok.")
+                                .color(p.sidebar_text.gamma_multiply(0.75)),
+                        );
+                    }
+                    for (id, name, count, active) in projects {
+                        let row = Frame::new()
+                            .fill(if active {
+                                p.sidebar_active
+                            } else {
+                                Color32::TRANSPARENT
+                            })
+                            .corner_radius(8)
+                            .inner_margin(Margin::symmetric(8, 4));
+                        row.show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.set_width(ui.available_width());
+                                let name_width = (ui.available_width() - 44.0).max(40.0);
+                                let button =
+                                    Button::new(RichText::new(name.clone()).color(p.sidebar_text))
+                                        .right_text(
                                             RichText::new(count.to_string())
                                                 .size(12.0)
                                                 .color(p.sidebar_text.gamma_multiply(0.55)),
-                                        );
-                                        overflow_menu(ui, p.sidebar_text, p.ink, |ui| {
-                                            if ui.button("Yeniden adlandır").clicked() {
-                                                self.dialog = Dialog::RenameProject {
-                                                    id,
-                                                    name: name.clone(),
-                                                };
-                                                ui.close();
-                                            }
-                                            if ui.button("Projeyi sil").clicked() {
-                                                self.dialog = Dialog::DeleteProject { id };
-                                                ui.close();
-                                            }
-                                        });
-                                    });
+                                        )
+                                        .truncate()
+                                        .frame(false)
+                                        .min_size(vec2(name_width, 28.0));
+                                let response = ui
+                                    .allocate_ui(vec2(name_width, 28.0), |ui| {
+                                        ui.set_max_width(name_width);
+                                        ui.add(button)
+                                    })
+                                    .inner;
+                                if response.clicked() {
+                                    self.board.active_project_id = Some(id);
+                                    self.composer = None;
+                                }
+                                response.on_hover_text(&name);
+                                overflow_menu(ui, p.sidebar_text, p.ink, |ui| {
+                                    if ui.button("Yeniden adlandır").clicked() {
+                                        self.dialog = Dialog::RenameProject {
+                                            id,
+                                            name: name.clone(),
+                                        };
+                                        ui.close();
+                                    }
+                                    if ui.button("Projeyi sil").clicked() {
+                                        self.dialog = Dialog::DeleteProject { id };
+                                        ui.close();
+                                    }
                                 });
-                            }
+                            });
                         });
-                    },
-                );
-                ui.label(
-                    RichText::new("Kartlar bu bilgisayarda kalır.")
-                        .size(12.0)
-                        .color(p.sidebar_text.gamma_multiply(0.62)),
-                );
-                ui.add_space(8.0);
-                let settings = Button::new(RichText::new("Ayarlar").color(p.sidebar_text))
-                    .fill(p.sidebar_active)
-                    .stroke(Stroke::new(1.0, Color32::from_white_alpha(48)))
-                    .min_size(vec2(ui.available_width(), 34.0))
-                    .corner_radius(8);
-                if ui.add(settings).clicked() {
-                    self.dialog = Dialog::Settings;
-                }
-            });
+                    }
+                });
+            },
+        );
+        ui.label(
+            RichText::new("Kartlar bu bilgisayarda kalır.")
+                .size(12.0)
+                .color(p.sidebar_text.gamma_multiply(0.62)),
+        );
+        ui.add_space(8.0);
+        let settings = Button::new(RichText::new("Ayarlar").color(p.sidebar_text))
+            .fill(p.sidebar_active)
+            .stroke(Stroke::new(1.0, Color32::from_white_alpha(48)))
+            .min_size(vec2(ui.available_width(), 34.0))
+            .corner_radius(8);
+        if ui.add(settings).clicked() {
+            self.dialog = Dialog::Settings;
+        }
     }
 
     fn board_panel(&mut self, ui: &mut egui::Ui) {
@@ -494,53 +518,65 @@ impl LevhaApp {
                 let (_inner, dropped) =
                     ui.dnd_drop_zone::<CardDrag, _>(Frame::new().fill(p.column), |ui| {
                         ui.set_min_height(list_height);
-                        for card in &column.cards {
-                            let (_card_inner, on_card) =
-                                ui.dnd_drop_zone::<CardDrag, _>(card_frame, |ui| {
-                                    let response = ui
-                                        .dnd_drag_source(
-                                            Id::unique(("card", card.id)),
-                                            CardDrag { card_id: card.id },
-                                            |ui| {
-                                                ui.set_min_width(216.0);
-                                                ui.label(
-                                                    RichText::new(&card.title)
-                                                        .color(p.ink)
-                                                        .strong(),
-                                                );
-                                                if !card.note.is_empty() {
-                                                    ui.label(
-                                                        RichText::new(&card.note)
-                                                            .size(12.0)
-                                                            .color(p.muted),
-                                                    );
-                                                }
-                                                ui.label(
-                                                    RichText::new(format_date(card.created_at))
-                                                        .size(11.0)
-                                                        .color(p.muted.gamma_multiply(0.9)),
-                                                );
-                                            },
-                                        )
-                                        .response;
-                                    if response.clicked() && !response.dragged() {
-                                        self.dialog = Dialog::EditCard {
-                                            id: card.id,
-                                            title: card.title.clone(),
-                                            note: card.note.clone(),
-                                        };
+                        ScrollArea::vertical()
+                            .id_salt(("cards", column.id))
+                            .max_height(list_height)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                for card in &column.cards {
+                                    let (_card_inner, on_card) =
+                                        ui.dnd_drop_zone::<CardDrag, _>(card_frame, |ui| {
+                                            let response = ui
+                                                .dnd_drag_source(
+                                                    Id::unique(("card", card.id)),
+                                                    CardDrag { card_id: card.id },
+                                                    |ui| {
+                                                        ui.set_min_width(216.0);
+                                                        ui.label(
+                                                            RichText::new(&card.title)
+                                                                .color(p.ink)
+                                                                .strong(),
+                                                        );
+                                                        if !card.note.is_empty() {
+                                                            ui.label(
+                                                                RichText::new(note_preview(
+                                                                    &card.note,
+                                                                ))
+                                                                .size(12.0)
+                                                                .color(p.muted),
+                                                            );
+                                                        }
+                                                        ui.label(
+                                                            RichText::new(format_date(
+                                                                card.created_at,
+                                                            ))
+                                                            .size(11.0)
+                                                            .color(p.muted.gamma_multiply(0.9)),
+                                                        );
+                                                    },
+                                                )
+                                                .response;
+                                            if response.clicked() && !response.dragged() {
+                                                self.dialog = Dialog::EditCard {
+                                                    id: card.id,
+                                                    title: card.title.clone(),
+                                                    note: card.note.clone(),
+                                                };
+                                            }
+                                        });
+                                    if let Some(payload) = on_card {
+                                        moves.push((payload.card_id, column.id, Some(card.id)));
                                     }
-                                });
-                            if let Some(payload) = on_card {
-                                moves.push((payload.card_id, column.id, Some(card.id)));
-                            }
-                        }
-                        if column.cards.is_empty() {
-                            ui.add_space(28.0);
-                            ui.vertical_centered(|ui| {
-                                ui.label(RichText::new("Bu sütun boş").size(12.0).color(p.muted));
+                                }
+                                if column.cards.is_empty() {
+                                    ui.add_space(28.0);
+                                    ui.vertical_centered(|ui| {
+                                        ui.label(
+                                            RichText::new("Bu sütun boş").size(12.0).color(p.muted),
+                                        );
+                                    });
+                                }
                             });
-                        }
                     });
                 if let Some(payload) = dropped {
                     moves.push((payload.card_id, column.id, None));
@@ -583,7 +619,13 @@ impl LevhaApp {
             let edit = TextEdit::singleline(&mut composer.title)
                 .hint_text("Ne yapılacak?")
                 .desired_width(f32::INFINITY);
-            ui.add(edit);
+            let response = ui.add(edit);
+            if ui.memory(|memory| memory.focused().is_none()) {
+                response.request_focus();
+            }
+            if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                submit = true;
+            }
             if composer.show_note {
                 ui.add(
                     TextEdit::multiline(&mut composer.note)
@@ -595,7 +637,7 @@ impl LevhaApp {
                 composer.show_note = true;
             }
             ui.horizontal(|ui| {
-                submit = ui.button("Ekle").clicked();
+                submit |= ui.button("Ekle").clicked();
                 cancel = ui.button("Vazgeç").clicked();
             });
         }
@@ -725,7 +767,11 @@ impl LevhaApp {
                         .show(ctx, |ui| {
                             ui.set_min_width(360.0);
                             ui.label("Başlık");
-                            ui.add(TextEdit::singleline(title).desired_width(f32::INFINITY));
+                            let response =
+                                ui.add(TextEdit::singleline(title).desired_width(f32::INFINITY));
+                            if ui.memory(|memory| memory.focused().is_none()) {
+                                response.request_focus();
+                            }
                             ui.label("Not");
                             ui.add(
                                 TextEdit::multiline(note)
@@ -739,7 +785,12 @@ impl LevhaApp {
                                 if ui.button("Vazgeç").clicked() {
                                     close = true;
                                 }
-                                if ui.button("Kaydet").clicked() {
+                                let shortcut = ui.input(|input| {
+                                    input.modifiers.command && input.key_pressed(egui::Key::Enter)
+                                });
+                                if ui.button("Kaydet").on_hover_text("Ctrl + Enter").clicked()
+                                    || shortcut
+                                {
                                     action = DialogAction::SaveCard;
                                 }
                             });
@@ -940,11 +991,14 @@ fn text_window(
                 ui.label(RichText::new(description).color(muted));
             }
             ui.label(label);
-            ui.add(
+            let response = ui.add(
                 TextEdit::singleline(value)
                     .hint_text(hint)
                     .desired_width(f32::INFINITY),
             );
+            if ui.memory(|memory| memory.focused().is_none()) {
+                response.request_focus();
+            }
             let submit = ui.ctx().input(|input| input.key_pressed(egui::Key::Enter));
             ui.horizontal(|ui| {
                 if ui.button("Vazgeç").clicked() {
@@ -1064,6 +1118,36 @@ fn theme_choice(
         });
     });
     response
+}
+
+/// Keeps long notes from stretching a card: at most three lines and 140 characters.
+fn note_preview(note: &str) -> String {
+    const MAX_LINES: usize = 3;
+    const MAX_CHARS: usize = 140;
+    let lines: Vec<&str> = note
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let mut text = lines
+        .iter()
+        .take(MAX_LINES)
+        .copied()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut cut = lines.len() > MAX_LINES;
+    if text.chars().count() > MAX_CHARS {
+        text = text
+            .chars()
+            .take(MAX_CHARS)
+            .collect::<String>()
+            .trim_end()
+            .to_owned();
+        cut = true;
+    }
+    if cut {
+        text.push('…');
+    }
+    text
 }
 
 fn overflow_menu(
