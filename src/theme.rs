@@ -23,22 +23,19 @@ pub enum ThemeId {
 impl ThemeId {
     pub const ALL: [ThemeId; 4] = [ThemeId::Acik, ThemeId::Kum, ThemeId::Koyu, ThemeId::Grafit];
 
+    fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|theme| *theme == self)
+            .unwrap_or(0)
+    }
+
     pub fn label(self) -> &'static str {
-        match self {
-            ThemeId::Acik => "Açık",
-            ThemeId::Kum => "Kum",
-            ThemeId::Koyu => "Koyu",
-            ThemeId::Grafit => "Grafit",
-        }
+        crate::i18n::t().theme_names[self.index()]
     }
 
     pub fn blurb(self) -> &'static str {
-        match self {
-            ThemeId::Acik => "Soğuk gri, beyaz kartlar",
-            ThemeId::Kum => "Sıcak gri, kâğıt tonu",
-            ThemeId::Koyu => "Nötr koyu",
-            ThemeId::Grafit => "Sıcak koyu",
-        }
+        crate::i18n::t().theme_blurbs[self.index()]
     }
 
     pub fn palette(self) -> Palette {
@@ -294,26 +291,23 @@ impl Palette {
 
 /// Label and cover colors, in the order stored on disk. Softened so they read
 /// as small dots, not as blocks of color.
-pub const LABEL_COLORS: [(&str, Color32); crate::model::COLOR_COUNT as usize] = [
-    ("Yeşil", rgb(79, 157, 105)),
-    ("Sarı", rgb(212, 167, 44)),
-    ("Turuncu", rgb(217, 130, 43)),
-    ("Kırmızı", rgb(209, 73, 91)),
-    ("Mor", rgb(139, 108, 196)),
-    ("Mavi", rgb(74, 127, 193)),
-    ("Turkuaz", rgb(60, 154, 158)),
-    ("Limon", rgb(147, 175, 58)),
-    ("Pembe", rgb(200, 103, 155)),
-    ("Gri", rgb(138, 143, 152)),
+/// Their names are in `i18n::Strings::color_names`, in the same order.
+pub const LABEL_COLORS: [Color32; crate::model::COLOR_COUNT as usize] = [
+    rgb(79, 157, 105),
+    rgb(212, 167, 44),
+    rgb(217, 130, 43),
+    rgb(209, 73, 91),
+    rgb(139, 108, 196),
+    rgb(74, 127, 193),
+    rgb(60, 154, 158),
+    rgb(147, 175, 58),
+    rgb(200, 103, 155),
+    rgb(138, 143, 152),
 ];
 
 pub fn label_color(index: u8) -> Color32 {
-    LABEL_COLORS[(index as usize).min(LABEL_COLORS.len() - 1)].1
+    LABEL_COLORS[(index as usize).min(LABEL_COLORS.len() - 1)]
 }
-
-/// Board grounds, by index into `Palette::backgrounds`.
-pub const BACKGROUND_NAMES: [&str; crate::model::BACKGROUND_COUNT as usize] =
-    ["Düz", "Taş", "Sis", "Kâğıt"];
 
 pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let lerp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;

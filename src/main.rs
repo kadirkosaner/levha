@@ -4,6 +4,7 @@ mod app;
 mod card_modal;
 mod filter;
 mod history;
+mod i18n;
 mod model;
 mod store;
 mod theme;

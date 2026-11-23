@@ -1,79 +1,161 @@
 # Levha
 
-Windows için proje tahtası. Tarayıcı yok: `Levha.exe` dosyasına çift tıklayınca program açılır.
+A project board for Windows, in the spirit of Trello. It runs as one small program: double-click `Levha.exe` and it opens. No browser, no account, no internet. Your cards stay on your computer.
 
-Soldan bir proje seçilir veya yenisi oluşturulur. Her yeni proje üç listeyle başlar: Yapılacak, Sürüyor, Bitti. Yeni liste en sağdaki **Liste ekle** kutusundan eklenir; bir listenin `...` menüsünden soluna veya sağına da liste açılabilir, liste sola-sağa taşınabilir. Kartlar sürüklenerek başka listeye veya aynı listede başka bir sıraya taşınır.
+The interface is available in **English** and **Turkish**.
 
-Karta tıklayınca kart penceresi açılır:
+![Levha board in the Light theme](docs/board-light.png)
 
-- **Etiketler:** Her projede altı hazır etiket vardır (Kolay, Bekliyor, Önemli, Acil, Fikir, Bilgi). Kartta küçük renkli bir nokta ve adıyla görünür. Adı ve rengi değiştirilebilir, yenisi eklenebilir.
-- **Son tarih:** Takvimden seçilir. Yaklaşınca sarı, geçince kırmızı zeminle görünür; tamamlandı işaretlenince yeşil bir onay işareti olur.
-- **Kapak:** Kartın üstüne soluk renkli bir şerit.
-- **Yapılacaklar:** İşaretlenebilir maddeler; kartta `☑ 2/4` gibi ilerleme görünür.
-- **Açıklama** ve kartın hangi listede olduğu.
+## Features
 
-Değişiklikler anında kaydedilir. Kart penceresi Esc ile, × ile ya da dışına tıklayınca kapanır.
+**Boards and lists**
 
-Tahtanın üstündeki arama kutusu (Ctrl+F) kart başlığında, açıklamada ve yapılacaklarda arar. **Filtre** etikete ya da son tarih durumuna göre süzer. Uymayan kartlar gizlenmez, soluklaşır.
+- Pick a project on the left or create a new one. Each project starts with three lists: To do, Doing, Done.
+- Add lists from the **Add a list** box on the right, or to the left or right of any list from its `···` menu. Lists can be renamed and moved.
+- Drag cards between lists or within a list. While you drag, a dashed slot opens where the card will land.
+- Type or paste several lines while adding a card and each line becomes its own card (Shift+Enter starts a new line).
+- From a list's `···` menu:
+  - **Collapse list** folds it into a narrow strip with the title on its side. Click to open it again; you can still drop cards on it.
+  - **Card limit** turns the card count red when the list holds more cards than you set. Adding cards is not blocked.
+  - **Archive all cards** clears a list, for example Done.
 
-Kenar çubuğundaki **Bugün**, bütün projelerde geciken ve bugün ya da yarın teslim edilecek kartları tek listede toplar.
+**Cards**
 
-Kart eklerken birden çok satır yazılır ya da yapıştırılırsa her satır ayrı kart olur (yeni satır için Shift+Enter). Kart sürüklenirken bırakılacağı yerde kesik çizgili bir boşluk açılır.
+Click a card to open it:
 
-Bir listenin `···` menüsünden:
+- **Labels**: each project starts with six (Easy, Waiting, Important, Urgent, Idea, Info). On the card they show as a small colored dot and a name. Rename them, recolor them or add your own.
+- **Due date** from a calendar. A date turns yellow when it is close and red when it is late; a green check marks it done.
+- **Cover**: a soft colored band on top of the card.
+- **Checklist** with progress on the card, such as `☑ 2/4`.
+- **Description**, and the list the card is in.
 
-- **Listeyi daralt:** Liste dik yazılı ince bir şeride döner; tıklayınca açılır, üstüne kart bırakılabilir.
-- **İş sınırı:** Kart sayısı sınırı aşınca sayaç kırmızıya döner; ekleme engellenmez.
-- **Bütün kartları arşivle:** Örneğin "Bitti" listesini temizlemek için.
+Changes are saved as you make them. Close the card with Esc, the × button or a click outside.
 
-Kartlar silinmeden **arşivlenebilir** (kart penceresinde "Arşivle" ya da seçili kartta Delete). Tahtanın `···` menüsündeki **Arşiv**'den geri alınır. Her değişiklik **Ctrl+Z** ile geri alınır, **Ctrl+Y** ile yinelenir (son 50 adım).
+![The card window](docs/card.png)
 
-Klavye kısayollarının listesi için `?` tuşuna bas: oklarla kartlar arasında gezilir, Enter kartı açar, Ctrl+oklar kartı taşır, N kart ekler, Ctrl+B kenar çubuğunu gizler.
+**Finding things**
 
-Arayüz sade tutuldu: renk yalnızca bir şey anlatınca görünür. **Görünüm ve tema**’dan dört tema seçilir: Açık, Kum, Koyu ve Grafit. Aynı yerden **sık görünüm** açılır: kartlar küçülür, etiketler yalnızca nokta olur. Her projenin tahtasına **Zemin** düğmesinden hafif bir ton verilebilir (Düz, Taş, Sis, Kâğıt).
+- **Search** (Ctrl+F) looks through card titles, descriptions and checklist items. Turkish letters such as İ and ı match correctly.
+- **Filter** by label or by due state. Cards that don't match fade out instead of disappearing, so the board keeps its shape.
+- **Today** in the sidebar gathers late cards and cards due today or tomorrow from every project.
 
-Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır; tema ve sık görünüm ayarı da aynı dosyada durur. Her gün ilk açılışta dosyanın bir kopyası `%APPDATA%\Levha\yedekler\` klasörüne alınır, son 10 gün saklanır. **Görünüm ve tema**'daki "Klasörü aç" bu klasörü açar. Eski sürümlerin dosyaları olduğu gibi açılır: eski on temanın her biri en yakın yeni temaya geçer, renk geçişli arka planlar düz zemine döner.
+**Safety**
 
-Yazı tipi [Inter](https://rsms.me/inter/) (SIL Open Font License, `assets/Inter-LICENSE.txt`).
+- **Undo** with Ctrl+Z and **redo** with Ctrl+Y, up to 50 steps.
+- **Archive** a card instead of deleting it (Archive in the card window, or Delete on a selected card). Restore it from **Archive** in the board's `···` menu.
+- A **daily backup** of the save file is kept for 10 days.
+- If the save file can't be read, Levha does not overwrite it. It moves it aside as `levha-bozuk-<time>.json` and opens with a sample board.
 
-## Çalıştırma
+**Keyboard**
 
-`release/Levha.exe` dosyasını indirip çift tıklayın. İlk açılışta örnek bir “Ev işleri” tahtası gelir; “Anladım” deyince o uyarı bir daha çıkmaz.
+Press `?` for the full list. Arrows move between cards, Enter opens one, Ctrl+arrows move the card, N adds a card, Delete archives, Ctrl+B hides the sidebar.
 
-## Kaynaktan derlemek
+**Appearance and language**
 
-### Windows’ta (en kolayı)
+The interface is quiet on purpose: color appears only when it means something. Under **Appearance and language** you can choose:
 
-1. https://rustup.rs adresinden `rustup-init.exe` indirip kurun. Kurulum “Visual Studio C++ Build Tools” isterse onu da kurun.
-2. Yeni bir PowerShell açıp proje klasöründe:
+- one of four themes: Light, Sand, Dark and Graphite
+- **compact view**: smaller cards, with labels shown as dots only
+- the language: English or Türkçe
+
+Each board can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
+
+![Levha in the Dark theme](docs/board-dark.png)
+
+## Getting started
+
+Download `release/Levha.exe` and double-click it. The first start opens a sample board. Click "Got it" and the tip doesn't come back.
+
+On first start Levha uses your computer's language: Turkish if Windows is set to Turkish, English otherwise. Change it any time under **Appearance and language**. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
+
+## Where your data lives
+
+Everything is in one file on your computer. On Windows:
+
+```
+%APPDATA%\Levha\levha.json
+```
+
+The theme, compact view and language are stored in the same file. On the first start of each day a copy goes to `%APPDATA%\Levha\yedekler\`, and the last 10 days are kept. **Open folder** under **Appearance and language** opens this folder.
+
+Files from older versions open unchanged. Each of the old ten themes maps to the closest new one, gradient backgrounds become the plain background, and new fields start empty.
+
+## Building from source
+
+### On Windows (easiest)
+
+1. Install Rust from https://rustup.rs (`rustup-init.exe`). If the installer asks for the Visual Studio C++ Build Tools, install those too.
+2. Open a new PowerShell in the project folder and run:
 
 ```powershell
 cargo build --release
 ```
 
-Çıkan dosya `target\release\Levha.exe` olur; tek başına çalışır, yanına başka dosya gerekmez.
+The program is `target\release\Levha.exe`. It runs on its own; nothing else needs to sit next to it.
 
-Geliştirirken hızlıca denemek için `cargo run`, testler için `cargo test`.
+To try changes quickly:
 
-### Linux’tan Windows için
+```powershell
+cargo run
+```
 
-MinGW gerekir (`x86_64-w64-mingw32-gcc`; Ubuntu’da `sudo apt install gcc-mingw-w64-x86-64`).
+To run the tests:
+
+```powershell
+cargo test
+```
+
+### Building the Windows program on Linux
+
+You need MinGW (`x86_64-w64-mingw32-gcc`; on Ubuntu, `sudo apt install gcc-mingw-w64-x86-64`).
 
 ```bash
 rustup target add x86_64-pc-windows-gnu
+```
+
+```bash
 cargo build --release --target x86_64-pc-windows-gnu
 ```
 
-Çıkan dosya `target/x86_64-pc-windows-gnu/release/Levha.exe` olur.
+The program is `target/x86_64-pc-windows-gnu/release/Levha.exe`.
 
-### Linux’ta çalıştırmak
+### Running on Linux
 
 ```bash
 cargo run
 ```
 
-Ubuntu’da pencere açılmazsa: `sudo apt install libxkbcommon-x11-0 libgl1-mesa-dri`.
+If no window opens on Ubuntu:
 
-## Kayıt dosyası bozulursa
+```bash
+sudo apt install libxkbcommon-x11-0 libgl1-mesa-dri
+```
 
-`levha.json` okunamazsa Levha onu silmez; aynı klasörde `levha-bozuk-<zaman>.json` adıyla kenara alır ve örnek tahtayla açılır.
+## Adding a language
+
+All interface text is in `src/i18n.rs`. Each language fills in the same `Strings` structure, so a missing translation is a compile error rather than a blank button.
+
+1. Add a variant to `Lang` and give it a name in `Lang::native_name`.
+2. Copy the `EN` constant, rename it, and translate every string. Keep each `{}` placeholder; the tests check that every language has the same number of them.
+3. Return the new constant from `Lang::strings`, and add the variant to `Lang::ALL` so it shows up in the picker.
+4. If dates are written in a different order, add a case to `format_day_in` and `format_long_in`.
+
+## Project layout
+
+| File | What it holds |
+|---|---|
+| `src/app.rs` | The window: sidebar, board, lists, cards, dialogs, keyboard |
+| `src/card_modal.rs` | The card window |
+| `src/model.rs` | Projects, lists, cards and the operations on them |
+| `src/store.rs` | Loading, saving and daily backups |
+| `src/history.rs` | Undo and redo |
+| `src/filter.rs` | Search and filter |
+| `src/theme.rs` | The four themes and label colors |
+| `src/i18n.rs` | Interface text in each language |
+| `src/widgets.rs` | Small drawing helpers |
+
+Levha is written in Rust with [egui](https://github.com/emilk/egui).
+
+## Credits
+
+The typeface is [Inter](https://rsms.me/inter/), under the SIL Open Font License (`assets/Inter-LICENSE.txt`).
