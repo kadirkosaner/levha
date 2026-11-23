@@ -129,6 +129,24 @@ mod tests {
     }
 
     #[test]
+    fn a_file_from_before_labels_gets_the_default_labels() {
+        let path = std::env::temp_dir().join(format!("levha-v1-{}.json", std::process::id()));
+        let old = r#"{"next_id":6,"active_project_id":1,"project_order":[1],"projects":{"1":{
+            "id":1,"name":"Mutfak","column_order":[2],"sample":false,
+            "columns":{"2":{"id":2,"title":"Yapılacak","card_ids":[5]}},
+            "cards":{"5":{"id":5,"title":"Süt al","note":"","created_at":0}}}},"theme":"gece"}"#;
+        fs::write(&path, old).unwrap();
+        let loaded = load(&path);
+        let _ = fs::remove_file(&path);
+        assert!(loaded.from_disk);
+        let project = loaded.board.active().unwrap();
+        assert_eq!(project.labels.len(), 6);
+        assert_eq!(project.background, 0);
+        let card = &project.cards[&5];
+        assert!(card.labels.is_empty() && card.due.is_none() && card.checklist.is_empty());
+    }
+
+    #[test]
     fn a_broken_file_is_set_aside_before_the_sample_is_saved() {
         let dir = std::env::temp_dir().join(format!("levha-broken-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();

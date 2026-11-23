@@ -1,11 +1,34 @@
 use std::collections::BTreeMap;
 
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_COLUMNS: [&str; 3] = ["Yapılacak", "Sürüyor", "Bitti"];
 pub const MAX_COLUMNS: usize = 16;
+/// Number of label and cover colors; the colors themselves live in `theme::LABEL_COLORS`.
+pub const COLOR_COUNT: u8 = 10;
+/// Number of board backgrounds, including 0 for the theme's own paper.
+pub const BACKGROUND_COUNT: u8 = 9;
+pub const MAX_LABELS: usize = 20;
+pub const MAX_LABEL_NAME: usize = 30;
+pub const MAX_CHECK_ITEMS: usize = 50;
+pub const MAX_CHECK_TEXT: usize = 200;
 const MAX_TITLE: usize = 80;
 const MAX_NOTE: usize = 2000;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Label {
+    pub id: u64,
+    pub name: String,
+    pub color: u8,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CheckItem {
+    pub text: String,
+    #[serde(default)]
+    pub done: bool,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Card {
@@ -13,6 +36,63 @@ pub struct Card {
     pub title: String,
     pub note: String,
     pub created_at: i64,
+    #[serde(default)]
+    pub labels: Vec<u64>,
+    #[serde(default)]
+    pub cover: Option<u8>,
+    #[serde(default)]
+    pub due: Option<NaiveDate>,
+    #[serde(default)]
+    pub due_done: bool,
+    #[serde(default)]
+    pub checklist: Vec<CheckItem>,
+}
+
+impl Card {
+    fn new(id: u64, title: String, note: String, created_at: i64) -> Self {
+        Self {
+            id,
+            title,
+            note,
+            created_at,
+            labels: Vec::new(),
+            cover: None,
+            due: None,
+            due_done: false,
+            checklist: Vec::new(),
+        }
+    }
+
+    /// Done and total checklist items, or `None` when the card has no checklist.
+    pub fn progress(&self) -> Option<(usize, usize)> {
+        if self.checklist.is_empty() {
+            return None;
+        }
+        let done = self.checklist.iter().filter(|item| item.done).count();
+        Some((done, self.checklist.len()))
+    }
+
+    pub fn due_state(&self, today: NaiveDate) -> Option<DueState> {
+        let due = self.due?;
+        Some(if self.due_done {
+            DueState::Done
+        } else if due < today {
+            DueState::Overdue
+        } else if (due - today).num_days() <= 1 {
+            DueState::Soon
+        } else {
+            DueState::Later
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DueState {
+    Done,
+    Overdue,
+    /// Due today or tomorrow.
+    Soon,
+    Later,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -30,6 +110,40 @@ pub struct Project {
     pub columns: BTreeMap<u64, Column>,
     pub cards: BTreeMap<u64, Card>,
     pub sample: bool,
+    #[serde(default = "default_labels")]
+    pub labels: Vec<Label>,
+    #[serde(default)]
+    pub background: u8,
+}
+
+impl Project {
+    pub fn column_of(&self, card_id: u64) -> Option<u64> {
+        self.column_order.iter().copied().find(|id| {
+            self.columns
+                .get(id)
+                .is_some_and(|column| column.card_ids.contains(&card_id))
+        })
+    }
+}
+
+/// Every new project starts with six named labels, like a fresh Trello board.
+pub fn default_labels() -> Vec<Label> {
+    [
+        ("Kolay", 0),
+        ("Bekliyor", 1),
+        ("Önemli", 2),
+        ("Acil", 3),
+        ("Fikir", 4),
+        ("Bilgi", 5),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, (name, color))| Label {
+        id: index as u64 + 1,
+        name: name.to_owned(),
+        color,
+    })
+    .collect()
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -53,9 +167,7 @@ impl Board {
     pub fn sample(now: i64) -> Self {
         let mut board = Self::empty();
         let id = board.add_project("Ev işleri");
-        if let Some(project) = board.projects.get_mut(&id) {
-            project.sample = true;
-        }
+        let today = date_of(now);
         let columns = board.projects[&id].column_order.clone();
         let specs = [
             (
@@ -68,8 +180,38 @@ impl Board {
             (columns[1], "Dolap kapağını sık", "Sol menteşe gevşek.", 0),
             (columns[2], "Antre ampulünü değiştir", "", 5),
         ];
+        let mut ids = Vec::new();
         for (column_id, title, note, age) in specs {
-            board.add_card(id, column_id, title, note, now - age * 86_400);
+            ids.extend(board.add_card(id, column_id, title, note, now - age * 86_400));
+        }
+        if let Some(project) = board.projects.get_mut(&id) {
+            project.sample = true;
+            let cards = &mut project.cards;
+            if let Some(card) = cards.get_mut(&ids[0]) {
+                card.labels = vec![3];
+                card.due = today.succ_opt();
+                card.checklist = ["Süt", "Yumurta", "Ekmek", "Domates"]
+                    .iter()
+                    .enumerate()
+                    .map(|(index, text)| CheckItem {
+                        text: (*text).to_owned(),
+                        done: index < 2,
+                    })
+                    .collect();
+            }
+            if let Some(card) = cards.get_mut(&ids[1]) {
+                card.labels = vec![5];
+                card.cover = Some(5);
+            }
+            if let Some(card) = cards.get_mut(&ids[2]) {
+                card.labels = vec![4, 2];
+                card.due = today.pred_opt();
+            }
+            if let Some(card) = cards.get_mut(&ids[3]) {
+                card.labels = vec![1];
+                card.due = Some(today);
+                card.due_done = true;
+            }
         }
         board
     }
@@ -99,6 +241,8 @@ impl Board {
                 columns,
                 cards: BTreeMap::new(),
                 sample: false,
+                labels: default_labels(),
+                background: 0,
             },
         );
         self.project_order.push(id);
@@ -231,38 +375,109 @@ impl Board {
         }
         let id = self.alloc();
         let project = self.projects.get_mut(&project_id)?;
-        project.cards.insert(
-            id,
-            Card {
-                id,
-                title,
-                note,
-                created_at,
-            },
-        );
+        project
+            .cards
+            .insert(id, Card::new(id, title, note, created_at));
         project.columns.get_mut(&column_id)?.card_ids.push(id);
         Some(id)
     }
 
-    pub fn update_card(&mut self, project_id: u64, card_id: u64, title: &str, note: &str) -> bool {
-        let title = title.trim();
-        if title.is_empty() {
+    /// Writes an edited copy of a card back to the board, cleaned up.
+    /// An empty title keeps the old one. Returns whether anything changed.
+    pub fn save_card(&mut self, project_id: u64, draft: &Card) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let label_ids: Vec<u64> = project.labels.iter().map(|label| label.id).collect();
+        let Some(card) = project.cards.get_mut(&draft.id) else {
+            return false;
+        };
+        let mut next = card.clone();
+        let title = trim_chars(draft.title.trim(), MAX_TITLE);
+        if !title.is_empty() {
+            next.title = title;
+        }
+        next.note = trim_chars(draft.note.trim(), MAX_NOTE);
+        next.labels = Vec::new();
+        for id in &draft.labels {
+            if label_ids.contains(id) && !next.labels.contains(id) {
+                next.labels.push(*id);
+            }
+        }
+        next.cover = draft.cover.filter(|color| *color < COLOR_COUNT);
+        next.due = draft.due;
+        next.due_done = draft.due.is_some() && draft.due_done;
+        next.checklist = clean_checklist(&draft.checklist);
+        if next == *card {
             return false;
         }
-        let Some(card) = self
+        *card = next;
+        true
+    }
+
+    pub fn add_label(&mut self, project_id: u64, name: &str, color: u8) -> Option<u64> {
+        let project = self.projects.get_mut(&project_id)?;
+        if project.labels.len() >= MAX_LABELS {
+            return None;
+        }
+        let id = project
+            .labels
+            .iter()
+            .map(|label| label.id)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        project.labels.push(Label {
+            id,
+            name: trim_chars(name.trim(), MAX_LABEL_NAME),
+            color: color.min(COLOR_COUNT - 1),
+        });
+        Some(id)
+    }
+
+    pub fn update_label(&mut self, project_id: u64, label_id: u64, name: &str, color: u8) -> bool {
+        let Some(label) = self
             .projects
             .get_mut(&project_id)
-            .and_then(|project| project.cards.get_mut(&card_id))
+            .and_then(|project| project.labels.iter_mut().find(|label| label.id == label_id))
         else {
             return false;
         };
-        let title = trim_chars(title, MAX_TITLE);
-        let note = trim_chars(note.trim(), MAX_NOTE);
-        if card.title == title && card.note == note {
+        let name = trim_chars(name.trim(), MAX_LABEL_NAME);
+        let color = color.min(COLOR_COUNT - 1);
+        if label.name == name && label.color == color {
             return false;
         }
-        card.title = title;
-        card.note = note;
+        label.name = name;
+        label.color = color;
+        true
+    }
+
+    /// Removes a label from the project and from every card that wore it.
+    pub fn delete_label(&mut self, project_id: u64, label_id: u64) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let before = project.labels.len();
+        project.labels.retain(|label| label.id != label_id);
+        if project.labels.len() == before {
+            return false;
+        }
+        for card in project.cards.values_mut() {
+            card.labels.retain(|id| *id != label_id);
+        }
+        true
+    }
+
+    pub fn set_background(&mut self, project_id: u64, background: u8) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let background = background.min(BACKGROUND_COUNT - 1);
+        if project.background == background {
+            return false;
+        }
+        project.background = background;
         true
     }
 
@@ -419,6 +634,22 @@ pub fn normalize(mut board: Board) -> Board {
             card.id = *id;
             used.contains(id)
         });
+        project.labels.truncate(MAX_LABELS);
+        let mut label_ids = std::collections::BTreeSet::new();
+        project.labels.retain(|label| label_ids.insert(label.id));
+        for label in &mut project.labels {
+            label.color = label.color.min(COLOR_COUNT - 1);
+            label.name = trim_chars(label.name.trim(), MAX_LABEL_NAME);
+        }
+        project.background = project.background.min(BACKGROUND_COUNT - 1);
+        for card in project.cards.values_mut() {
+            let mut seen = std::collections::BTreeSet::new();
+            card.labels
+                .retain(|id| label_ids.contains(id) && seen.insert(*id));
+            card.cover = card.cover.filter(|color| *color < COLOR_COUNT);
+            card.due_done &= card.due.is_some();
+            card.checklist = clean_checklist(&card.checklist);
+        }
     }
     board.projects.retain(|id, project| {
         project.id = *id;
@@ -439,6 +670,20 @@ pub fn normalize(mut board: Board) -> Board {
     board
 }
 
+fn clean_checklist(items: &[CheckItem]) -> Vec<CheckItem> {
+    items
+        .iter()
+        .filter_map(|item| {
+            let text = trim_chars(item.text.trim(), MAX_CHECK_TEXT);
+            (!text.is_empty()).then_some(CheckItem {
+                text,
+                done: item.done,
+            })
+        })
+        .take(MAX_CHECK_ITEMS)
+        .collect()
+}
+
 fn clean_title(value: &str, fallback: &str) -> String {
     let trimmed = trim_chars(value.trim(), MAX_TITLE);
     if trimmed.is_empty() {
@@ -452,30 +697,38 @@ fn trim_chars(value: &str, max: usize) -> String {
     value.chars().take(max).collect()
 }
 
-pub fn format_date(unix: i64) -> String {
-    const MONTHS: [&str; 12] = [
-        "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara",
-    ];
-    let (year, month, day) = civil_date(unix);
-    let _ = year;
-    format!(
-        "{day} {}",
-        MONTHS[(month.saturating_sub(1) as usize).min(11)]
-    )
+pub const MONTHS_SHORT: [&str; 12] = [
+    "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara",
+];
+pub const MONTHS: [&str; 12] = [
+    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim",
+    "Kasım", "Aralık",
+];
+
+/// The UTC calendar day of a unix time.
+pub fn date_of(unix: i64) -> NaiveDate {
+    chrono::DateTime::from_timestamp(unix, 0)
+        .map(|time| time.date_naive())
+        .unwrap_or_default()
 }
 
-fn civil_date(unix: i64) -> (i32, u32, u32) {
-    let z = unix.div_euclid(86_400) + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = if month <= 2 { y + 1 } else { y };
-    (year as i32, month as u32, day as u32)
+/// "20 Kas", with the year added when it is not this year.
+pub fn format_day(date: NaiveDate, today: NaiveDate) -> String {
+    let month = MONTHS_SHORT[date.month0() as usize];
+    if date.year() == today.year() {
+        format!("{} {month}", date.day())
+    } else {
+        format!("{} {month} {}", date.day(), date.year())
+    }
+}
+
+pub fn format_long(date: NaiveDate) -> String {
+    format!(
+        "{} {} {}",
+        date.day(),
+        MONTHS[date.month0() as usize],
+        date.year()
+    )
 }
 
 #[cfg(test)]
@@ -562,6 +815,73 @@ mod tests {
     }
 
     #[test]
+    fn saving_a_card_cleans_labels_checklist_and_cover() {
+        let mut board = Board::empty();
+        let id = board.add_project("İş");
+        let todo = board.projects[&id].column_order[0];
+        let card_id = board.add_card(id, todo, "Bir", "", 0).unwrap();
+        let mut draft = board.projects[&id].cards[&card_id].clone();
+        draft.title = "   ".to_owned();
+        draft.labels = vec![2, 2, 99];
+        draft.cover = Some(COLOR_COUNT + 3);
+        draft.due_done = true;
+        draft.checklist = vec![
+            CheckItem {
+                text: "  süt ".to_owned(),
+                done: true,
+            },
+            CheckItem {
+                text: " ".to_owned(),
+                done: false,
+            },
+        ];
+        assert!(board.save_card(id, &draft));
+        let card = &board.projects[&id].cards[&card_id];
+        assert_eq!(card.title, "Bir");
+        assert_eq!(card.labels, vec![2]);
+        assert_eq!(card.cover, None);
+        assert!(!card.due_done, "no date, so nothing to complete");
+        assert_eq!(card.checklist.len(), 1);
+        assert_eq!(card.checklist[0].text, "süt");
+        assert_eq!(card.progress(), Some((1, 1)));
+        assert!(
+            !board.save_card(id, &draft),
+            "a second save changes nothing"
+        );
+    }
+
+    #[test]
+    fn deleting_a_label_takes_it_off_every_card() {
+        let mut board = Board::empty();
+        let id = board.add_project("İş");
+        let todo = board.projects[&id].column_order[0];
+        let card_id = board.add_card(id, todo, "Bir", "", 0).unwrap();
+        let mut draft = board.projects[&id].cards[&card_id].clone();
+        draft.labels = vec![1, 3];
+        board.save_card(id, &draft);
+        assert!(board.delete_label(id, 3));
+        assert_eq!(board.projects[&id].cards[&card_id].labels, vec![1]);
+        assert_eq!(board.projects[&id].labels.len(), 5);
+        let added = board.add_label(id, "Toplantı", 6).unwrap();
+        assert_eq!(added, 7);
+    }
+
+    #[test]
+    fn due_dates_turn_soon_then_overdue() {
+        let today = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
+        let mut card = Card::new(1, "Bir".to_owned(), String::new(), 0);
+        assert_eq!(card.due_state(today), None);
+        card.due = Some(today + chrono::Duration::days(5));
+        assert_eq!(card.due_state(today), Some(DueState::Later));
+        card.due = Some(today + chrono::Duration::days(1));
+        assert_eq!(card.due_state(today), Some(DueState::Soon));
+        card.due = Some(today - chrono::Duration::days(1));
+        assert_eq!(card.due_state(today), Some(DueState::Overdue));
+        card.due_done = true;
+        assert_eq!(card.due_state(today), Some(DueState::Done));
+    }
+
+    #[test]
     fn the_last_column_cannot_be_deleted() {
         let mut board = Board::empty();
         let id = board.add_project("İş");
@@ -605,6 +925,9 @@ mod tests {
 
     #[test]
     fn dates_use_turkish_month_names() {
-        assert_eq!(format_date(1_795_132_800), "20 Kas");
+        let day = date_of(1_795_132_800);
+        assert_eq!(format_day(day, day), "20 Kas");
+        let next_year = NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+        assert_eq!(format_day(day, next_year), "20 Kas 2026");
     }
 }

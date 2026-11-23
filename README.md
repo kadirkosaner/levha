@@ -2,9 +2,21 @@
 
 Windows için proje tahtası. Tarayıcı yok: `Levha.exe` dosyasına çift tıklayınca program açılır.
 
-Soldan bir proje seçilir veya yenisi oluşturulur. Her yeni proje üç sütunla başlar: Yapılacak, Sürüyor, Bitti. Sütunların arasındaki `+` ile araya yeni bir sütun eklenir. Kartlar sürüklenerek başka sütuna veya aynı sütunda başka bir sıraya taşınır.
+Soldan bir proje seçilir veya yenisi oluşturulur. Her yeni proje üç listeyle başlar: Yapılacak, Sürüyor, Bitti. Yeni liste en sağdaki **Liste ekle** kutusundan eklenir; bir listenin `...` menüsünden soluna veya sağına da liste açılabilir, liste sola-sağa taşınabilir. Kartlar sürüklenerek başka listeye veya aynı listede başka bir sıraya taşınır.
 
-Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır. Soldaki **Ayarlar**’dan görünüm seçilir: Kağıt, Gece (koyu mod), Deniz ve Zeytin. Seçim aynı dosyada durur.
+Karta tıklayınca büyük kart penceresi açılır:
+
+- **Etiketler:** Her projede altı hazır renkli etiket vardır (Kolay, Bekliyor, Önemli, Acil, Fikir, Bilgi). Adı ve rengi değiştirilebilir, yenisi eklenebilir.
+- **Son tarih:** Takvimden seçilir. Yaklaşınca sarı, geçince kırmızı, tamamlandı işaretlenince yeşil görünür.
+- **Kapak:** Kartın üstüne renkli bir şerit.
+- **Yapılacaklar:** İşaretlenebilir maddeler; kartta `☑ 2/4` gibi ilerleme görünür.
+- **Açıklama** ve kartın hangi listede olduğu.
+
+Değişiklikler anında kaydedilir. Kart penceresi Esc ile, × ile ya da dışına tıklayınca kapanır.
+
+Her projenin tahtasına **Arka plan** düğmesinden renk geçişli bir arka plan seçilir. **Görünüm ve tema**’dan on temadan biri seçilir: Kağıt, Deniz, Zeytin, Lavanta, Gül, Kontrast ile koyu Gece, Lacivert, Orman ve Grafit.
+
+Kartlar bu bilgisayarda kalır. Windows’ta kayıt dosyası `%APPDATA%\Levha\levha.json` yolundadır; tema da aynı dosyada durur. Eski sürümün dosyaları olduğu gibi açılır.
 
 ## Çalıştırma
 
