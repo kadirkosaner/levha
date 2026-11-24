@@ -346,4 +346,14 @@ pub const PL: Strings = Strings {
         "1 tydzień wcześniej",
     ],
     repeat_options: ["Brak", "Codziennie", "Co tydzień", "Co miesiąc"],
+
+    import_trello: "Importuj z Trello…",
+    import_title: "Import z Trello",
+    import_desc: "Przenosi tablicę wyeksportowaną z Trello: w Trello otwórz menu tablicy, potem „Drukuj, eksportuj i udostępnij”, a następnie „Eksportuj jako JSON”.",
+    import_hint: "Zostanie utworzony nowy projekt. Pozostałe projekty się nie zmienią, a Ctrl+Z cofa import.",
+    import_archived: "Przenieś też zarchiwizowane karty ({}) do Archiwum projektu",
+    import_button: "Importuj (kart: {})",
+    import_failed: "Ten plik nie jest eksportem tablicy z Trello.",
+    import_done: "Zaimportowano „{}”.",
+    import_stats: ["Listy", "Karty", "Pozycje list kontrolnych", "Komentarze"],
 };

@@ -351,4 +351,14 @@ pub const PT: Strings = Strings {
     notifications_desc: "Mostra uma notificação do sistema quando um lembrete dispara.",
     reminder_options: ["No dia", "1 dia antes", "2 dias antes", "1 semana antes"],
     repeat_options: ["Nunca", "Todo dia", "Toda semana", "Todo mês"],
+
+    import_trello: "Importar do Trello…",
+    import_title: "Importar do Trello",
+    import_desc: "Traz um quadro exportado do Trello: no Trello, abra o menu do quadro, depois “Imprimir, exportar e compartilhar” e então “Exportar como JSON”.",
+    import_hint: "Um novo projeto é criado. Seus outros projetos não mudam, e Ctrl+Z desfaz a importação.",
+    import_archived: "Trazer também os cartões arquivados ({}) para o Arquivo do projeto",
+    import_button: "Importar {} cartões",
+    import_failed: "Este arquivo não é uma exportação de quadro do Trello.",
+    import_done: "“{}” importado.",
+    import_stats: ["Listas", "Cartões", "Itens de checklist", "Comentários"],
 };
