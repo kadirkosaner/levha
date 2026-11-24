@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod calendar_view;
 mod card_modal;
 mod card_sections;
 mod command_palette;
+mod desktop;
 mod filter;
 mod fonts;
 mod history;
@@ -11,6 +13,7 @@ mod i18n;
 mod icons;
 mod markdown;
 mod model;
+mod reminders;
 mod settings;
 mod store;
 mod system;

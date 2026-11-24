@@ -60,3 +60,5 @@ pub const COMMENT: &str = "\u{e11b}"; // message-square
 pub const ARROW_RIGHT: &str = "\u{e04d}"; // arrow-right
 pub const EXTERNAL: &str = "\u{e0bd}"; // external-link
 pub const EYE: &str = "\u{e0be}"; // eye
+pub const BELL: &str = "\u{e05d}"; // bell
+pub const REPEAT: &str = "\u{e14a}"; // repeat
