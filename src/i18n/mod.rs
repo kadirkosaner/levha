@@ -560,6 +560,11 @@ pub struct Strings {
     pub group_by_list: &'static str,
     pub table_empty: &'static str,
     pub table_count: &'static str,
+
+    // First start
+    pub welcome_title: &'static str,
+    pub welcome_body: &'static str,
+    pub continue_button: &'static str,
 }
 
 #[cfg(test)]

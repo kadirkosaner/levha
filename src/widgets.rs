@@ -635,9 +635,9 @@ pub fn setting_row(
     let width = ui.available_width();
     ui.horizontal(|ui| {
         ui.set_width(width);
-        ui.set_min_height(52.0);
+        ui.set_min_height(40.0);
         let text_width = (width - 230.0).max(200.0);
-        ui.allocate_ui_with_layout(
+        let text = ui.allocate_ui_with_layout(
             vec2(text_width, 0.0),
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
@@ -653,7 +653,17 @@ pub fn setting_row(
                 }
             },
         );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), control);
+        // As tall as the text beside it, so the control lines up with the
+        // title and doesn't stretch the row.
+        let height = text.response.rect.height().max(28.0);
+        ui.allocate_ui_with_layout(
+            vec2(ui.available_width(), height),
+            egui::Layout::right_to_left(egui::Align::Center),
+            |ui| {
+                ui.set_max_height(height);
+                control(ui);
+            },
+        );
     });
     let y = ui.cursor().top() + 4.0;
     ui.painter().hline(

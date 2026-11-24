@@ -113,19 +113,39 @@ pub(crate) struct LabelEdit {
 
 pub(crate) enum Dialog {
     None,
-    NewProject { name: String },
-    RenameProject { id: u64, name: String },
-    NewColumn { index: usize, name: String },
-    RenameColumn { id: u64, name: String },
-    ListLimit { id: u64, value: String },
+    NewProject {
+        name: String,
+    },
+    RenameProject {
+        id: u64,
+        name: String,
+    },
+    NewColumn {
+        index: usize,
+        name: String,
+    },
+    RenameColumn {
+        id: u64,
+        name: String,
+    },
+    ListLimit {
+        id: u64,
+        value: String,
+    },
     Card(Box<CardEditor>),
-    DeleteProject { id: u64 },
-    DeleteColumn { id: u64 },
+    DeleteProject {
+        id: u64,
+    },
+    DeleteColumn {
+        id: u64,
+    },
     Archive,
     Shortcuts,
     Settings(SettingsSection),
     Palette(PaletteState),
     Import(Box<crate::import_dialog::ImportState>),
+    /// First start: pick the interface language.
+    Welcome(Lang),
 }
 
 enum BoardAction {
@@ -180,6 +200,11 @@ pub struct LevhaApp {
     last_saved: Option<String>,
     pub(crate) today: NaiveDate,
     pub(crate) desktop: crate::desktop::Desktop,
+    /// The board is the sample made at this start and nothing has changed
+    /// it yet, so the welcome window may remake it in another language.
+    pub(crate) untouched_sample: bool,
+    /// The language the sample board was made in.
+    pub(crate) sample_language: Lang,
     /// Set once the window has been asked to close for real.
     pub(crate) closing: bool,
 }
@@ -225,7 +250,13 @@ impl LevhaApp {
             palette,
             dirty: !loaded.from_disk,
             history: History::new(),
-            dialog: Dialog::None,
+            // Until a language has been chosen, ask, with the computer's
+            // language already picked.
+            dialog: if loaded.prefs.language.is_none() {
+                Dialog::Welcome(i18n::current())
+            } else {
+                Dialog::None
+            },
             view: if loaded.prefs.start_on_today {
                 View::Today
             } else {
@@ -235,6 +266,8 @@ impl LevhaApp {
             list_composer: None,
             filter: Filter::default(),
             desktop,
+            untouched_sample: !loaded.from_disk,
+            sample_language: i18n::current(),
             closing: false,
             board_mode: BoardMode::Lists,
             table_sort: Default::default(),
@@ -271,6 +304,13 @@ impl LevhaApp {
         self.desktop.set_tray(ctx, self.prefs.tray);
         self.prefs.language = Some(language);
         self.touch();
+    }
+
+    /// Forgets undo history and treats the board as saved, e.g. after the
+    /// sample board was remade in another language.
+    pub(crate) fn reset_history(&mut self) {
+        self.history = History::new();
+        self.saved_board = self.board.clone();
     }
 
     /// Puts a whole board in place, e.g. from a backup. Ctrl+Z goes back.
@@ -2085,6 +2125,7 @@ impl LevhaApp {
             Dialog::Shortcuts => shortcuts_modal(ctx, p),
             Dialog::Archive => self.archive_modal(ctx),
             Dialog::Import(state) => self.import_modal(ctx, state),
+            Dialog::Welcome(choice) => self.welcome_modal(ctx, choice),
             Dialog::Card(editor) => self.card_modal(ctx, editor),
             Dialog::NewProject { name } => match text_modal(
                 ctx,

@@ -21,6 +21,7 @@ mod system;
 mod table_view;
 mod theme;
 mod trello;
+mod welcome;
 mod widgets;
 
 fn main() -> eframe::Result {
