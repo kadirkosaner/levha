@@ -11,6 +11,11 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 - Comments, and a history of each card: when it was created, moved between lists, archived, restored and marked done.
 - Cards show how many attachments and comments they have.
 - Search also looks through comments and attachment names.
+- Calendar view: a Calendar tab beside Board shows the month with each card on its due date. Drag a card to another day to change its date, or onto "No due date" to clear it.
+- Reminders: set one from the due date, on the day or 1, 2 or 7 days before, at a chosen time. When it goes off a reminder appears in the corner of the window, with Open card, Snooze 1 hour and Mark done.
+- On Windows, reminders also show as system notifications, and closing the window keeps Levha running in the notification area, so they still arrive. Both can be turned off under Settings → General.
+- Repeating cards: every day, week or month. When a repeating card is marked done, the next one opens below it with its checklist and task boxes unticked.
+- Cards show a bell when they have a reminder and a loop when they repeat.
 
 ### Fixed
 - Search in languages other than Turkish: a capital I now matches a small i, so "idea" finds "Idea".

@@ -12,7 +12,7 @@ use crate::card_sections::{self, CardContext, CardOp};
 use crate::filter::fold;
 use crate::i18n::{fill, t};
 use crate::icons::{self, icon};
-use crate::model::{CheckItem, Label, MAX_CHECK_ITEMS, MAX_LABELS, date_of, format_long};
+use crate::model::{CheckItem, Label, MAX_CHECK_ITEMS, MAX_LABELS, Repeat, date_of, format_long};
 use crate::store;
 use crate::theme::{LABEL_COLORS, Palette};
 use crate::widgets::{
@@ -488,6 +488,14 @@ fn main_column(
                         );
                         date_popup(&response, ed, p, today);
                     });
+                    for (glyph, text) in schedule_summary(ed) {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            ui.add_space(26.0);
+                            ui.label(icon(glyph, 12.0, p.text_secondary));
+                            caption(ui, &text, p);
+                        });
+                    }
                 });
             }
         });
@@ -832,10 +840,104 @@ fn date_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette, today:
             if quiet_button(ui, t().remove_date, p.danger).clicked() {
                 ed.draft.due = None;
                 ed.draft.due_done = false;
+                ed.draft.remind = None;
+                ed.draft.repeat = None;
                 ui.close();
+            }
+            ui.separator();
+            reminder_controls(ui, ed, p);
+            ui.add_space(6.0);
+            repeat_controls(ui, ed, p);
+        }
+    });
+}
+
+/// Days before the due date for each reminder choice.
+const REMINDER_DAYS: [u8; 4] = [0, 1, 2, 7];
+
+/// Toggle chips and number fields, not dropdowns: a dropdown inside this
+/// popup would count as a click outside it and close it.
+fn reminder_controls(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
+    overline(ui, t().reminder, p);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        if ui
+            .selectable_label(ed.draft.remind.is_none(), t().repeat_options[0])
+            .clicked()
+        {
+            ed.draft.remind = None;
+        }
+        for (text, days) in t().reminder_options.iter().zip(REMINDER_DAYS) {
+            let on = ed.draft.remind.is_some_and(|r| r.days_before == days);
+            if ui.selectable_label(on, *text).clicked() {
+                let mut remind = ed.draft.remind.unwrap_or_default();
+                remind.days_before = days;
+                ed.draft.remind = Some(remind);
             }
         }
     });
+    if let Some(remind) = ed.draft.remind.as_mut() {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            ui.label(icon(icons::BELL, 13.0, p.text_secondary));
+            caption(ui, t().reminder_at, p);
+            ui.add(
+                egui::DragValue::new(&mut remind.hour)
+                    .range(0..=23)
+                    .custom_formatter(|n, _| format!("{n:02}")),
+            );
+            ui.label(":");
+            ui.add(
+                egui::DragValue::new(&mut remind.minute)
+                    .range(0..=59)
+                    .speed(0.5)
+                    .custom_formatter(|n, _| format!("{n:02}")),
+            );
+        });
+    }
+}
+
+fn repeat_controls(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
+    overline(ui, t().repeat, p);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+        let choices = std::iter::once(None).chain(Repeat::ALL.into_iter().map(Some));
+        for (text, choice) in t().repeat_options.iter().zip(choices) {
+            if ui
+                .selectable_label(ed.draft.repeat == choice, *text)
+                .clicked()
+            {
+                ed.draft.repeat = choice;
+            }
+        }
+    });
+    if ed.draft.repeat.is_some() {
+        caption(ui, t().repeat_hint, p);
+    }
+}
+
+/// "1 day before · 09:00" and "Every week", shown beside the due date.
+fn schedule_summary(ed: &CardEditor) -> Vec<(&'static str, String)> {
+    let mut parts = Vec::new();
+    if let Some(remind) = ed.draft.remind
+        && let Some(index) = REMINDER_DAYS.iter().position(|d| *d == remind.days_before)
+    {
+        parts.push((
+            icons::BELL,
+            format!(
+                "{} · {:02}:{:02}",
+                t().reminder_options[index],
+                remind.hour,
+                remind.minute
+            ),
+        ));
+    }
+    if let Some(repeat) = ed.draft.repeat
+        && let Some(index) = Repeat::ALL.iter().position(|r| *r == repeat)
+    {
+        parts.push((icons::REPEAT, t().repeat_options[index + 1].to_owned()));
+    }
+    parts
 }
 
 fn cover_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette) {

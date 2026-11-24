@@ -214,6 +214,17 @@ pub fn format_day_in(lang: Lang, date: NaiveDate, today: NaiveDate) -> String {
     }
 }
 
+/// A month title such as "Kasım 2026", "November 2026" or "2026年 11月".
+pub fn format_month_in(lang: Lang, date: NaiveDate) -> String {
+    let month = lang.strings().months[date.month0() as usize];
+    let year = date.year();
+    match lang {
+        Lang::Ja | Lang::Zh => format!("{year}年 {month}"),
+        Lang::Ko => format!("{year}년 {month}"),
+        _ => format!("{month} {year}"),
+    }
+}
+
 /// A full date such as "20 Kasım 2026", "November 20, 2026" or "2026年11月20日".
 pub fn format_long_in(lang: Lang, date: NaiveDate) -> String {
     let month = lang.strings().months_in_date[date.month0() as usize];
@@ -502,6 +513,34 @@ pub struct Strings {
     pub act_completed: &'static str,
     pub attachments_count: &'static str,
     pub comments_count: &'static str,
+
+    // Time: calendar, reminders, repeating cards, tray
+    pub calendar: &'static str,
+    pub more_cards: &'static str,
+    pub no_due_date: &'static str,
+    pub no_due_date_hint: &'static str,
+    pub reminder: &'static str,
+    pub reminder_at: &'static str,
+    pub repeat: &'static str,
+    pub repeat_hint: &'static str,
+    pub reminder_due_text: &'static str,
+    pub snooze: &'static str,
+    pub open_card: &'static str,
+    pub mark_complete: &'static str,
+    pub reminders_more: &'static str,
+    pub tray_title: &'static str,
+    pub tray_desc: &'static str,
+    // The tray menu exists on Windows only.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub tray_show: &'static str,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub tray_quit: &'static str,
+    pub notifications_title: &'static str,
+    pub notifications_desc: &'static str,
+    /// The day, 1, 2 and 7 days before the due date.
+    pub reminder_options: [&'static str; 4],
+    /// Never, then `Repeat::ALL` in order.
+    pub repeat_options: [&'static str; 4],
 }
 
 #[cfg(test)]
@@ -572,7 +611,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 25] = [
+        let templates: [fn(&Strings) -> &'static str; 28] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -598,6 +637,9 @@ mod tests {
             |s| s.act_restored,
             |s| s.attachments_count,
             |s| s.comments_count,
+            |s| s.more_cards,
+            |s| s.reminder_due_text,
+            |s| s.reminders_more,
         ];
         for lang in Lang::ALL {
             for template in templates {

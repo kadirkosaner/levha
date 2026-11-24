@@ -33,6 +33,68 @@ pub struct CheckItem {
     pub done: bool,
 }
 
+/// "Remind me N days before the due date, at this time", in local time.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Reminder {
+    pub days_before: u8,
+    pub hour: u8,
+    pub minute: u8,
+}
+
+impl Default for Reminder {
+    fn default() -> Self {
+        Self {
+            days_before: 1,
+            hour: 9,
+            minute: 0,
+        }
+    }
+}
+
+pub const MAX_REMINDER_DAYS: u8 = 30;
+
+impl Reminder {
+    fn clean(self) -> Self {
+        Self {
+            days_before: self.days_before.min(MAX_REMINDER_DAYS),
+            hour: self.hour.min(23),
+            minute: self.minute.min(59),
+        }
+    }
+
+    /// When the reminder for a card due on `due` goes off.
+    pub fn fires_at(self, due: NaiveDate) -> chrono::NaiveDateTime {
+        let day = due - chrono::Duration::days(i64::from(self.days_before));
+        day.and_hms_opt(u32::from(self.hour), u32::from(self.minute), 0)
+            .unwrap_or_else(|| day.and_hms_opt(9, 0, 0).expect("valid time"))
+    }
+}
+
+/// How often a card comes back once it is done.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Repeat {
+    Daily,
+    Weekly,
+    Monthly,
+}
+
+impl Repeat {
+    pub const ALL: [Repeat; 3] = [Repeat::Daily, Repeat::Weekly, Repeat::Monthly];
+
+    /// The next due date. A monthly card due on the 31st comes back on the
+    /// last day of a shorter month.
+    pub fn next(self, date: NaiveDate) -> NaiveDate {
+        match self {
+            Repeat::Daily => date + chrono::Duration::days(1),
+            Repeat::Weekly => date + chrono::Duration::days(7),
+            Repeat::Monthly => date
+                .checked_add_months(chrono::Months::new(1))
+                .unwrap_or(date + chrono::Duration::days(30)),
+        }
+    }
+}
+
 /// A file copied into Levha's data folder, under `attachments/`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Attachment {
@@ -124,6 +186,17 @@ pub struct Card {
     /// Oldest first. Creation isn't stored; `created_at` covers it.
     #[serde(default)]
     pub activity: Vec<Activity>,
+    #[serde(default)]
+    pub remind: Option<Reminder>,
+    /// The due date whose reminder has gone off and been seen. Changing the
+    /// due date makes the reminder go off again for the new one.
+    #[serde(default)]
+    pub reminded: Option<NaiveDate>,
+    /// Unix time before which a snoozed reminder stays quiet.
+    #[serde(default)]
+    pub snoozed_until: Option<i64>,
+    #[serde(default)]
+    pub repeat: Option<Repeat>,
 }
 
 impl Card {
@@ -143,7 +216,22 @@ impl Card {
             cover_image: None,
             comments: Vec::new(),
             activity: Vec::new(),
+            remind: None,
+            reminded: None,
+            snoozed_until: None,
+            repeat: None,
         }
+    }
+
+    /// Whether this card's reminder should be showing at `now`.
+    pub fn reminder_due(&self, now: chrono::NaiveDateTime, now_unix: i64) -> bool {
+        let (Some(due), Some(remind)) = (self.due, self.remind) else {
+            return false;
+        };
+        !self.due_done
+            && self.reminded != Some(due)
+            && self.snoozed_until.is_none_or(|until| now_unix >= until)
+            && now >= remind.fires_at(due)
     }
 
     /// The image attachment used as the cover, if it is still attached.
@@ -529,13 +617,145 @@ impl Board {
         next.due = draft.due;
         next.due_done = draft.due.is_some() && draft.due_done;
         next.checklist = clean_checklist(&draft.checklist);
-        if next.due_done && !card.due_done {
+        next.remind = draft
+            .remind
+            .filter(|_| next.due.is_some())
+            .map(Reminder::clean);
+        next.repeat = draft.repeat.filter(|_| next.due.is_some());
+        if next.due != card.due || next.remind != card.remind {
+            next.snoozed_until = None;
+        }
+        let completed = next.due_done && !card.due_done;
+        if completed {
             next.log(Activity::Completed { at: now_unix() });
         }
+        // A repeating card hands its repeat on to the next one, so ticking
+        // it off and on again doesn't make more copies.
+        let follow_up = if completed {
+            next.repeat.take().zip(next.due).map(|(repeat, due)| {
+                let mut copy = next.clone();
+                copy.due = Some(repeat.next(due));
+                copy.due_done = false;
+                copy.repeat = Some(repeat);
+                copy.reminded = None;
+                copy.snoozed_until = None;
+                copy.activity.clear();
+                copy.comments.clear();
+                copy.attachments.clear();
+                copy.cover_image = None;
+                copy.archived_from = None;
+                for item in &mut copy.checklist {
+                    item.done = false;
+                }
+                copy.note = untick_tasks(&copy.note);
+                copy
+            })
+        } else {
+            None
+        };
         if next == *card {
             return false;
         }
         *card = next;
+        if let Some(copy) = follow_up {
+            self.add_follow_up(project_id, draft.id, copy);
+        }
+        true
+    }
+
+    /// Puts the next occurrence of a repeating card right below it.
+    fn add_follow_up(&mut self, project_id: u64, after: u64, mut copy: Card) {
+        let id = self.alloc();
+        copy.id = id;
+        copy.created_at = now_unix();
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return;
+        };
+        let Some(column_id) = project.column_of(after) else {
+            return;
+        };
+        project.cards.insert(id, copy);
+        if let Some(column) = project.columns.get_mut(&column_id) {
+            let index = column
+                .card_ids
+                .iter()
+                .position(|card| *card == after)
+                .map_or(column.card_ids.len(), |i| i + 1);
+            column.card_ids.insert(index, id);
+        }
+    }
+
+    /// Cards whose reminder should be showing at `now`, across all projects,
+    /// leaving out archived cards. Soonest due first.
+    pub fn due_reminders(&self, now: chrono::NaiveDateTime, now_unix: i64) -> Vec<(u64, u64)> {
+        let mut found: Vec<(NaiveDate, u64, u64)> = Vec::new();
+        for project in self
+            .project_order
+            .iter()
+            .filter_map(|id| self.projects.get(id))
+        {
+            for column in project
+                .column_order
+                .iter()
+                .filter_map(|id| project.columns.get(id))
+            {
+                for card in column
+                    .card_ids
+                    .iter()
+                    .filter_map(|id| project.cards.get(id))
+                {
+                    if card.reminder_due(now, now_unix)
+                        && let Some(due) = card.due
+                    {
+                        found.push((due, project.id, card.id));
+                    }
+                }
+            }
+        }
+        found.sort();
+        found
+            .into_iter()
+            .map(|(_, project, card)| (project, card))
+            .collect()
+    }
+
+    /// Sets or clears a card's due date, e.g. from the calendar. Clearing it
+    /// also drops the reminder and repeat, which need a date.
+    pub fn set_due(&mut self, project_id: u64, card_id: u64, due: Option<NaiveDate>) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        if card.due == due {
+            return false;
+        }
+        card.due = due;
+        card.snoozed_until = None;
+        if due.is_none() {
+            card.due_done = false;
+            card.remind = None;
+            card.repeat = None;
+        }
+        true
+    }
+
+    /// The reminder has been seen; it stays quiet until the due date changes.
+    pub fn dismiss_reminder(&mut self, project_id: u64, card_id: u64) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        if card.due.is_none() || card.reminded == card.due {
+            return false;
+        }
+        card.reminded = card.due;
+        card.snoozed_until = None;
+        true
+    }
+
+    pub fn snooze_reminder(&mut self, project_id: u64, card_id: u64, until: i64) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        card.snoozed_until = Some(until);
         true
     }
 
@@ -1045,6 +1265,11 @@ pub fn normalize(mut board: Board) -> Board {
             if card.cover_attachment().is_none() {
                 card.cover_image = None;
             }
+            card.remind = card
+                .remind
+                .filter(|_| card.due.is_some())
+                .map(Reminder::clean);
+            card.repeat = card.repeat.filter(|_| card.due.is_some());
         }
     }
     board.projects.retain(|id, project| {
@@ -1064,6 +1289,31 @@ pub fn normalize(mut board: Board) -> Board {
         board.next_id = max_id + 1;
     }
     board
+}
+
+/// Unticks every Markdown task box ("- [x] …") in a description, for the
+/// next copy of a repeating card.
+fn untick_tasks(note: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for line in note.lines() {
+        let trimmed = line.trim_start();
+        let indent = &line[..line.len() - trimmed.len()];
+        let ticked = ["- ", "* ", "+ "].iter().find_map(|marker| {
+            trimmed
+                .strip_prefix(marker)
+                .and_then(|rest| {
+                    rest.strip_prefix("[x]")
+                        .or_else(|| rest.strip_prefix("[X]"))
+                })
+                .map(|rest| format!("{indent}{marker}[ ]{rest}"))
+        });
+        out.push(ticked.unwrap_or_else(|| line.to_owned()));
+    }
+    let mut text = out.join("\n");
+    if note.ends_with('\n') {
+        text.push('\n');
+    }
+    text
 }
 
 /// An attachment path must stay inside the attachments folder: "12/name.ext",
@@ -1479,6 +1729,111 @@ mod tests {
         let card: Card = serde_json::from_str(json).unwrap();
         assert!(
             card.attachments.is_empty() && card.comments.is_empty() && card.activity.is_empty()
+        );
+    }
+
+    #[test]
+    fn reminders_go_off_once_per_due_date_and_can_be_snoozed() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let card = board.add_card(id, todo, "Pay rent", "", 0).unwrap();
+        let due = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        let mut draft = board.card(id, card).unwrap().clone();
+        draft.due = Some(due);
+        draft.remind = Some(Reminder::default());
+        assert!(board.save_card(id, &draft));
+
+        let at = |d: u32, h: u32| {
+            NaiveDate::from_ymd_opt(2026, 11, d)
+                .unwrap()
+                .and_hms_opt(h, 0, 0)
+                .unwrap()
+        };
+        assert!(
+            board.due_reminders(at(30, 8), 0).is_empty(),
+            "before 09:00 the day before"
+        );
+        assert_eq!(board.due_reminders(at(30, 9), 0), [(id, card)]);
+
+        assert!(board.snooze_reminder(id, card, 100));
+        assert!(board.due_reminders(at(30, 10), 50).is_empty());
+        assert_eq!(board.due_reminders(at(30, 10), 100).len(), 1);
+
+        assert!(board.dismiss_reminder(id, card));
+        assert!(board.due_reminders(at(30, 11), 200).is_empty());
+
+        // A new due date brings the reminder back.
+        let mut draft = board.card(id, card).unwrap().clone();
+        draft.due = NaiveDate::from_ymd_opt(2026, 12, 2);
+        assert!(board.save_card(id, &draft));
+        let later = NaiveDate::from_ymd_opt(2026, 12, 1)
+            .unwrap()
+            .and_hms_opt(9, 0, 0)
+            .unwrap();
+        assert_eq!(board.due_reminders(later, 200).len(), 1);
+
+        // Done cards and archived cards stay quiet.
+        let mut draft = board.card(id, card).unwrap().clone();
+        draft.due_done = true;
+        assert!(board.save_card(id, &draft));
+        assert!(board.due_reminders(later, 200).is_empty());
+    }
+
+    #[test]
+    fn completing_a_repeating_card_opens_the_next_one_below_it() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let first = board.add_card(id, todo, "Water plants", "", 0).unwrap();
+        let last = board.add_card(id, todo, "Other", "", 0).unwrap();
+        let mut draft = board.card(id, first).unwrap().clone();
+        draft.due = NaiveDate::from_ymd_opt(2026, 1, 31);
+        draft.repeat = Some(Repeat::Monthly);
+        draft.checklist = vec![CheckItem {
+            text: "Ferns".into(),
+            done: true,
+        }];
+        draft.note = "Plants\n- [x] ferns\n  - [X] cactus\n- [ ] palm".into();
+        assert!(board.save_card(id, &draft));
+        draft = board.card(id, first).unwrap().clone();
+        draft.due_done = true;
+        assert!(board.save_card(id, &draft));
+
+        let ids = board.projects[&id].columns[&todo].card_ids.clone();
+        assert_eq!(ids.len(), 3);
+        assert_eq!((ids[0], ids[2]), (first, last));
+        let next = board.card(id, ids[1]).unwrap();
+        assert_eq!(next.title, "Water plants");
+        assert_eq!(next.due, NaiveDate::from_ymd_opt(2026, 2, 28));
+        assert_eq!(next.repeat, Some(Repeat::Monthly));
+        assert!(!next.due_done && !next.checklist[0].done);
+        assert_eq!(next.note, "Plants\n- [ ] ferns\n  - [ ] cactus\n- [ ] palm");
+        assert_eq!(board.card(id, first).unwrap().repeat, None);
+
+        // Unticking and ticking again doesn't make another copy.
+        draft = board.card(id, first).unwrap().clone();
+        draft.due_done = false;
+        board.save_card(id, &draft);
+        draft.due_done = true;
+        board.save_card(id, &draft);
+        assert_eq!(board.projects[&id].columns[&todo].card_ids.len(), 3);
+    }
+
+    #[test]
+    fn repeats_step_by_day_week_and_month() {
+        let day = NaiveDate::from_ymd_opt(2026, 3, 31).unwrap();
+        assert_eq!(
+            Repeat::Daily.next(day),
+            NaiveDate::from_ymd_opt(2026, 4, 1).unwrap()
+        );
+        assert_eq!(
+            Repeat::Weekly.next(day),
+            NaiveDate::from_ymd_opt(2026, 4, 7).unwrap()
+        );
+        assert_eq!(
+            Repeat::Monthly.next(day),
+            NaiveDate::from_ymd_opt(2026, 4, 30).unwrap()
         );
     }
 }

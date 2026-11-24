@@ -166,6 +166,17 @@ pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette)
             response.on_hover_text(word);
         }
     }
+    if card.remind.is_some() && !card.due_done {
+        ui.label(icon(icons::BELL, 13.0, p.text_tertiary))
+            .on_hover_text(t().reminder);
+    }
+    if let Some(index) = card
+        .repeat
+        .and_then(|repeat| crate::model::Repeat::ALL.iter().position(|r| *r == repeat))
+    {
+        ui.label(icon(icons::REPEAT, 13.0, p.text_tertiary))
+            .on_hover_text(t().repeat_options[index + 1]);
+    }
     if !card.note.trim().is_empty() {
         ui.label(icon(icons::DESCRIPTION, 13.0, p.text_tertiary))
             .on_hover_text(t().has_description);

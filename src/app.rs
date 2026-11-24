@@ -37,8 +37,15 @@ const PALETTE_K: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Ke
 const SETTINGS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Comma);
 
 #[derive(Clone, Copy)]
-struct CardDrag {
-    card_id: u64,
+pub(crate) struct CardDrag {
+    pub card_id: u64,
+}
+
+/// How the open project is shown.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BoardMode {
+    Lists,
+    Calendar,
 }
 
 /// Where a dragged card would land: a list and a position in it,
@@ -156,9 +163,12 @@ pub struct LevhaApp {
     saved_board: Board,
     dialog: Dialog,
     view: View,
+    pub(crate) board_mode: BoardMode,
+    /// First day of the month the calendar shows.
+    pub(crate) calendar_month: NaiveDate,
     composer: Option<Composer>,
     list_composer: Option<String>,
-    filter: Filter,
+    pub(crate) filter: Filter,
     focus_search: bool,
     selected: Option<u64>,
     sidebar_hidden: bool,
@@ -166,6 +176,9 @@ pub struct LevhaApp {
     /// Clock time of the last successful save, for the status bar.
     last_saved: Option<String>,
     pub(crate) today: NaiveDate,
+    pub(crate) desktop: crate::desktop::Desktop,
+    /// Set once the window has been asked to close for real.
+    pub(crate) closing: bool,
 }
 
 impl LevhaApp {
@@ -191,6 +204,12 @@ impl LevhaApp {
         let palette = loaded.prefs.theme.palette();
         palette.apply(&cc.egui_ctx);
         cc.egui_ctx.set_zoom_factor(loaded.prefs.zoom_factor());
+        let mut desktop = crate::desktop::Desktop::new(
+            cc,
+            path.parent().unwrap_or(&path),
+            loaded.prefs.notifications,
+        );
+        desktop.set_tray(&cc.egui_ctx, loaded.prefs.tray);
         // The notice stays up for the first minute when the save file had to be set aside.
         let notice = loaded
             .backup
@@ -212,6 +231,10 @@ impl LevhaApp {
             composer: None,
             list_composer: None,
             filter: Filter::default(),
+            desktop,
+            closing: false,
+            board_mode: BoardMode::Lists,
+            calendar_month: today.with_day(1).unwrap_or(today),
             focus_search: false,
             selected: None,
             sidebar_hidden: false,
@@ -240,6 +263,8 @@ impl LevhaApp {
         if fonts_differ {
             crate::fonts::install(ctx, language);
         }
+        // The tray menu is rebuilt in the new language.
+        self.desktop.set_tray(ctx, self.prefs.tray);
         self.prefs.language = Some(language);
         self.touch();
     }
@@ -367,6 +392,7 @@ impl eframe::App for LevhaApp {
             View::Today => self.today_panel(ui),
         }
         self.show_dialog(&ctx);
+        self.reminders(&ctx);
 
         if self.dirty {
             if self.board != self.saved_board {
@@ -1006,7 +1032,10 @@ impl LevhaApp {
                 }
                 self.project_header(ui, project_id);
                 self.notice_strip(ui);
-                self.columns(ui, project_id);
+                match self.board_mode {
+                    BoardMode::Lists => self.columns(ui, project_id),
+                    BoardMode::Calendar => self.calendar(ui, project_id),
+                }
             });
     }
 
@@ -1068,6 +1097,30 @@ impl LevhaApp {
                     .size(12.0)
                     .color(p.text_secondary),
             );
+            ui.add_space(10.0);
+            for (mode, glyph, text) in [
+                (BoardMode::Lists, icons::BOARD, t().ribbon_board),
+                (BoardMode::Calendar, icons::TODAY, t().calendar),
+            ] {
+                let on = self.board_mode == mode;
+                let button = Button::new((
+                    icon(glyph, 13.0, if on { p.ink } else { p.text_secondary }),
+                    RichText::new(text)
+                        .size(12.5)
+                        .color(if on { p.ink } else { p.text_secondary }),
+                ))
+                .corner_radius(6)
+                .stroke(if on {
+                    Stroke::new(1.0, p.line_strong)
+                } else {
+                    Stroke::NONE
+                })
+                .frame_when_inactive(on)
+                .fill(if on { p.card } else { Color32::TRANSPARENT });
+                if ui.add(button).clicked() {
+                    self.board_mode = mode;
+                }
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(24.0);
                 overflow_menu(ui, p, |ui| {
