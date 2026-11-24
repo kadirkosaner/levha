@@ -4,7 +4,7 @@
 
 A project board for Windows, in the spirit of Trello. It runs as one small program: double-click `Levha.exe` and it opens. No browser, no account, no internet. Your cards stay on your computer.
 
-The interface is available in **English** and **Turkish**.
+The interface is available in 12 languages: English, Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, Polski, 日本語, 简体中文 and 한국어.
 
 ![Levha board in the Light theme](docs/board-light.png)
 
@@ -64,7 +64,7 @@ Press `?` for the full list. Arrows move between cards, Enter opens one, Ctrl+ar
 
 The interface is quiet on purpose: color appears only when it means something. Settings (the gear in the ribbon, or Ctrl+,) are grouped like in other modern apps:
 
-- **General**: language (English or Türkçe), and whether to open on Today.
+- **General**: language, and whether to open on Today.
 - **Appearance**: one of four themes (Light, Sand, Dark, Graphite), interface size, compact view, label names on cards, the status bar.
 - **Board**: list width.
 - **Hotkeys**: every keyboard shortcut.
@@ -81,7 +81,9 @@ Each board can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
 
 Download `Levha.exe` from the [Releases page](https://github.com/kadirkosaner/levha/releases/latest) and double-click it. Nothing needs to be installed. The first start opens a sample board. Click "Got it" and the tip doesn't come back.
 
-On first start Levha uses your computer's language: Turkish if Windows is set to Turkish, English otherwise. Change it any time under **Settings → General**, or by clicking the language in the status bar. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
+On first start Levha uses your computer's language if it is one of the twelve, and English otherwise. Change it any time under **Settings → General**, or by clicking the language in the status bar.
+
+Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
 
 ## Where your data lives
 
@@ -179,12 +181,14 @@ The [Release workflow](.github/workflows/release.yml) builds `Levha.exe` on Wind
 
 ## Adding a language
 
-All interface text is in `src/i18n.rs`. Each language fills in the same `Strings` structure, so a missing translation is a compile error rather than a blank button.
+Interface text lives in `src/i18n/`, one file per language. Each fills in the same `Strings` structure, so a missing translation is a compile error rather than a blank button.
 
-1. Add a variant to `Lang` and give it a name in `Lang::native_name`.
-2. Copy the `EN` constant, rename it, and translate every string. Keep each `{}` placeholder; the tests check that every language has the same number of them.
-3. Return the new constant from `Lang::strings`, and add the variant to `Lang::ALL` so it shows up in the picker.
-4. If dates are written in a different order, add a case to `format_day_in` and `format_long_in`.
+1. Copy `src/i18n/en.rs` to a new file such as `src/i18n/nl.rs`, rename the constant, and translate every string. Keep each `{}` placeholder and the key names on the left of `shortcuts`; the tests check both.
+2. In `src/i18n/mod.rs`, add the module, a `Lang` variant (at the end of `Lang::ALL`), its name in `native_name`, its constant in `strings` and its locale code in `from_locale`.
+3. If dates are written in a different order, add a case to `format_day_in` and `format_long_in`. `months_in_date` holds the month as it appears inside a full date, for languages that decline it.
+4. For a script Inter doesn't cover, point `src/fonts.rs` at a system font that does.
+
+Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex shaping such as Hindi, aren't supported yet: egui, the interface library, doesn't lay them out correctly.
 
 ## Project layout
 
@@ -200,7 +204,8 @@ All interface text is in `src/i18n.rs`. Each language fills in the same `Strings
 | `src/history.rs` | Undo and redo |
 | `src/filter.rs` | Search and filter |
 | `src/theme.rs` | The four themes and label colors |
-| `src/i18n.rs` | Interface text in each language |
+| `src/i18n/` | Interface text, one file per language |
+| `src/fonts.rs` | Typefaces, including system fonts for Chinese, Japanese and Korean |
 | `src/widgets.rs` | Small drawing helpers |
 | `build.rs` | Embeds the icon and version details into `Levha.exe` |
 | `assets/` | Fonts, the icon font and the application icon |

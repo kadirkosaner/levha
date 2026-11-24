@@ -2,6 +2,15 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.2.0] - Unreleased
+
+### Added
+- Ten more interface languages: German, Spanish, French, Italian, Brazilian Portuguese, Russian, Polish, Japanese, Simplified Chinese and Korean.
+- Chinese, Japanese and Korean text shows using a font from the operating system, in every interface language.
+
+### Changed
+- The language in the status bar opens a list of languages instead of switching between two.
+
 ## [1.1.0] - 2026-11-24
 
 ### Added
