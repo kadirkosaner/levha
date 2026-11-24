@@ -351,4 +351,14 @@ pub const ES: Strings = Strings {
         "1 semana antes",
     ],
     repeat_options: ["Nunca", "Cada día", "Cada semana", "Cada mes"],
+
+    import_trello: "Importar de Trello…",
+    import_title: "Importar de Trello",
+    import_desc: "Trae un tablero exportado de Trello: en Trello, abre el menú del tablero, luego «Imprimir, exportar y compartir» y después «Exportar como JSON».",
+    import_hint: "Se crea un proyecto nuevo. Tus otros proyectos no cambian y Ctrl+Z deshace la importación.",
+    import_archived: "Traer también las tarjetas archivadas ({}) al Archivo del proyecto",
+    import_button: "Importar {} tarjetas",
+    import_failed: "Este archivo no es una exportación de un tablero de Trello.",
+    import_done: "Se importó «{}».",
+    import_stats: ["Listas", "Tarjetas", "Tareas", "Comentarios"],
 };

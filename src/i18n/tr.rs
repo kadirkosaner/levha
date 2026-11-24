@@ -321,4 +321,14 @@ pub const TR: Strings = Strings {
     notifications_desc: "Hatırlatıcı zamanı gelince sistem bildirimi gösterir.",
     reminder_options: ["Aynı gün", "1 gün önce", "2 gün önce", "1 hafta önce"],
     repeat_options: ["Tekrarlama", "Her gün", "Her hafta", "Her ay"],
+
+    import_trello: "Trello'dan içe aktar…",
+    import_title: "Trello'dan içe aktar",
+    import_desc: "Trello'dan dışa aktarılmış bir panoyu getirir: Trello'da pano menüsünü aç, Yazdır, dışa aktar ve paylaş'ı, ardından JSON olarak dışa aktar'ı seç.",
+    import_hint: "Yeni bir proje oluşturulur. Diğer projelerin değişmez; Ctrl+Z içe aktarmayı geri alır.",
+    import_archived: "Arşivlenmiş kartları da getir ({}), projenin arşivine",
+    import_button: "{} kartı içe aktar",
+    import_failed: "Bu dosya bir Trello pano dışa aktarımı değil.",
+    import_done: "“{}” içe aktarıldı.",
+    import_stats: ["Liste", "Kart", "Yapılacak maddesi", "Yorum"],
 };

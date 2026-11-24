@@ -74,6 +74,7 @@ struct Requests {
     backup_now: bool,
     restore: Option<PathBuf>,
     open_folder: bool,
+    import: bool,
     close: bool,
 }
 
@@ -221,6 +222,9 @@ impl LevhaApp {
         }
         if asked.open_folder {
             open_folder(&folder);
+        }
+        if asked.import {
+            self.start_import(ctx);
         }
         if asked.backup_now {
             let text = match store::backup_now(&self.path) {
@@ -394,6 +398,11 @@ fn data(
             .color(p.text_tertiary),
     );
     ui.add_space(14.0);
+    setting_row(ui, p, t().import_title, t().import_desc, |ui| {
+        if outline_icon_button(ui, icons::DOWNLOAD, t().import_trello, p).clicked() {
+            asked.import = true;
+        }
+    });
     setting_row(
         ui,
         p,

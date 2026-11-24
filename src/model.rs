@@ -200,6 +200,11 @@ pub struct Card {
 }
 
 impl Card {
+    /// A card to fill in for an import; `Board::import_project` gives it an id.
+    pub fn imported(title: String, note: String, created_at: i64) -> Self {
+        Self::new(0, title, note, created_at)
+    }
+
     fn new(id: u64, title: String, note: String, created_at: i64) -> Self {
         Self {
             id,
@@ -464,6 +469,102 @@ impl Board {
         self.project_order.push(id);
         self.active_project_id = Some(id);
         id
+    }
+
+    /// Adds a finished project from an import, e.g. a Trello board.
+    /// `labels` are (name, color); each card's `labels` holds indexes into
+    /// that list. `archived` cards name the list they came from by index.
+    /// Ids are given out here; everything is trimmed to the usual limits.
+    pub fn import_project(
+        &mut self,
+        name: &str,
+        labels: Vec<(String, u8)>,
+        lists: Vec<(String, Vec<Card>)>,
+        archived: Vec<(Option<usize>, Card)>,
+    ) -> u64 {
+        let id = self.alloc();
+        let labels: Vec<Label> = labels
+            .into_iter()
+            .take(MAX_LABELS)
+            .enumerate()
+            .map(|(index, (name, color))| Label {
+                id: index as u64 + 1,
+                name: trim_chars(name.trim(), MAX_LABEL_NAME),
+                color: color.min(COLOR_COUNT - 1),
+            })
+            .collect();
+        let mut lists = lists;
+        if lists.is_empty() {
+            lists.push((crate::i18n::t().list_fallback.to_owned(), Vec::new()));
+        }
+        // Lists past the limit hand their cards to the last list kept.
+        while lists.len() > MAX_COLUMNS {
+            let (_, cards) = lists.pop().expect("more than the limit");
+            lists.last_mut().expect("at least one").1.extend(cards);
+        }
+        let mut project = Project {
+            id,
+            name: clean_title(name, crate::i18n::t().untitled_project),
+            column_order: Vec::new(),
+            columns: BTreeMap::new(),
+            cards: BTreeMap::new(),
+            sample: false,
+            labels,
+            ground: 0,
+            archived: Vec::new(),
+        };
+        let mut column_ids = Vec::new();
+        for (title, cards) in lists {
+            let column_id = self.alloc();
+            let mut column = Column::new(
+                column_id,
+                clean_title(&title, crate::i18n::t().list_fallback),
+            );
+            for card in cards {
+                let card = self.imported_card(card, &project.labels);
+                column.card_ids.push(card.id);
+                project.cards.insert(card.id, card);
+            }
+            column_ids.push(column_id);
+            project.column_order.push(column_id);
+            project.columns.insert(column_id, column);
+        }
+        for (list, card) in archived {
+            let mut card = self.imported_card(card, &project.labels);
+            card.archived_from = list.and_then(|index| column_ids.get(index).copied());
+            project.archived.push(card.id);
+            project.cards.insert(card.id, card);
+        }
+        self.projects.insert(id, project);
+        self.project_order.push(id);
+        self.active_project_id = Some(id);
+        id
+    }
+
+    fn imported_card(&mut self, mut card: Card, labels: &[Label]) -> Card {
+        card.id = self.alloc();
+        card.title = clean_title(&card.title, "…");
+        card.note = trim_chars(card.note.trim(), MAX_NOTE);
+        let mut seen = std::collections::BTreeSet::new();
+        card.labels = card
+            .labels
+            .iter()
+            .filter_map(|index| labels.get(*index as usize).map(|label| label.id))
+            .filter(|id| seen.insert(*id))
+            .collect();
+        card.cover = card.cover.filter(|color| *color < COLOR_COUNT);
+        card.due_done &= card.due.is_some();
+        card.checklist = clean_checklist(&card.checklist);
+        let mut comments = std::mem::take(&mut card.comments);
+        comments.retain(|comment| !comment.text.trim().is_empty());
+        for comment in &mut comments {
+            comment.id = self.alloc();
+            comment.text = trim_chars(comment.text.trim(), MAX_COMMENT);
+        }
+        card.comments = comments;
+        card.attachments.clear();
+        card.cover_image = None;
+        card
     }
 
     pub fn rename_project(&mut self, project_id: u64, name: &str) -> bool {

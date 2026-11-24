@@ -357,4 +357,14 @@ pub const FR: Strings = Strings {
         "1 semaine avant",
     ],
     repeat_options: ["Jamais", "Chaque jour", "Chaque semaine", "Chaque mois"],
+
+    import_trello: "Importer depuis Trello…",
+    import_title: "Importer depuis Trello",
+    import_desc: "Récupère un tableau exporté depuis Trello : dans Trello, ouvrez le menu du tableau, puis « Imprimer, exporter et partager », puis « Exporter au format JSON ».",
+    import_hint: "Un nouveau projet est créé. Vos autres projets ne changent pas, et Ctrl+Z annule l’importation.",
+    import_archived: "Importer aussi les cartes archivées ({}), dans les Archives du projet",
+    import_button: "Importer {} cartes",
+    import_failed: "Ce fichier n’est pas un export de tableau Trello.",
+    import_done: "« {} » importé.",
+    import_stats: ["Listes", "Cartes", "Éléments de checklist", "Commentaires"],
 };

@@ -124,6 +124,7 @@ pub(crate) enum Dialog {
     Shortcuts,
     Settings(SettingsSection),
     Palette(PaletteState),
+    Import(Box<crate::import_dialog::ImportState>),
 }
 
 enum BoardAction {
@@ -161,7 +162,7 @@ pub struct LevhaApp {
     history: History,
     /// The board as last written to disk, to record undo steps against.
     saved_board: Board,
-    dialog: Dialog,
+    pub(crate) dialog: Dialog,
     view: View,
     pub(crate) board_mode: BoardMode,
     /// First day of the month the calendar shows.
@@ -992,6 +993,14 @@ impl LevhaApp {
         ui.ctx().data_mut(|d| d.insert_temp(hover_id, now_hovered));
     }
 
+    /// Shows a project that was just added, e.g. by an import, as a board.
+    pub(crate) fn show_new_project(&mut self, id: u64) {
+        self.filter.clear();
+        self.selected = None;
+        self.board_mode = BoardMode::Lists;
+        self.open_project(id);
+    }
+
     pub(crate) fn open_project(&mut self, id: u64) {
         if self.board.active_project_id != Some(id) {
             self.filter.clear();
@@ -1098,26 +1107,28 @@ impl LevhaApp {
                     .color(p.text_secondary),
             );
             ui.add_space(10.0);
+            // The search, filter and background buttons on the right need
+            // about 460 points; with less room left the tabs drop their words.
+            let icons_only = ui.available_width() < 680.0;
             for (mode, glyph, text) in [
                 (BoardMode::Lists, icons::BOARD, t().ribbon_board),
                 (BoardMode::Calendar, icons::TODAY, t().calendar),
             ] {
                 let on = self.board_mode == mode;
-                let button = Button::new((
-                    icon(glyph, 13.0, if on { p.ink } else { p.text_secondary }),
-                    RichText::new(text)
-                        .size(12.5)
-                        .color(if on { p.ink } else { p.text_secondary }),
-                ))
-                .corner_radius(6)
-                .stroke(if on {
-                    Stroke::new(1.0, p.line_strong)
-                } else {
-                    Stroke::NONE
-                })
-                .frame_when_inactive(on)
-                .fill(if on { p.card } else { Color32::TRANSPARENT });
-                if ui.add(button).clicked() {
+                let color = if on { p.ink } else { p.text_secondary };
+                let label = RichText::new(if icons_only { "" } else { text })
+                    .size(12.5)
+                    .color(color);
+                let button = Button::new((icon(glyph, 13.0, color), label))
+                    .corner_radius(6)
+                    .stroke(if on {
+                        Stroke::new(1.0, p.line_strong)
+                    } else {
+                        Stroke::NONE
+                    })
+                    .frame_when_inactive(on)
+                    .fill(if on { p.card } else { Color32::TRANSPARENT });
+                if ui.add(button).on_hover_text(text).clicked() {
                     self.board_mode = mode;
                 }
             }
@@ -2068,6 +2079,7 @@ impl LevhaApp {
             Dialog::Palette(state) => self.palette_modal(ctx, state),
             Dialog::Shortcuts => shortcuts_modal(ctx, p),
             Dialog::Archive => self.archive_modal(ctx),
+            Dialog::Import(state) => self.import_modal(ctx, state),
             Dialog::Card(editor) => self.card_modal(ctx, editor),
             Dialog::NewProject { name } => match text_modal(
                 ctx,

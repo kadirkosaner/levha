@@ -359,4 +359,14 @@ pub const IT: Strings = Strings {
         "1 settimana prima",
     ],
     repeat_options: ["Mai", "Ogni giorno", "Ogni settimana", "Ogni mese"],
+
+    import_trello: "Importa da Trello…",
+    import_title: "Importa da Trello",
+    import_desc: "Porta qui una bacheca esportata da Trello: in Trello apri il menu della bacheca, poi «Stampa, esporta e condividi» e infine «Esporta come JSON».",
+    import_hint: "Viene creato un nuovo progetto. Gli altri progetti non cambiano e Ctrl+Z annulla l'importazione.",
+    import_archived: "Importa anche le schede archiviate ({}) nell'Archivio del progetto",
+    import_button: "Importa {} schede",
+    import_failed: "Questo file non è un'esportazione di una bacheca Trello.",
+    import_done: "Importazione di «{}» completata.",
+    import_stats: ["Liste", "Schede", "Voci di checklist", "Commenti"],
 };
