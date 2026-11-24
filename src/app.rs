@@ -146,6 +146,10 @@ pub(crate) enum Dialog {
     Import(Box<crate::import_dialog::ImportState>),
     /// First start: pick the interface language.
     Welcome(Lang),
+    SaveSearch {
+        name: String,
+        query: String,
+    },
 }
 
 enum BoardAction {
@@ -158,6 +162,10 @@ enum BoardAction {
     ArchiveAll(u64),
     PlaceCard(u64, u64, usize),
     OpenCard(u64),
+    /// Ctrl and a click.
+    TogglePick(u64),
+    /// Shift and a click.
+    PickRange(u64),
 }
 
 enum Outcome {
@@ -194,6 +202,8 @@ pub struct LevhaApp {
     pub(crate) filter: Filter,
     focus_search: bool,
     selected: Option<u64>,
+    /// Cards picked with Ctrl or Shift and a click, for acting on together.
+    pub(crate) picked: std::collections::BTreeSet<u64>,
     sidebar_hidden: bool,
     notice: Option<(String, f64)>,
     /// Clock time of the last successful save, for the status bar.
@@ -269,6 +279,7 @@ impl LevhaApp {
             untouched_sample: !loaded.from_disk,
             sample_language: i18n::current(),
             closing: false,
+            picked: Default::default(),
             board_mode: BoardMode::Lists,
             table_sort: Default::default(),
             calendar_month: today.with_day(1).unwrap_or(today),
@@ -436,6 +447,9 @@ impl eframe::App for LevhaApp {
             View::Today => self.today_panel(ui),
         }
         self.show_dialog(&ctx);
+        if matches!(self.dialog, Dialog::None) {
+            self.bulk_bar(&ctx);
+        }
         self.reminders(&ctx);
 
         if self.dirty {
@@ -495,6 +509,7 @@ impl LevhaApp {
             self.list_composer = None;
             if !typing {
                 self.selected = None;
+                self.picked.clear();
             }
         }
         if typing || self.view != View::Board {
@@ -533,6 +548,8 @@ impl LevhaApp {
         if let Some(card_id) = self.selected {
             if pressed(Key::Enter, Modifiers::NONE) {
                 self.open_card(card_id);
+            } else if !self.picked.is_empty() && pressed(Key::Delete, Modifiers::NONE) {
+                self.archive_picked(ctx);
             } else if pressed(Key::Delete, Modifiers::NONE) {
                 let next = self.neighbour_of(card_id);
                 if let Some(project_id) = self.board.active_project_id
@@ -957,9 +974,91 @@ impl LevhaApp {
                     for (id, name, count, active) in projects {
                         self.project_row(ui, id, &name, count, active);
                     }
+                    self.saved_search_rows(ui);
                 });
             },
         );
+    }
+
+    /// Saved searches under the projects; a click runs the search on the
+    /// open project.
+    fn saved_search_rows(&mut self, ui: &mut egui::Ui) {
+        let p = self.palette;
+        if self.board.saved_searches.is_empty() {
+            return;
+        }
+        ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            overline(ui, t().saved_searches, p);
+        });
+        ui.add_space(2.0);
+        let mut run = None;
+        let mut remove = None;
+        for (index, saved) in self.board.saved_searches.iter().enumerate() {
+            let active = self.view == View::Board && self.filter.text.trim() == saved.query;
+            let (rect, response) =
+                ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+            let hovered = response.hovered();
+            if active || hovered {
+                ui.painter()
+                    .rect_filled(rect, 6, if active { p.sidebar_active } else { p.hover });
+            }
+            ui.painter().text(
+                rect.left_center() + vec2(14.0, 0.0),
+                egui::Align2::CENTER_CENTER,
+                icons::BOOKMARK,
+                icons::font(13.0),
+                p.text_secondary,
+            );
+            let name = ui.painter().layout(
+                saved.name.clone(),
+                egui::FontId::proportional(13.0),
+                p.ink,
+                rect.width() - 64.0,
+            );
+            ui.painter()
+                .with_clip_rect(rect.shrink2(vec2(30.0, 0.0)))
+                .galley(pos2(rect.left() + 30.0, rect.center().y - 9.0), name, p.ink);
+            let response = response
+                .on_hover_text(&saved.query)
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            // A small remove button on the right while the row is hovered.
+            let close =
+                Rect::from_center_size(rect.right_center() - vec2(16.0, 0.0), vec2(22.0, 22.0));
+            let close_response = ui.interact(
+                close,
+                Id::unique(("saved-search-remove", index)),
+                Sense::click(),
+            );
+            if hovered || close_response.hovered() {
+                ui.painter().text(
+                    close.center(),
+                    egui::Align2::CENTER_CENTER,
+                    icons::CLOSE,
+                    icons::font(12.0),
+                    if close_response.hovered() {
+                        p.danger
+                    } else {
+                        p.text_tertiary
+                    },
+                );
+            }
+            if close_response.on_hover_text(t().remove_saved).clicked() {
+                remove = Some(index);
+            } else if response.clicked() {
+                run = Some(saved.query.clone());
+            }
+        }
+        if let Some(index) = remove
+            && self.board.remove_saved_search(index)
+        {
+            self.touch();
+        }
+        if let Some(query) = run {
+            self.view = View::Board;
+            self.filter.text = query;
+        }
     }
 
     fn project_row(&mut self, ui: &mut egui::Ui, id: u64, name: &str, count: usize, active: bool) {
@@ -1036,6 +1135,20 @@ impl LevhaApp {
         ui.ctx().data_mut(|d| d.insert_temp(hover_id, now_hovered));
     }
 
+    pub(crate) fn selected_card(&self) -> Option<u64> {
+        self.selected
+    }
+
+    pub(crate) fn clear_selected_card(&mut self) {
+        self.selected = None;
+    }
+
+    /// Whether the open project's lists are on screen, as opposed to Today,
+    /// the calendar or the table.
+    pub(crate) fn showing_board(&self) -> bool {
+        self.view == View::Board && self.board_mode == BoardMode::Lists
+    }
+
     /// Shows a project that was just added, e.g. by an import, as a board.
     pub(crate) fn show_new_project(&mut self, id: u64) {
         self.filter.clear();
@@ -1048,6 +1161,7 @@ impl LevhaApp {
         if self.board.active_project_id != Some(id) {
             self.filter.clear();
             self.selected = None;
+            self.picked.clear();
         }
         self.board.active_project_id = Some(id);
         self.view = View::Board;
@@ -1145,15 +1259,21 @@ impl LevhaApp {
                     name: name.clone(),
                 };
             }
-            ui.label(
-                RichText::new(fill(t().board_meta, &[&column_count, &cards]))
-                    .size(12.0)
-                    .color(p.text_secondary),
-            );
+            // What the right side takes: search, filter, background and the
+            // menu, plus the save button and a wider box while searching.
+            let searching = !self.filter.text.trim().is_empty();
+            let right = 470.0 + if searching { 80.0 } else { 0.0 };
+            let room = ui.available_width() - right;
+            // Drop the list and card count first, then the tab words.
+            if room > 380.0 {
+                ui.label(
+                    RichText::new(fill(t().board_meta, &[&column_count, &cards]))
+                        .size(12.0)
+                        .color(p.text_secondary),
+                );
+            }
             ui.add_space(10.0);
-            // The search, filter and background buttons on the right need
-            // about 460 points; with less room left the tabs drop their words.
-            let icons_only = ui.available_width() < 760.0;
+            let icons_only = ui.available_width() - right < 300.0;
             for (mode, glyph, text) in [
                 (BoardMode::Lists, icons::BOARD, t().ribbon_board),
                 (BoardMode::Calendar, icons::TODAY, t().calendar),
@@ -1255,13 +1375,32 @@ impl LevhaApp {
                 } else {
                     240.0
                 };
-                let search = ui.add(
-                    TextEdit::singleline(&mut self.filter.text)
-                        .id_salt("board-search")
-                        .hint_text(t().search_hint)
-                        .desired_width(search_width)
-                        .margin(Margin::symmetric(10, 6)),
-                );
+                if !self.filter.text.trim().is_empty()
+                    && quiet_icon(ui, icons::BOOKMARK_ADD, p)
+                        .on_hover_text(t().save_search)
+                        .clicked()
+                {
+                    let query = self.filter.text.trim().to_owned();
+                    self.dialog = Dialog::SaveSearch {
+                        name: query.clone(),
+                        query,
+                    };
+                }
+                // Recognised terms such as "label:urgent" are coloured as typed.
+                let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap: f32| {
+                    let job = search_job(text.as_str(), p, wrap);
+                    ui.fonts_mut(|fonts| fonts.layout_job(job))
+                };
+                let search = ui
+                    .add(
+                        TextEdit::singleline(&mut self.filter.text)
+                            .id_salt("board-search")
+                            .hint_text(t().search_hint)
+                            .desired_width(search_width)
+                            .margin(Margin::symmetric(10, 6))
+                            .layouter(&mut layouter),
+                    )
+                    .on_hover_text(t().search_help);
                 if self.focus_search {
                     search.request_focus();
                     self.focus_search = false;
@@ -1458,12 +1597,32 @@ impl LevhaApp {
                     }
                 }
                 BoardAction::PlaceCard(card_id, to_column, index) => {
-                    if self.board.place_card(project_id, card_id, to_column, index) {
+                    if self.picked.len() > 1 && self.picked.contains(&card_id) {
+                        // Dragging one picked card takes the others along.
+                        let ids: Vec<u64> = self.picked.iter().copied().collect();
+                        if self
+                            .board
+                            .move_cards(project_id, &ids, card_id, to_column, index)
+                            > 0
+                        {
+                            self.touch();
+                        }
+                    } else if self.board.place_card(project_id, card_id, to_column, index) {
                         self.touch();
                     }
                     self.selected = Some(card_id);
                 }
-                BoardAction::OpenCard(card_id) => self.open_card(card_id),
+                BoardAction::OpenCard(card_id) => {
+                    self.picked.clear();
+                    self.open_card(card_id);
+                }
+                BoardAction::TogglePick(card_id) => {
+                    if !self.picked.remove(&card_id) {
+                        self.picked.insert(card_id);
+                    }
+                    self.selected = Some(card_id);
+                }
+                BoardAction::PickRange(card_id) => self.pick_range(project_id, card_id),
             }
         }
     }
@@ -1588,8 +1747,12 @@ impl LevhaApp {
                                         drop_slot(ui, slot.height, p);
                                         shift = slot.height + spacing;
                                     }
+                                    let context = crate::filter::Context {
+                                        labels,
+                                        list: &column.title,
+                                    };
                                     let dim = self.filter.is_active()
-                                        && !self.filter.matches(card, self.today);
+                                        && !self.filter.matches(card, self.today, context);
                                     let rect = ui
                                         .scope(|ui| {
                                             if dim {
@@ -1742,7 +1905,7 @@ impl LevhaApp {
             .ctx()
             .data(|d| d.get_temp::<bool>(hover_id))
             .unwrap_or(false);
-        let selected = self.selected == Some(card.id);
+        let selected = self.selected == Some(card.id) || self.picked.contains(&card.id);
         let (offset, blur, alpha) = match (lifted, hovered) {
             (true, _) => (10, 28, if p.dark { 160 } else { 46 }),
             (false, true) => (2, 6, if p.dark { 110 } else { 18 }),
@@ -1864,7 +2027,26 @@ impl LevhaApp {
         // A drag source only senses drags, so a click shows up as a drag
         // that ends where it began.
         if response.drag_stopped() && ui.input(|input| input.pointer.any_click()) {
-            actions.push(BoardAction::OpenCard(card.id));
+            let modifiers = ui.input(|input| input.modifiers);
+            actions.push(if modifiers.command {
+                BoardAction::TogglePick(card.id)
+            } else if modifiers.shift {
+                BoardAction::PickRange(card.id)
+            } else {
+                BoardAction::OpenCard(card.id)
+            });
+        }
+        if self.picked.contains(&card.id) {
+            // A check in the corner of a picked card.
+            let center = response.rect.right_top() + vec2(-12.0, 12.0);
+            ui.painter().circle_filled(center, 8.0, p.focus);
+            ui.painter().text(
+                center,
+                egui::Align2::CENTER_CENTER,
+                icons::CHECK,
+                icons::font(10.0),
+                Color32::WHITE,
+            );
         }
         response.rect
     }
@@ -2126,6 +2308,25 @@ impl LevhaApp {
             Dialog::Archive => self.archive_modal(ctx),
             Dialog::Import(state) => self.import_modal(ctx, state),
             Dialog::Welcome(choice) => self.welcome_modal(ctx, choice),
+            Dialog::SaveSearch { name, query } => match text_modal(
+                ctx,
+                p,
+                t().save_search,
+                t().save_search_hint,
+                t().search_name,
+                query,
+                name,
+                t().save,
+            ) {
+                Outcome::Open => true,
+                Outcome::Close => false,
+                Outcome::Confirm => {
+                    if self.board.save_search(name, query) {
+                        self.touch();
+                    }
+                    false
+                }
+            },
             Dialog::Card(editor) => self.card_modal(ctx, editor),
             Dialog::NewProject { name } => match text_modal(
                 ctx,
@@ -2733,4 +2934,36 @@ fn empty_state(ui: &mut egui::Ui, dialog: &mut Dialog, p: Palette) {
             };
         }
     });
+}
+
+/// The search box text, with recognised terms such as "label:urgent" in the
+/// focus color and the rest in ink.
+fn search_job(text: &str, p: Palette, wrap: f32) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    let font = egui::FontId::proportional(13.0);
+    let mut at = 0;
+    for span in crate::filter::recognised_spans(text) {
+        if span.start > at {
+            job.append(
+                &text[at..span.start],
+                0.0,
+                egui::TextFormat::simple(font.clone(), p.ink),
+            );
+        }
+        job.append(
+            &text[span.clone()],
+            0.0,
+            egui::TextFormat {
+                font_id: medium(13.0),
+                color: p.focus,
+                ..Default::default()
+            },
+        );
+        at = span.end;
+    }
+    if at < text.len() {
+        job.append(&text[at..], 0.0, egui::TextFormat::simple(font, p.ink));
+    }
+    job.wrap.max_width = wrap;
+    job
 }

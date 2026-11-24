@@ -65,3 +65,5 @@ pub const REPEAT: &str = "\u{e14a}"; // repeat
 pub const TABLE: &str = "\u{e2f9}"; // table-2
 pub const SORT_UP: &str = "\u{e04e}"; // arrow-up
 pub const SORT_DOWN: &str = "\u{e046}"; // arrow-down
+pub const BOOKMARK: &str = "\u{e064}"; // bookmark
+pub const BOOKMARK_ADD: &str = "\u{e23d}"; // bookmark-plus

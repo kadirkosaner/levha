@@ -3,7 +3,7 @@
 
 use chrono::NaiveDate;
 
-use crate::model::{Card, DueState};
+use crate::model::{Card, DueState, Label};
 
 #[derive(Default)]
 pub struct Filter {
@@ -25,6 +25,179 @@ pub fn fold(text: &str) -> String {
         .collect()
 }
 
+/// What a card is checked against besides itself: its project's labels and
+/// the name of the list it is in.
+#[derive(Clone, Copy)]
+pub struct Context<'a> {
+    pub labels: &'a [Label],
+    pub list: &'a str,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Term {
+    Text(String),
+    Label(String),
+    List(String),
+    Date(DateWord),
+    NoDate,
+    NoLabel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DateWord {
+    Overdue,
+    Today,
+    Tomorrow,
+    /// Today and the six days after it.
+    Week,
+    Done,
+}
+
+/// The search box text split into terms; every term has to match. A term
+/// starting with "-" has to not match. Keys work in English and Turkish.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Query {
+    terms: Vec<(bool, Term)>,
+}
+
+/// Splits on spaces, keeping "quoted words" together.
+fn tokens(text: &str) -> Vec<(std::ops::Range<usize>, String)> {
+    let mut out = Vec::new();
+    let mut start = None;
+    let mut quoted = false;
+    let mut current = String::new();
+    for (index, c) in text.char_indices() {
+        if c == '"' {
+            quoted = !quoted;
+            start.get_or_insert(index);
+            continue;
+        }
+        if c.is_whitespace() && !quoted {
+            if let Some(from) = start.take() {
+                out.push((from..index, std::mem::take(&mut current)));
+            }
+            continue;
+        }
+        start.get_or_insert(index);
+        current.push(c);
+    }
+    if let Some(from) = start {
+        out.push((from..text.len(), current));
+    }
+    out
+}
+
+fn date_word(value: &str) -> Option<DateWord> {
+    Some(match value {
+        "overdue" | "late" | "gecikti" | "geciken" | "gecikmiş" | "gecikmis" => DateWord::Overdue,
+        "today" | "bugün" | "bugun" => DateWord::Today,
+        "tomorrow" | "yarın" | "yarin" => DateWord::Tomorrow,
+        "week" | "this-week" | "hafta" | "bu-hafta" => DateWord::Week,
+        "done" | "bitti" | "tamam" | "tamamlandı" | "tamamlandi" => DateWord::Done,
+        _ => return None,
+    })
+}
+
+/// Reads one token; `None` means it is plain text.
+fn term(token: &str) -> Option<Term> {
+    let (key, value) = token.split_once(':')?;
+    let (key, value) = (fold(key), fold(value));
+    if value.is_empty() {
+        return None;
+    }
+    let is_date = |v: &str| matches!(v, "date" | "due" | "tarih");
+    let is_label = |v: &str| matches!(v, "label" | "etiket");
+    Some(match key.as_str() {
+        "label" | "etiket" => Term::Label(value),
+        "list" | "liste" => Term::List(value),
+        "date" | "due" | "tarih" => Term::Date(date_word(&value)?),
+        "no" | "yok" if is_date(&value) => Term::NoDate,
+        "no" | "yok" if is_label(&value) => Term::NoLabel,
+        _ => return None,
+    })
+}
+
+impl Query {
+    pub fn parse(text: &str) -> Self {
+        let terms = tokens(text)
+            .into_iter()
+            .filter_map(|(_, token)| {
+                let (negated, body) = match token.strip_prefix('-') {
+                    Some(rest) if !rest.is_empty() => (true, rest),
+                    _ => (false, token.as_str()),
+                };
+                let term = term(body).unwrap_or_else(|| Term::Text(fold(body)));
+                (!matches!(&term, Term::Text(t) if t.is_empty())).then_some((negated, term))
+            })
+            .collect();
+        Self { terms }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.terms.is_empty()
+    }
+
+    pub fn matches(&self, card: &Card, today: NaiveDate, context: Context) -> bool {
+        self.terms.iter().all(|(negated, term)| {
+            let hit = match term {
+                Term::Text(needle) => text_contains(card, needle),
+                Term::Label(name) => card.labels.iter().any(|id| {
+                    context
+                        .labels
+                        .iter()
+                        .any(|label| label.id == *id && fold(&label.name).contains(name.as_str()))
+                }),
+                Term::List(name) => fold(context.list).contains(name.as_str()),
+                Term::Date(word) => date_matches(card, *word, today),
+                Term::NoDate => card.due.is_none(),
+                Term::NoLabel => card.labels.is_empty(),
+            };
+            hit != *negated
+        })
+    }
+}
+
+fn text_contains(card: &Card, needle: &str) -> bool {
+    fold(&card.title).contains(needle)
+        || fold(&card.note).contains(needle)
+        || card
+            .checklist
+            .iter()
+            .any(|item| fold(&item.text).contains(needle))
+        || card
+            .comments
+            .iter()
+            .any(|comment| fold(&comment.text).contains(needle))
+        || card
+            .attachments
+            .iter()
+            .any(|attachment| fold(&attachment.name).contains(needle))
+}
+
+fn date_matches(card: &Card, word: DateWord, today: NaiveDate) -> bool {
+    let Some(due) = card.due else {
+        return false;
+    };
+    match word {
+        DateWord::Done => card.due_done,
+        _ if card.due_done => false,
+        DateWord::Overdue => due < today,
+        DateWord::Today => due == today,
+        DateWord::Tomorrow => due == today + chrono::Duration::days(1),
+        DateWord::Week => due >= today && due <= today + chrono::Duration::days(6),
+    }
+}
+
+/// Which parts of the search text are recognised `key:value` terms, for
+/// colouring them in the search box.
+pub fn recognised_spans(text: &str) -> Vec<std::ops::Range<usize>> {
+    tokens(text)
+        .into_iter()
+        .filter(|(_, token)| term(token.strip_prefix('-').unwrap_or(token)).is_some())
+        .map(|(range, _)| range)
+        .collect()
+}
+
 impl Filter {
     pub fn is_active(&self) -> bool {
         !self.text.trim().is_empty() || !self.labels.is_empty() || self.due.is_some()
@@ -39,29 +212,13 @@ impl Filter {
         *self = Self::default();
     }
 
-    pub fn matches(&self, card: &Card, today: NaiveDate) -> bool {
-        let needle = fold(self.text.trim());
-        let text_ok = needle.is_empty()
-            || fold(&card.title).contains(&needle)
-            || fold(&card.note).contains(&needle)
-            || card
-                .checklist
-                .iter()
-                .any(|item| fold(&item.text).contains(&needle))
-            || card
-                .comments
-                .iter()
-                .any(|comment| fold(&comment.text).contains(&needle))
-            || card
-                .attachments
-                .iter()
-                .any(|attachment| fold(&attachment.name).contains(&needle));
+    pub fn matches(&self, card: &Card, today: NaiveDate, context: Context) -> bool {
         let label_ok =
             self.labels.is_empty() || self.labels.iter().any(|id| card.labels.contains(id));
         let due_ok = self
             .due
             .is_none_or(|want| card.due_state(today) == Some(want));
-        text_ok && label_ok && due_ok
+        label_ok && due_ok && Query::parse(&self.text).matches(card, today, context)
     }
 }
 
@@ -69,6 +226,11 @@ impl Filter {
 mod tests {
     use super::*;
     use crate::model::Board;
+
+    const NONE: Context = Context {
+        labels: &[],
+        list: "",
+    };
 
     fn card(title: &str) -> Card {
         let mut board = Board::empty();
@@ -86,10 +248,10 @@ mod tests {
             text: text.to_owned(),
             ..Filter::default()
         };
-        assert!(search("iş").matches(&card("İş planı"), today));
-        assert!(search("ışık").matches(&card("IŞIK AL"), today));
-        assert!(search("idea").matches(&card("Idea board"), today));
-        assert!(!search("iş").matches(&card("Ev planı"), today));
+        assert!(search("iş").matches(&card("İş planı"), today, NONE));
+        assert!(search("ışık").matches(&card("IŞIK AL"), today, NONE));
+        assert!(search("idea").matches(&card("Idea board"), today, NONE));
+        assert!(!search("iş").matches(&card("Ev planı"), today, NONE));
     }
 
     #[test]
@@ -107,7 +269,7 @@ mod tests {
                 text: text.to_owned(),
                 ..Filter::default()
             };
-            assert!(filter.matches(card, today), "{text}");
+            assert!(filter.matches(card, today, NONE), "{text}");
         }
     }
 
@@ -122,9 +284,62 @@ mod tests {
             due: Some(DueState::Overdue),
             ..Filter::default()
         };
-        assert!(filter.matches(&late, today));
+        assert!(filter.matches(&late, today, NONE));
         late.due_done = true;
-        assert!(!filter.matches(&late, today));
+        assert!(!filter.matches(&late, today, NONE));
         assert_eq!(filter.choice_count(), 2);
+    }
+
+    #[test]
+    fn query_terms_in_english_and_turkish() {
+        let today = NaiveDate::from_ymd_opt(2026, 11, 24).unwrap();
+        let labels = [
+            Label {
+                id: 1,
+                name: "Acil".into(),
+                color: 3,
+            },
+            Label {
+                id: 2,
+                name: "Idea".into(),
+                color: 4,
+            },
+        ];
+        let doing = Context {
+            labels: &labels,
+            list: "Sürüyor",
+        };
+        let mut late = card("Pay the gas bill");
+        late.labels = vec![1];
+        late.due = NaiveDate::from_ymd_opt(2026, 11, 20);
+        let mut week = card("Order tiles");
+        week.labels = vec![2];
+        week.due = NaiveDate::from_ymd_opt(2026, 11, 28);
+        let bare = card("Plain card");
+
+        let hits = |text: &str, card: &Card| Query::parse(text).matches(card, today, doing);
+        assert!(hits("label:acil", &late) && hits("etiket:ACİL", &late));
+        assert!(!hits("label:acil", &week));
+        assert!(hits("date:overdue", &late) && hits("tarih:gecikti", &late));
+        assert!(hits("date:week", &week) && hits("tarih:bu-hafta", &week));
+        assert!(!hits("date:week", &late));
+        assert!(hits("no:date", &bare) && hits("yok:etiket", &bare));
+        assert!(hits("liste:sür gas", &late));
+        assert!(!hits("list:done", &late));
+        assert!(hits("-label:acil", &week) && !hits("-label:acil", &late));
+        assert!(hits("label:\"idea\" tiles", &week));
+        // Unknown keys and empty values are plain text.
+        assert!(hits("foo:bar", &card("see foo:bar")));
+        assert!(hits("label:", &card("about label:")));
+    }
+
+    #[test]
+    fn recognised_terms_are_marked_for_colouring() {
+        let text = "gas label:acil -date:today x:y";
+        let spans: Vec<&str> = recognised_spans(text)
+            .into_iter()
+            .map(|r| &text[r])
+            .collect();
+        assert_eq!(spans, ["label:acil", "-date:today"]);
     }
 }

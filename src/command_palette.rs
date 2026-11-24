@@ -162,11 +162,23 @@ impl LevhaApp {
             .split_whitespace()
             .map(str::to_owned)
             .collect();
+        // With terms such as "label:urgent", only cards are searched, the
+        // same way as in the board's search box.
+        let query = crate::filter::Query::parse(&state.query);
+        let advanced = !crate::filter::recognised_spans(&state.query).is_empty();
         let results: Vec<Entry> = self
             .palette_entries()
             .into_iter()
             .filter(|entry| {
-                if needles.is_empty() {
+                if advanced {
+                    return match entry.command {
+                        Command::OpenCard(project_id, card_id) => {
+                            self.card_matches(&query, project_id, card_id)
+                        }
+                        _ => false,
+                    };
+                }
+                if needles.is_empty() || query.is_empty() {
                     // Without a query, cards would flood the list.
                     return entry.group != Group::Cards;
                 }
@@ -300,6 +312,28 @@ impl LevhaApp {
             return false;
         }
         !response.should_close()
+    }
+
+    fn card_matches(&self, query: &crate::filter::Query, project_id: u64, card_id: u64) -> bool {
+        let Some(project) = self.board.projects.get(&project_id) else {
+            return false;
+        };
+        let (Some(card), Some(column)) = (
+            project.cards.get(&card_id),
+            project
+                .column_of(card_id)
+                .and_then(|id| project.columns.get(&id)),
+        ) else {
+            return false;
+        };
+        query.matches(
+            card,
+            self.today,
+            crate::filter::Context {
+                labels: &project.labels,
+                list: &column.title,
+            },
+        )
     }
 
     pub(crate) fn run_command(&mut self, ctx: &egui::Context, command: Command) {
