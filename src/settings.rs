@@ -204,6 +204,12 @@ impl LevhaApp {
             if prefs.zoom != self.prefs.zoom {
                 ctx.set_zoom_factor(prefs.zoom_factor());
             }
+            if prefs.tray != self.prefs.tray {
+                self.desktop.set_tray(ctx, prefs.tray);
+            }
+            if prefs.notifications != self.prefs.notifications {
+                self.desktop.set_notifications(prefs.notifications);
+            }
             self.prefs = prefs;
             self.touch();
         }
@@ -287,6 +293,21 @@ fn general(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &mut 
     setting_row(ui, p, t().start_today, t().start_today_desc, |ui| {
         toggle(ui, &mut prefs.start_on_today, p);
     });
+    // The tray and system notifications are Windows features for now.
+    if cfg!(windows) {
+        setting_row(ui, p, t().tray_title, t().tray_desc, |ui| {
+            toggle(ui, &mut prefs.tray, p);
+        });
+        setting_row(
+            ui,
+            p,
+            t().notifications_title,
+            t().notifications_desc,
+            |ui| {
+                toggle(ui, &mut prefs.notifications, p);
+            },
+        );
+    }
 }
 
 fn appearance(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &mut Requests) {

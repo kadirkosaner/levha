@@ -28,6 +28,10 @@ pub struct Prefs {
     pub list_width: u8,
     /// Open on the Today view instead of the last project.
     pub start_on_today: bool,
+    /// Closing the window keeps Levha running in the tray (Windows).
+    pub tray: bool,
+    /// System notifications for reminders (Windows).
+    pub notifications: bool,
 }
 
 impl Default for Prefs {
@@ -41,6 +45,8 @@ impl Default for Prefs {
             status_bar: true,
             list_width: 1,
             start_on_today: false,
+            tray: true,
+            notifications: true,
         }
     }
 }
@@ -73,10 +79,12 @@ impl Prefs {
                 .unwrap_or(defaults.list_width)
                 .min(2),
             start_on_today: get(value, "start_on_today").unwrap_or(defaults.start_on_today),
+            tray: get(value, "tray").unwrap_or(defaults.tray),
+            notifications: get(value, "notifications").unwrap_or(defaults.notifications),
         }
     }
 
-    const KEYS: [&str; 8] = [
+    const KEYS: [&str; 10] = [
         "theme",
         "compact",
         "language",
@@ -85,6 +93,8 @@ impl Prefs {
         "status_bar",
         "list_width",
         "start_on_today",
+        "tray",
+        "notifications",
     ];
 
     fn write(&self, object: &mut serde_json::Map<String, serde_json::Value>) {
@@ -99,6 +109,8 @@ impl Prefs {
         object.insert("status_bar".to_owned(), json!(self.status_bar));
         object.insert("list_width".to_owned(), json!(self.list_width));
         object.insert("start_on_today".to_owned(), json!(self.start_on_today));
+        object.insert("tray".to_owned(), json!(self.tray));
+        object.insert("notifications".to_owned(), json!(self.notifications));
     }
 }
 
