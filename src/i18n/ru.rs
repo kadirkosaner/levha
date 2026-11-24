@@ -385,4 +385,13 @@ pub const RU: Strings = Strings {
     move_to: "Переместить в",
     clear_selection: "Снять выделение",
     cards_moved: "Перемещено карточек: {}. Ctrl+Z отменяет.",
+    summary: "Сводка",
+    done_this_week: "Сделано на этой неделе",
+    overdue_count_title: "Просрочено",
+    open_cards: "Открытые карточки",
+    due_this_week: "Срок на этой неделе",
+    done_per_week: "Сделано по неделям",
+    cards_per_list: "Карточки по спискам",
+    most_overdue: "Самые просроченные",
+    summary_empty: "Пока ничего нет.",
 };

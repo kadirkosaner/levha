@@ -379,4 +379,13 @@ pub const PL: Strings = Strings {
     move_to: "Przenieś do",
     clear_selection: "Wyczyść zaznaczenie",
     cards_moved: "Przeniesiono karty: {}. Ctrl+Z cofa.",
+    summary: "Podsumowanie",
+    done_this_week: "Zrobione w tym tygodniu",
+    overdue_count_title: "Po terminie",
+    open_cards: "Otwarte karty",
+    due_this_week: "Termin w tym tygodniu",
+    done_per_week: "Zrobione tygodniowo",
+    cards_per_list: "Karty według list",
+    most_overdue: "Najbardziej opóźnione",
+    summary_empty: "Na razie nic.",
 };
