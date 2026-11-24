@@ -367,4 +367,10 @@ pub const FR: Strings = Strings {
     import_failed: "Ce fichier n’est pas un export de tableau Trello.",
     import_done: "« {} » importé.",
     import_stats: ["Listes", "Cartes", "Éléments de checklist", "Commentaires"],
+
+    table: "Grille",
+    created_column: "Créée",
+    group_by_list: "Grouper par liste",
+    table_empty: "Aucune carte ne correspond à la recherche ou au filtre.",
+    table_count: "Cartes : {}",
 };

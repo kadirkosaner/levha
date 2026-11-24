@@ -194,6 +194,14 @@ fn time(text: &str) -> Option<DateTime<chrono::Utc>> {
         .map(|time| time.with_timezone(&chrono::Utc))
 }
 
+/// When a Trello card was made. Trello ids begin with eight hex digits
+/// holding the creation time in Unix seconds.
+fn id_time(id: &str) -> Option<i64> {
+    let seconds = i64::from_str_radix(id.get(..8)?, 16).ok()?;
+    // Trello started in 2011; anything earlier isn't a real time.
+    (seconds > 1_293_840_000).then_some(seconds)
+}
+
 /// The local calendar day of a Trello due time.
 fn local_day(text: &str) -> Option<NaiveDate> {
     time(text).map(|time| time.with_timezone(&Local).date_naive())
@@ -244,12 +252,17 @@ pub fn read(text: &str) -> Result<Plan, ()> {
         }
     }
 
+    let imported_at = chrono::Utc::now().timestamp();
     let convert = |source: &TrelloCard| -> Card {
-        let created = source
-            .date_last_activity
-            .as_deref()
-            .and_then(time)
-            .map_or(0, |time| time.timestamp());
+        let created = id_time(&source.id)
+            .or_else(|| {
+                source
+                    .date_last_activity
+                    .as_deref()
+                    .and_then(time)
+                    .map(|time| time.timestamp())
+            })
+            .unwrap_or(imported_at);
         let mut note = source.desc.trim().to_owned();
         let links: Vec<&TrelloAttachment> = source
             .attachments
@@ -452,6 +465,23 @@ mod tests {
         assert!(
             restored_to.contains(&None),
             "its list was archived in Trello"
+        );
+    }
+
+    #[test]
+    fn card_ids_carry_their_creation_time() {
+        assert_eq!(id_time("5f8d0d55b54764421b7156c3"), Some(0x5f8d0d55));
+        assert_eq!(id_time("c1"), None);
+        assert_eq!(id_time("00000001aaaaaaaaaaaaaaaa"), None);
+        let plan = read(EXPORT).unwrap();
+        let mut board = Board::empty();
+        let id = plan.import(&mut board, false);
+        assert!(
+            board.projects[&id]
+                .cards
+                .values()
+                .all(|card| card.created_at > 0),
+            "cards without a usable id or date get the import time"
         );
     }
 
