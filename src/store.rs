@@ -178,6 +178,91 @@ pub fn save(path: &Path, board: &Board, prefs: Prefs) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Files bigger than this aren't copied in as attachments.
+pub const MAX_ATTACHMENT_BYTES: u64 = 100 * 1024 * 1024;
+
+pub fn attachments_dir(path: &Path) -> PathBuf {
+    path.with_file_name("attachments")
+}
+
+/// The full path of an attachment's copy, or `None` for a path that would
+/// leave the attachments folder.
+pub fn attachment_path(path: &Path, file: &str) -> Option<PathBuf> {
+    crate::model::is_safe_attachment_path(file).then(|| attachments_dir(path).join(file))
+}
+
+pub enum AttachError {
+    TooBig,
+    Io,
+}
+
+/// Copies `source` into `attachments/<card_id>/`, keeping its name and adding
+/// " (2)", " (3)"… when that name is taken. Returns the name to show, the
+/// relative path to store and the size.
+pub fn copy_attachment(
+    path: &Path,
+    card_id: u64,
+    source: &Path,
+) -> Result<(String, String, u64), AttachError> {
+    let size = fs::metadata(source).map_err(|_| AttachError::Io)?.len();
+    if size > MAX_ATTACHMENT_BYTES {
+        return Err(AttachError::TooBig);
+    }
+    let name = source
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .unwrap_or("file")
+        .to_owned();
+    let dir = attachments_dir(path).join(card_id.to_string());
+    fs::create_dir_all(&dir).map_err(|_| AttachError::Io)?;
+    let source_path = Path::new(&name);
+    let stem = source_path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("file");
+    let extension = source_path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| format!(".{ext}"))
+        .unwrap_or_default();
+    let mut stored = name.clone();
+    let mut n = 2;
+    while dir.join(&stored).exists() {
+        stored = format!("{stem} ({n}){extension}");
+        n += 1;
+    }
+    fs::copy(source, dir.join(&stored)).map_err(|_| AttachError::Io)?;
+    Ok((name, format!("{card_id}/{stored}"), size))
+}
+
+/// Deletes copied files that no card refers to any more, e.g. after a card
+/// was deleted or an attachment removed in the last session. Run only on a
+/// board that was read from disk, never on a fresh sample board.
+pub fn remove_unused_attachments(path: &Path, in_use: &std::collections::HashSet<String>) {
+    let root = attachments_dir(path);
+    let Ok(cards) = fs::read_dir(&root) else {
+        return;
+    };
+    for card_dir in cards.filter_map(Result::ok) {
+        let card_path = card_dir.path();
+        if !card_path.is_dir() {
+            continue;
+        }
+        let card_name = card_dir.file_name().to_string_lossy().into_owned();
+        if let Ok(files) = fs::read_dir(&card_path) {
+            for file in files.filter_map(Result::ok) {
+                let relative = format!("{card_name}/{}", file.file_name().to_string_lossy());
+                if file.path().is_file() && !in_use.contains(&relative) {
+                    let _ = fs::remove_file(file.path());
+                }
+            }
+        }
+        // Only goes once it is empty.
+        let _ = fs::remove_dir(&card_path);
+    }
+}
+
 /// How many daily copies `daily_backup` keeps.
 pub const BACKUPS_KEPT: usize = 10;
 
@@ -406,6 +491,41 @@ mod tests {
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| name.starts_with("levha-corrupt-"))
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn attachments_are_copied_renamed_on_clash_and_cleaned_up() {
+        let dir = std::env::temp_dir().join(format!("levha-attach-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("levha.json");
+        let source = dir.join("photo.jpg");
+        fs::write(&source, b"jpeg").unwrap();
+
+        let Ok((name, first, size)) = copy_attachment(&path, 7, &source) else {
+            panic!("first copy");
+        };
+        assert_eq!(
+            (name.as_str(), first.as_str(), size),
+            ("photo.jpg", "7/photo.jpg", 4)
+        );
+        let Ok((_, second, _)) = copy_attachment(&path, 7, &source) else {
+            panic!("second copy");
+        };
+        assert_eq!(second, "7/photo (2).jpg");
+
+        let in_use: std::collections::HashSet<String> = [first.clone()].into();
+        remove_unused_attachments(&path, &in_use);
+        assert!(attachment_path(&path, &first).unwrap().exists());
+        assert!(!attachment_path(&path, &second).unwrap().exists());
+
+        remove_unused_attachments(&path, &Default::default());
+        assert!(
+            !attachments_dir(&path).join("7").exists(),
+            "empty folders go too"
+        );
+        assert!(attachment_path(&path, "../levha.json").is_none());
         let _ = fs::remove_dir_all(&dir);
     }
 

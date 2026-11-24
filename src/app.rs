@@ -72,6 +72,10 @@ pub(crate) struct CardEditor {
     pub month: NaiveDate,
     pub label_edit: Option<LabelEdit>,
     pub confirm_delete: bool,
+    /// The description shows as rendered Markdown until this is set.
+    pub editing_note: bool,
+    pub focus_note: bool,
+    pub new_comment: String,
 }
 
 impl CardEditor {
@@ -86,6 +90,9 @@ impl CardEditor {
             month,
             label_edit: None,
             confirm_delete: false,
+            editing_note: false,
+            focus_note: false,
+            new_comment: String::new(),
         }
     }
 }
@@ -172,10 +179,15 @@ impl LevhaApp {
         // so a first-run sample board is written in it.
         i18n::set(Lang::from_system());
         let loaded = store::load(&path);
+        if loaded.from_disk {
+            // Copies left behind by removed attachments or deleted cards.
+            store::remove_unused_attachments(&path, &loaded.board.attachment_files());
+        }
         if let Some(language) = loaded.prefs.language {
             i18n::set(language);
         }
         crate::fonts::install(&cc.egui_ctx, i18n::current());
+        egui_extras::install_image_loaders(&cc.egui_ctx);
         let palette = loaded.prefs.theme.palette();
         palette.apply(&cc.egui_ctx);
         cc.egui_ctx.set_zoom_factor(loaded.prefs.zoom_factor());
@@ -1658,7 +1670,28 @@ impl LevhaApp {
                 frame.show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.spacing_mut().item_spacing.y = if compact { 4.0 } else { 6.0 };
-                    if let Some(color) = card.cover {
+                    let cover_image = card
+                        .cover_attachment()
+                        .and_then(|a| store::attachment_path(&self.path, &a.file))
+                        .filter(|path| path.is_file());
+                    if let Some(path) = cover_image {
+                        let height = if compact { 48.0 } else { 120.0 };
+                        let (rect, _) = ui.allocate_exact_size(
+                            vec2(ui.available_width(), height - margin_y as f32),
+                            Sense::hover(),
+                        );
+                        let band = Rect::from_min_max(
+                            pos2(rect.min.x - margin_x as f32, rect.min.y - margin_y as f32),
+                            pos2(rect.max.x + margin_x as f32, rect.max.y),
+                        );
+                        crate::widgets::image_cover(
+                            ui,
+                            band,
+                            &crate::widgets::file_uri(&path),
+                            top_rounded(8),
+                            p,
+                        );
+                    } else if let Some(color) = card.cover {
                         let band_height = if compact { 6.0 } else { 18.0 };
                         let (rect, _) = ui.allocate_exact_size(
                             vec2(ui.available_width(), band_height),
