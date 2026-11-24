@@ -70,10 +70,10 @@ mod tests {
         let mut history = History::new();
         let mut board = Board::empty();
         let before = board.clone();
-        board.add_project("Bir");
+        board.add_project("One");
         history.record(&before, 0.0);
         let after_first = board.clone();
-        board.add_project("İki");
+        board.add_project("Two");
         history.record(&after_first, 5.0);
 
         assert!(history.undo(&mut board));

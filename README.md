@@ -1,5 +1,7 @@
 # Levha
 
+[![CI](https://github.com/kadirkosaner/levha/actions/workflows/ci.yml/badge.svg)](https://github.com/kadirkosaner/levha/actions/workflows/ci.yml)
+
 A project board for Windows, in the spirit of Trello. It runs as one small program: double-click `Levha.exe` and it opens. No browser, no account, no internet. Your cards stay on your computer.
 
 The interface is available in **English** and **Turkish**.
@@ -44,7 +46,7 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 - **Undo** with Ctrl+Z and **redo** with Ctrl+Y, up to 50 steps.
 - **Archive** a card instead of deleting it (Archive in the card window, or Delete on a selected card). Restore it from **Archive** in the board's `···` menu.
 - A **daily backup** of the save file is kept for 10 days. Back up by hand or restore any copy under **Settings → Files and backups**; a restore can itself be undone with Ctrl+Z.
-- If the save file can't be read, Levha does not overwrite it. It moves it aside as `levha-bozuk-<time>.json` and opens with a sample board.
+- If the save file can't be read, Levha does not overwrite it. It moves it aside as `levha-corrupt-<time>.json` and opens with a sample board.
 
 **Getting around**
 
@@ -77,7 +79,7 @@ Each board can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
 
 ## Getting started
 
-Download `release/Levha.exe` and double-click it. The first start opens a sample board. Click "Got it" and the tip doesn't come back.
+Download `Levha.exe` from the [Releases page](https://github.com/kadirkosaner/levha/releases/latest) and double-click it. Nothing needs to be installed. The first start opens a sample board. Click "Got it" and the tip doesn't come back.
 
 On first start Levha uses your computer's language: Turkish if Windows is set to Turkish, English otherwise. Change it any time under **Settings → General**, or by clicking the language in the status bar. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
 
@@ -89,9 +91,9 @@ Everything is in one file on your computer. On Windows:
 %APPDATA%\Levha\levha.json
 ```
 
-All settings are stored in the same file. On the first start of each day a copy goes to `%APPDATA%\Levha\yedekler\`, and the last 10 copies are kept. **Open folder** under **Settings → Files and backups** opens the data folder.
+All settings are stored in the same file. On the first start of each day a copy goes to `%APPDATA%\Levha\backups\`, and the last 10 copies are kept. **Open folder** under **Settings → Files and backups** opens the data folder.
 
-Files from older versions open unchanged. Each of the old ten themes maps to the closest new one, gradient backgrounds become the plain background, and new fields start empty.
+Files from older versions open unchanged. Earlier theme names map to the closest current theme, gradient backgrounds become the plain background, and new fields start empty. Backups from versions before 1.1 (in `yedekler\`) are moved to `backups\` on first start.
 
 ## Building from source
 
@@ -144,6 +146,37 @@ If no window opens on Ubuntu:
 sudo apt install libxkbcommon-x11-0 libgl1-mesa-dri
 ```
 
+## Checks and releases
+
+Every push and pull request runs `cargo fmt --check`, `cargo clippy -D warnings` and the tests on Linux, then builds `Levha.exe` on Windows ([CI](.github/workflows/ci.yml)). Before sending a change, run the same checks locally:
+
+```bash
+cargo fmt --all
+```
+
+```bash
+cargo clippy --all-targets -- -D warnings
+```
+
+```bash
+cargo test
+```
+
+To publish a version:
+
+1. Raise `version` in `Cargo.toml` and add a section for it to [`CHANGELOG.md`](CHANGELOG.md).
+2. Tag the commit on `main` and push the tag:
+
+```bash
+git tag v1.1.0
+```
+
+```bash
+git push origin v1.1.0
+```
+
+The [Release workflow](.github/workflows/release.yml) builds `Levha.exe` on Windows and publishes it on the Releases page, with that version's CHANGELOG section as the notes.
+
 ## Adding a language
 
 All interface text is in `src/i18n.rs`. Each language fills in the same `Strings` structure, so a missing translation is a compile error rather than a blank button.
@@ -169,6 +202,8 @@ All interface text is in `src/i18n.rs`. Each language fills in the same `Strings
 | `src/theme.rs` | The four themes and label colors |
 | `src/i18n.rs` | Interface text in each language |
 | `src/widgets.rs` | Small drawing helpers |
+| `build.rs` | Embeds the icon and version details into `Levha.exe` |
+| `assets/` | Fonts, the icon font and the application icon |
 
 Levha is written in Rust with [egui](https://github.com/emilk/egui).
 
