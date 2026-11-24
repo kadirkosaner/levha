@@ -1,6 +1,6 @@
 [package]
 name = "levha"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 rust-version = "1.95"
 description = "A project board for Windows: lists, cards, labels, due dates and checklists, all stored on your own computer."

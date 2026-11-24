@@ -1,0 +1,584 @@
+//! Interface languages. Every language fills in the same `Strings`, one file
+//! per language, so a missing translation is a compile error. To add a
+//! language, add a `Lang` variant and a file with its `Strings` constant.
+//!
+//! The chosen language lives in a global so drawing code can call `t()`
+//! without passing it around.
+
+use std::fmt::Display;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+use chrono::{Datelike, NaiveDate};
+use serde::{Deserialize, Serialize};
+
+mod de;
+mod en;
+mod es;
+mod fr;
+mod it;
+mod ja;
+mod ko;
+mod pl;
+mod pt;
+mod ru;
+mod tr;
+mod zh;
+
+pub use de::DE;
+pub use en::EN;
+pub use es::ES;
+pub use fr::FR;
+pub use it::IT;
+pub use ja::JA;
+pub use ko::KO;
+pub use pl::PL;
+pub use pt::PT;
+pub use ru::RU;
+pub use tr::TR;
+pub use zh::ZH;
+
+/// Interface languages. The order here is the order in the picker, and each
+/// variant's position is how it is kept in `CURRENT`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lang {
+    #[default]
+    Tr,
+    En,
+    De,
+    Es,
+    Fr,
+    It,
+    /// Brazilian Portuguese.
+    Pt,
+    Ru,
+    Pl,
+    Ja,
+    /// Simplified Chinese.
+    Zh,
+    Ko,
+}
+
+impl Lang {
+    pub const ALL: [Lang; 12] = [
+        Lang::Tr,
+        Lang::En,
+        Lang::De,
+        Lang::Es,
+        Lang::Fr,
+        Lang::It,
+        Lang::Pt,
+        Lang::Ru,
+        Lang::Pl,
+        Lang::Ja,
+        Lang::Zh,
+        Lang::Ko,
+    ];
+
+    /// The language's name in that language, for the picker.
+    pub fn native_name(self) -> &'static str {
+        match self {
+            Lang::Tr => "Türkçe",
+            Lang::En => "English",
+            Lang::De => "Deutsch",
+            Lang::Es => "Español",
+            Lang::Fr => "Français",
+            Lang::It => "Italiano",
+            Lang::Pt => "Português (Brasil)",
+            Lang::Ru => "Русский",
+            Lang::Pl => "Polski",
+            Lang::Ja => "日本語",
+            Lang::Zh => "简体中文",
+            Lang::Ko => "한국어",
+        }
+    }
+
+    pub fn strings(self) -> &'static Strings {
+        match self {
+            Lang::Tr => &TR,
+            Lang::En => &EN,
+            Lang::De => &DE,
+            Lang::Es => &ES,
+            Lang::Fr => &FR,
+            Lang::It => &IT,
+            Lang::Pt => &PT,
+            Lang::Ru => &RU,
+            Lang::Pl => &PL,
+            Lang::Ja => &JA,
+            Lang::Zh => &ZH,
+            Lang::Ko => &KO,
+        }
+    }
+
+    /// Chinese, Japanese and Korean need a system font; see `app::install_fonts`.
+    pub fn is_cjk(self) -> bool {
+        matches!(self, Lang::Ja | Lang::Zh | Lang::Ko)
+    }
+
+    /// The computer's language when Levha speaks it, English otherwise.
+    pub fn from_system() -> Lang {
+        Self::from_locale(sys_locale::get_locale().as_deref().unwrap_or(""))
+    }
+
+    /// Picks by the language part of a locale such as "de-DE" or "zh_CN".
+    pub fn from_locale(locale: &str) -> Lang {
+        let code = locale
+            .split(['-', '_', '.'])
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        match code.as_str() {
+            "tr" => Lang::Tr,
+            "de" => Lang::De,
+            "es" => Lang::Es,
+            "fr" => Lang::Fr,
+            "it" => Lang::It,
+            "pt" => Lang::Pt,
+            "ru" => Lang::Ru,
+            "pl" => Lang::Pl,
+            "ja" => Lang::Ja,
+            "zh" => Lang::Zh,
+            "ko" => Lang::Ko,
+            _ => Lang::En,
+        }
+    }
+}
+
+static CURRENT: AtomicU8 = AtomicU8::new(0);
+
+pub fn set(lang: Lang) {
+    CURRENT.store(lang as u8, Ordering::Relaxed);
+}
+
+pub fn current() -> Lang {
+    Lang::ALL
+        .get(CURRENT.load(Ordering::Relaxed) as usize)
+        .copied()
+        .unwrap_or_default()
+}
+
+/// The strings of the current language.
+pub fn t() -> &'static Strings {
+    current().strings()
+}
+
+/// Fills each `{}` in a template with the next argument.
+pub fn fill(template: &str, args: &[&dyn Display]) -> String {
+    let mut out = String::with_capacity(template.len() + 16);
+    let mut args = args.iter();
+    let mut parts = template.split("{}");
+    if let Some(first) = parts.next() {
+        out.push_str(first);
+    }
+    for part in parts {
+        if let Some(arg) = args.next() {
+            out.push_str(&arg.to_string());
+        }
+        out.push_str(part);
+    }
+    out
+}
+
+/// Upper case by the language's rules: Turkish turns i into İ, not I.
+pub fn upper(text: &str) -> String {
+    match current() {
+        Lang::Tr => text
+            .chars()
+            .flat_map(|c| match c {
+                'i' => vec!['İ'],
+                'ı' => vec!['I'],
+                _ => c.to_uppercase().collect(),
+            })
+            .collect(),
+        _ => text.to_uppercase(),
+    }
+}
+
+/// A short date such as "20 Kas", "Nov 20" or "11月20日"; the year is added
+/// when it isn't `today`'s year.
+pub fn format_day_in(lang: Lang, date: NaiveDate, today: NaiveDate) -> String {
+    let month = lang.strings().months_short[date.month0() as usize];
+    let (day, year) = (date.day(), date.year());
+    let same_year = year == today.year();
+    match (lang, same_year) {
+        (Lang::En, true) => format!("{month} {day}"),
+        (Lang::En, false) => format!("{month} {day}, {year}"),
+        (Lang::De, true) => format!("{day}. {month}"),
+        (Lang::De, false) => format!("{day}. {month} {year}"),
+        (Lang::Ja | Lang::Zh, true) => format!("{month}{day}日"),
+        (Lang::Ja | Lang::Zh, false) => format!("{year}年{month}{day}日"),
+        (Lang::Ko, true) => format!("{month} {day}일"),
+        (Lang::Ko, false) => format!("{year}년 {month} {day}일"),
+        (_, true) => format!("{day} {month}"),
+        (_, false) => format!("{day} {month} {year}"),
+    }
+}
+
+/// A full date such as "20 Kasım 2026", "November 20, 2026" or "2026年11月20日".
+pub fn format_long_in(lang: Lang, date: NaiveDate) -> String {
+    let month = lang.strings().months_in_date[date.month0() as usize];
+    let (day, year) = (date.day(), date.year());
+    match lang {
+        Lang::En => format!("{month} {day}, {year}"),
+        Lang::De => format!("{day}. {month} {year}"),
+        Lang::Es | Lang::Pt => format!("{day} de {month} de {year}"),
+        Lang::Ja | Lang::Zh => format!("{year}年{month}{day}日"),
+        Lang::Ko => format!("{year}년 {month} {day}일"),
+        Lang::Tr | Lang::Fr | Lang::It | Lang::Ru | Lang::Pl => format!("{day} {month} {year}"),
+    }
+}
+
+pub struct Strings {
+    // Dates
+    pub months_short: [&'static str; 12],
+    pub months: [&'static str; 12],
+    /// The month as it is written inside a full date. Differs from `months`
+    /// where the language declines it, e.g. Russian "ноября" against "ноябрь".
+    pub months_in_date: [&'static str; 12],
+    /// Monday first.
+    pub weekdays: [&'static str; 7],
+    pub prev_month: &'static str,
+    pub next_month: &'static str,
+
+    // New boards
+    pub default_columns: [&'static str; 3],
+    pub default_labels: [&'static str; 6],
+    pub untitled_project: &'static str,
+    pub sample_project: &'static str,
+    pub sample_cards: [(&'static str, &'static str); 4],
+    pub sample_checklist: [&'static str; 4],
+
+    // Themes, colors, grounds
+    pub theme_names: [&'static str; 4],
+    pub theme_blurbs: [&'static str; 4],
+    pub color_names: [&'static str; 10],
+    pub ground_names: [&'static str; 4],
+
+    // Notices
+    pub save_file_unreadable: &'static str,
+    pub save_failed: &'static str,
+    pub nothing_to_undo: &'static str,
+    pub nothing_to_redo: &'static str,
+    pub card_archived: &'static str,
+    pub cards_archived: &'static str,
+    pub too_many_lists: &'static str,
+
+    // Sidebar
+    pub today: &'static str,
+    pub today_hint: &'static str,
+    pub projects: &'static str,
+    pub new_project: &'static str,
+    pub no_projects: &'static str,
+    pub show_sidebar: &'static str,
+
+    // Shared words
+    pub rename: &'static str,
+    pub rename_hint: &'static str,
+    pub save: &'static str,
+    pub cancel: &'static str,
+    pub close: &'static str,
+    pub delete: &'static str,
+    pub add: &'static str,
+    pub back: &'static str,
+    pub tomorrow: &'static str,
+
+    // Board header
+    pub board_meta: &'static str,
+    pub archive_count: &'static str,
+    pub undo_menu: &'static str,
+    pub redo_menu: &'static str,
+    pub shortcuts_menu: &'static str,
+    pub delete_project_menu: &'static str,
+    pub ground: &'static str,
+    pub board_ground: &'static str,
+    pub filter: &'static str,
+    pub filter_count: &'static str,
+    pub search_hint: &'static str,
+    pub sample_tip: &'static str,
+    pub got_it: &'static str,
+
+    // Filter
+    pub label: &'static str,
+    pub due_date: &'static str,
+    pub all: &'static str,
+    pub overdue_cards: &'static str,
+    pub due_today_or_tomorrow: &'static str,
+    pub done_cards: &'static str,
+    pub clear_filter: &'static str,
+
+    // Lists
+    pub expand_list: &'static str,
+    pub collapse_list: &'static str,
+    pub card_limit_menu: &'static str,
+    pub add_list_left: &'static str,
+    pub add_list_right: &'static str,
+    pub move_left: &'static str,
+    pub move_right: &'static str,
+    pub archive_all: &'static str,
+    pub delete_list_menu: &'static str,
+    pub add_card_button: &'static str,
+    pub card_title_hint: &'static str,
+    pub add_card: &'static str,
+    pub one_card_per_line: &'static str,
+    pub add_list_button: &'static str,
+    pub list_name: &'static str,
+    pub add_list: &'static str,
+
+    // Today view
+    pub today_empty: &'static str,
+    pub today_empty_hint: &'static str,
+
+    // Dialogs
+    pub new_project_hint: &'static str,
+    pub project_name: &'static str,
+    pub project_name_example: &'static str,
+    pub create: &'static str,
+    pub rename_project: &'static str,
+    pub add_list_hint: &'static str,
+    pub list_name_example: &'static str,
+    pub rename_list: &'static str,
+    pub delete_project_title: &'static str,
+    pub delete_project_body: &'static str,
+    pub delete_project: &'static str,
+    pub list_fallback: &'static str,
+    pub delete_list_title: &'static str,
+    pub delete_list_body: &'static str,
+    pub delete_list: &'static str,
+    pub card_limit: &'static str,
+    pub card_limit_body: &'static str,
+    pub card_limit_example: &'static str,
+
+    // Archive
+    pub archive: &'static str,
+    pub archive_hint: &'static str,
+    pub archive_empty: &'static str,
+    pub archived_from: &'static str,
+    pub archived_from_deleted: &'static str,
+    pub restore: &'static str,
+
+    // Settings
+    pub appearance: &'static str,
+    pub language: &'static str,
+    pub open_folder: &'static str,
+
+    // Shortcuts
+    pub shortcuts_title: &'static str,
+    pub shortcuts: [(&'static str, &'static str); 14],
+    pub shortcuts_note: &'static str,
+
+    // Empty board
+    pub first_project: &'static str,
+    pub first_project_body: &'static str,
+    pub create_project: &'static str,
+
+    // Card window
+    pub in_list_before: &'static str,
+    pub in_list_after: &'static str,
+    pub close_esc: &'static str,
+    pub labels: &'static str,
+    pub mark_done: &'static str,
+    pub description: &'static str,
+    pub description_hint: &'static str,
+    pub checklist: &'static str,
+    pub delete_checklist: &'static str,
+    pub delete_checklist_hint: &'static str,
+    pub delete_item: &'static str,
+    pub add_item_hint: &'static str,
+    pub add_to_card: &'static str,
+    pub side_label: &'static str,
+    pub side_due: &'static str,
+    pub side_cover: &'static str,
+    pub side_checklist: &'static str,
+    pub card: &'static str,
+    pub archive_card: &'static str,
+    pub archive_card_hint: &'static str,
+    pub delete_card_menu: &'static str,
+    pub delete_card_question: &'static str,
+    pub created_on: &'static str,
+    pub edit_label: &'static str,
+    pub new_label_button: &'static str,
+    pub new_label: &'static str,
+    pub name: &'static str,
+    pub optional: &'static str,
+    pub color: &'static str,
+    pub label_delete_hint: &'static str,
+    pub one_week: &'static str,
+    pub remove_date: &'static str,
+    pub cover_color: &'static str,
+    pub remove_cover: &'static str,
+
+    // Card front
+    pub due_done: &'static str,
+    pub due_overdue: &'static str,
+    pub due_soon: &'static str,
+    pub has_description: &'static str,
+    /// "%50" in Turkish, "50%" in English.
+    pub percent: &'static str,
+
+    // Settings window
+    pub settings: &'static str,
+    pub settings_hint: &'static str,
+    pub section_general: &'static str,
+    pub section_board: &'static str,
+    pub section_hotkeys: &'static str,
+    pub section_data: &'static str,
+    pub section_about: &'static str,
+    pub language_desc: &'static str,
+    pub start_today: &'static str,
+    pub start_today_desc: &'static str,
+    pub theme: &'static str,
+    pub theme_desc: &'static str,
+    pub zoom: &'static str,
+    pub zoom_desc: &'static str,
+    pub zoom_options: [&'static str; 3],
+    pub compact_title: &'static str,
+    pub compact_desc: &'static str,
+    pub label_names_title: &'static str,
+    pub label_names_desc: &'static str,
+    pub status_bar_title: &'static str,
+    pub status_bar_desc: &'static str,
+    pub list_width_title: &'static str,
+    pub list_width_desc: &'static str,
+    pub list_width_options: [&'static str; 3],
+    pub data_folder: &'static str,
+    pub data_folder_desc: &'static str,
+    pub backups_title: &'static str,
+    pub backups_desc: &'static str,
+    pub backup_now: &'static str,
+    pub backup_made: &'static str,
+    pub backup_failed: &'static str,
+    pub no_backups: &'static str,
+    pub restore_backup: &'static str,
+    pub restored_backup: &'static str,
+    pub backup_unreadable: &'static str,
+    pub about_body: &'static str,
+    pub version: &'static str,
+    pub credits: &'static str,
+
+    // Ribbon, palette, status bar
+    pub ribbon_board: &'static str,
+    pub ribbon_palette: &'static str,
+    pub ribbon_sidebar: &'static str,
+    pub palette_hint: &'static str,
+    pub palette_commands: &'static str,
+    pub palette_cards: &'static str,
+    pub palette_empty: &'static str,
+    pub palette_footer: &'static str,
+    pub cmd_new_card: &'static str,
+    pub cmd_toggle_sidebar: &'static str,
+    pub cmd_toggle_compact: &'static str,
+    pub cmd_theme: &'static str,
+    pub cmd_language: &'static str,
+    pub status_overdue: &'static str,
+    pub status_saved: &'static str,
+    pub status_filter: &'static str,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn templates_fill_in_order() {
+        assert_eq!(fill(TR.board_meta, &[&3, &4]), "3 liste · 4 kart");
+        assert_eq!(fill(EN.board_meta, &[&3, &4]), "3 lists · 4 cards");
+        assert_eq!(fill("{} and {}", &[&"a"]), "a and ");
+    }
+
+    #[test]
+    fn dates_follow_each_language() {
+        let day = NaiveDate::from_ymd_opt(2026, 11, 20).unwrap();
+        let next_year = NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+        assert_eq!(format_day_in(Lang::Tr, day, day), "20 Kas");
+        assert_eq!(format_day_in(Lang::Tr, day, next_year), "20 Kas 2026");
+        assert_eq!(format_day_in(Lang::En, day, day), "Nov 20");
+        assert_eq!(format_day_in(Lang::En, day, next_year), "Nov 20, 2026");
+        assert_eq!(format_long_in(Lang::Tr, day), "20 Kasım 2026");
+        assert_eq!(format_long_in(Lang::En, day), "November 20, 2026");
+    }
+
+    #[test]
+    fn turkish_upper_case_keeps_the_dot_on_i() {
+        // Tests share the global language, and none sets it away from Turkish.
+        assert_eq!(current(), Lang::Tr);
+        assert_eq!(upper("Etiketler"), "ETİKETLER");
+        assert_eq!(upper("ışık"), "IŞIK");
+    }
+
+    #[test]
+    fn the_computer_language_picks_a_known_language_or_english() {
+        assert_eq!(Lang::from_locale("tr-TR"), Lang::Tr);
+        assert_eq!(Lang::from_locale("TR"), Lang::Tr);
+        assert_eq!(Lang::from_locale("en-US"), Lang::En);
+        assert_eq!(Lang::from_locale("de-DE"), Lang::De);
+        assert_eq!(Lang::from_locale("pt_BR.UTF-8"), Lang::Pt);
+        assert_eq!(Lang::from_locale("zh-Hans-CN"), Lang::Zh);
+        assert_eq!(Lang::from_locale("ja-JP"), Lang::Ja);
+        assert_eq!(Lang::from_locale("ko-KR"), Lang::Ko);
+        assert_eq!(Lang::from_locale("ar-SA"), Lang::En);
+        assert_eq!(Lang::from_locale(""), Lang::En);
+    }
+
+    #[test]
+    fn the_order_in_all_matches_the_stored_index() {
+        for (index, lang) in Lang::ALL.into_iter().enumerate() {
+            assert_eq!(lang as usize, index);
+        }
+    }
+
+    #[test]
+    fn dates_in_more_languages() {
+        let day = NaiveDate::from_ymd_opt(2026, 11, 20).unwrap();
+        let next_year = NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
+        assert_eq!(format_day_in(Lang::Ja, day, day), "11月20日");
+        assert_eq!(format_long_in(Lang::Zh, day), "2026年11月20日");
+        assert_eq!(format_day_in(Lang::Ko, day, next_year), "2026년 11월 20일");
+        assert_eq!(format_long_in(Lang::Ru, day), "20 ноября 2026");
+        assert_eq!(format_long_in(Lang::Pl, day), "20 listopada 2026");
+        assert_eq!(format_long_in(Lang::Es, day), "20 de noviembre de 2026");
+        assert!(format_day_in(Lang::De, day, day).starts_with("20. "));
+    }
+
+    #[test]
+    fn every_template_has_the_same_number_of_slots_in_every_language() {
+        let slots = |s: &str| s.matches("{}").count();
+        let templates: [fn(&Strings) -> &'static str; 16] = [
+            |s| s.save_file_unreadable,
+            |s| s.cards_archived,
+            |s| s.board_meta,
+            |s| s.archive_count,
+            |s| s.filter_count,
+            |s| s.delete_project_body,
+            |s| s.delete_list_body,
+            |s| s.archived_from,
+            |s| s.created_on,
+            |s| s.backups_desc,
+            |s| s.version,
+            |s| s.cmd_theme,
+            |s| s.cmd_language,
+            |s| s.status_overdue,
+            |s| s.status_saved,
+            |s| s.percent,
+        ];
+        for lang in Lang::ALL {
+            for template in templates {
+                let (theirs, english) = (template(lang.strings()), template(&EN));
+                assert_eq!(
+                    slots(theirs),
+                    slots(english),
+                    "{lang:?}: {theirs} / {english}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn shortcut_keys_are_the_same_in_every_language() {
+        for lang in Lang::ALL {
+            for (theirs, english) in lang.strings().shortcuts.iter().zip(EN.shortcuts.iter()) {
+                assert_eq!(theirs.0, english.0, "{lang:?}");
+                assert!(!theirs.1.is_empty(), "{lang:?}");
+            }
+        }
+    }
+}

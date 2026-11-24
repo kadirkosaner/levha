@@ -7,7 +7,7 @@ use eframe::egui::{
 
 use crate::app::LevhaApp;
 use crate::filter::fold;
-use crate::i18n::{self, Lang, fill, t};
+use crate::i18n::{Lang, fill, t};
 use crate::icons::{self, icon};
 use crate::theme::ThemeId;
 use crate::widgets::{overline, semibold};
@@ -316,15 +316,13 @@ impl LevhaApp {
             Command::Undo => self.undo(ctx),
             Command::Redo => self.redo(ctx),
             Command::Theme(theme) => self.set_theme(ctx, theme),
-            Command::Language(language) => self.set_language(language),
+            Command::Language(language) => self.set_language(ctx, language),
             Command::OpenProject(id) => self.open_project(id),
             Command::OpenCard(project_id, card_id) => {
                 self.open_project(project_id);
                 self.open_card(card_id);
             }
         }
-        // Keep the language the person sees in step with what was chosen.
-        let _ = i18n::current();
     }
 }
 
