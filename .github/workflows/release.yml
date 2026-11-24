@@ -1,10 +1,21 @@
 name: Release
 
-# Push a tag such as v1.1.0 to build Levha.exe and publish it on the
-# Releases page, with the matching CHANGELOG section as the notes.
+# Builds Levha.exe on Windows and attaches it to a GitHub release, with the
+# matching CHANGELOG.md section as the notes. Runs when:
+# - a release is published on GitHub (tags such as "v1.2.0" or "1.2.0"),
+# - a version tag is pushed from the command line,
+# - it is started by hand from the Actions tab for an existing tag, e.g. to
+#   add the program to a release that was published without it.
 on:
+  release:
+    types: [published]
   push:
-    tags: ["v*"]
+    tags: ["v*", "[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and attach Levha.exe to, e.g. 1.2.0"
+        required: true
 
 permissions:
   contents: write
@@ -12,8 +23,12 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
@@ -21,12 +36,15 @@ jobs:
       - name: Release notes from CHANGELOG.md
         shell: bash
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           awk -v v="$version" '
             /^## / { printing = index($0, "[" v "]") > 0; next }
             printing { print }
           ' CHANGELOG.md > notes.md
+          # A version without its own CHANGELOG section keeps the notes it has.
+          if [ -s notes.md ]; then echo "NOTES=notes.md" >> "$GITHUB_ENV"; fi
       - uses: softprops/action-gh-release@v2
         with:
-          body_path: notes.md
+          tag_name: ${{ env.TAG }}
+          body_path: ${{ env.NOTES }}
           files: target/release/Levha.exe
