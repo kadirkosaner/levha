@@ -337,4 +337,8 @@ pub const TR: Strings = Strings {
     group_by_list: "Listeye göre grupla",
     table_empty: "Aramaya ya da filtreye uyan kart yok.",
     table_count: "Kart: {}",
+
+    welcome_title: "Levha'ya hoş geldin",
+    welcome_body: "Levha'nın dilini seç. İstediğin zaman Ayarlar'dan değiştirebilirsin.",
+    continue_button: "Devam et",
 };

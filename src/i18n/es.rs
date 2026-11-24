@@ -367,4 +367,8 @@ pub const ES: Strings = Strings {
     group_by_list: "Agrupar por lista",
     table_empty: "Ninguna tarjeta coincide con la búsqueda o el filtro.",
     table_count: "Tarjetas: {}",
+
+    welcome_title: "Te damos la bienvenida a Levha",
+    welcome_body: "Elige el idioma de Levha. Puedes cambiarlo cuando quieras en Configuración.",
+    continue_button: "Continuar",
 };

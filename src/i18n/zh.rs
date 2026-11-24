@@ -332,4 +332,8 @@ pub const ZH: Strings = Strings {
     group_by_list: "按列表分组",
     table_empty: "没有符合搜索或筛选条件的卡片。",
     table_count: "卡片：{}",
+
+    welcome_title: "欢迎使用 Levha",
+    welcome_body: "请选择 Levha 的界面语言。之后可随时在设置中更改。",
+    continue_button: "继续",
 };

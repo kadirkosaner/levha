@@ -4,8 +4,7 @@
 use std::path::PathBuf;
 
 use eframe::egui::{
-    self, Button, Color32, CornerRadius, Frame, Id, Margin, Rect, RichText, ScrollArea, Sense,
-    Stroke, pos2, vec2,
+    self, Button, Color32, CornerRadius, Id, Rect, RichText, ScrollArea, Sense, Stroke, pos2, vec2,
 };
 
 use crate::app::LevhaApp;
@@ -67,6 +66,9 @@ impl SettingsSection {
 }
 
 /// What the person asked for in this frame; applied after the window is drawn.
+/// Room kept free on the right of the settings content for the scroll bar.
+const SCROLL_GUTTER: f32 = 16.0;
+
 #[derive(Default)]
 struct Requests {
     theme: Option<ThemeId>,
@@ -182,7 +184,9 @@ impl LevhaApp {
                     ScrollArea::vertical()
                         .auto_shrink([false, false])
                         .show(&mut content, |ui| {
-                            ui.set_width(content_rect.width());
+                            // Leave a gutter for the scroll bar, so nothing on
+                            // the right edge slides under it.
+                            ui.set_width(ui.available_width() - SCROLL_GUTTER);
                             match *section {
                                 SettingsSection::General => general(ui, p, &mut prefs, &mut asked),
                                 SettingsSection::Appearance => {
@@ -358,26 +362,59 @@ fn board(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs) {
 }
 
 fn hotkeys(ui: &mut egui::Ui, p: Palette) {
+    let width = ui.available_width();
     for (keys, what) in t().shortcuts {
-        setting_row(ui, p, what, "", |ui| {
-            // Right to left, so the last key comes first.
-            for key in keys.split(" + ").collect::<Vec<_>>().into_iter().rev() {
-                Frame::new()
-                    .fill(p.chip)
-                    .stroke(Stroke::new(1.0, p.line))
-                    .corner_radius(5)
-                    .inner_margin(Margin::symmetric(7, 2))
-                    .show(ui, |ui| {
-                        ui.label(RichText::new(key).font(medium(12.0)).color(p.ink));
-                    });
-            }
-        });
+        // One line per shortcut: the action on the left, its keys on the right,
+        // both centered in a fixed-height row.
+        ui.allocate_ui_with_layout(
+            vec2(width, 40.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_height(40.0);
+                ui.label(RichText::new(what).font(medium(13.5)).color(p.ink));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    // Right to left, so the last key comes first.
+                    for key in keys.split(" + ").collect::<Vec<_>>().into_iter().rev() {
+                        key_cap(ui, key, p);
+                    }
+                });
+            },
+        );
+        let y = ui.cursor().top();
+        ui.painter().hline(
+            ui.max_rect().left()..=ui.max_rect().left() + width,
+            y,
+            Stroke::new(1.0, p.line),
+        );
     }
+    ui.add_space(10.0);
     ui.label(
         RichText::new(t().shortcuts_note)
             .size(12.0)
             .color(p.text_tertiary),
     );
+}
+
+/// A key as printed on the keyboard. Drawn at a fixed size, so it never
+/// stretches to the height of its row.
+fn key_cap(ui: &mut egui::Ui, key: &str, p: Palette) {
+    let galley = ui
+        .painter()
+        .layout_no_wrap(key.to_owned(), medium(12.0), p.ink);
+    let size = vec2((galley.size().x + 14.0).max(24.0), 24.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter().rect_filled(rect, 5, p.chip);
+    ui.painter()
+        .rect_stroke(rect, 5, Stroke::new(1.0, p.line), egui::StrokeKind::Inside);
+    // A slightly heavier bottom edge, like a key.
+    ui.painter().hline(
+        rect.x_range().shrink(3.0),
+        rect.bottom() - 0.5,
+        Stroke::new(1.5, p.line_strong),
+    );
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, p.ink);
 }
 
 fn data(

@@ -20,6 +20,12 @@ on:
 permissions:
   contents: write
 
+# Publishing a release on GitHub also pushes its tag, which would start a
+# second build of the same version; only one runs per tag.
+concurrency:
+  group: release-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   release:
     runs-on: windows-latest

@@ -353,4 +353,8 @@ pub const EN: Strings = Strings {
     group_by_list: "Group by list",
     table_empty: "No cards match the search or filter.",
     table_count: "Cards: {}",
+
+    welcome_title: "Welcome to Levha",
+    welcome_body: "Choose the language for Levha. You can change it any time in Settings.",
+    continue_button: "Continue",
 };
