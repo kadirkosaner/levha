@@ -2,7 +2,7 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [1.4.0] - Unreleased
+## [1.4.0] - 2026-11-24
 
 ### Added
 - Import a board from Trello: export it from Trello as JSON, then choose **Import from Trello…** under Settings → Files and backups or in the command palette. A preview shows what will come in before anything changes. Lists, cards, labels with their colors, due dates, covers, descriptions, checklists and comments carry over; Trello attachments become links in the description. Archived cards can come along into the project's archive. Ctrl+Z undoes the import.
