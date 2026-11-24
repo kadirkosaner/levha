@@ -474,7 +474,10 @@ pub(crate) fn activity(
         .map(Entry::Comment)
         .chain(cx.card.activity.iter().map(Entry::Event))
         .collect();
-    entries.push(Entry::Created(cx.card.created_at));
+    // Cards from some older imports have no creation time.
+    if cx.card.created_at > 0 {
+        entries.push(Entry::Created(cx.card.created_at));
+    }
     // Newest first; on equal times a comment stays above the event it follows.
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.at()));
 

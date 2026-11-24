@@ -348,4 +348,10 @@ pub const DE: Strings = Strings {
     import_failed: "Diese Datei ist kein Board-Export aus Trello.",
     import_done: "„{}“ importiert.",
     import_stats: ["Listen", "Karten", "Checklisten-Einträge", "Kommentare"],
+
+    table: "Tabelle",
+    created_column: "Erstellt",
+    group_by_list: "Nach Liste gruppieren",
+    table_empty: "Keine Karte passt zur Suche oder zum Filter.",
+    table_count: "Karten: {}",
 };

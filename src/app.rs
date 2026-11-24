@@ -46,6 +46,7 @@ pub(crate) struct CardDrag {
 pub(crate) enum BoardMode {
     Lists,
     Calendar,
+    Table,
 }
 
 /// Where a dragged card would land: a list and a position in it,
@@ -165,6 +166,7 @@ pub struct LevhaApp {
     pub(crate) dialog: Dialog,
     view: View,
     pub(crate) board_mode: BoardMode,
+    pub(crate) table_sort: crate::table_view::TableSort,
     /// First day of the month the calendar shows.
     pub(crate) calendar_month: NaiveDate,
     composer: Option<Composer>,
@@ -235,6 +237,7 @@ impl LevhaApp {
             desktop,
             closing: false,
             board_mode: BoardMode::Lists,
+            table_sort: Default::default(),
             calendar_month: today.with_day(1).unwrap_or(today),
             focus_search: false,
             selected: None,
@@ -1044,6 +1047,7 @@ impl LevhaApp {
                 match self.board_mode {
                     BoardMode::Lists => self.columns(ui, project_id),
                     BoardMode::Calendar => self.calendar(ui, project_id),
+                    BoardMode::Table => self.table(ui, project_id),
                 }
             });
     }
@@ -1109,10 +1113,11 @@ impl LevhaApp {
             ui.add_space(10.0);
             // The search, filter and background buttons on the right need
             // about 460 points; with less room left the tabs drop their words.
-            let icons_only = ui.available_width() < 680.0;
+            let icons_only = ui.available_width() < 760.0;
             for (mode, glyph, text) in [
                 (BoardMode::Lists, icons::BOARD, t().ribbon_board),
                 (BoardMode::Calendar, icons::TODAY, t().calendar),
+                (BoardMode::Table, icons::TABLE, t().table),
             ] {
                 let on = self.board_mode == mode;
                 let color = if on { p.ink } else { p.text_secondary };

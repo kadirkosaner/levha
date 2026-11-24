@@ -329,4 +329,10 @@ pub const JA: Strings = Strings {
     import_failed: "このファイルは Trello のボードのエクスポートではありません。",
     import_done: "「{}」をインポートしました。",
     import_stats: ["リスト", "カード", "チェックリスト項目", "コメント"],
+
+    table: "テーブル",
+    created_column: "作成日",
+    group_by_list: "リストごとにまとめる",
+    table_empty: "検索やフィルターに一致するカードはありません。",
+    table_count: "カード：{}",
 };

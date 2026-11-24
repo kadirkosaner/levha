@@ -2,6 +2,14 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.5.0] - Unreleased
+
+### Added
+- Table view: a Table tab beside Board and Calendar lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort by it (again to reverse, a third time for the board order). Cards can be grouped by list. Search and filter hide the rows that don't match. Click a row to open the card.
+
+### Fixed
+- Cards imported from Trello get their real creation date, read from the Trello card id.
+
 ## [1.4.0] - 2026-11-24
 
 ### Added
@@ -69,6 +77,7 @@ Not published on its own; everything here ships in 1.2.0.
 - Four themes and board backgrounds.
 - Daily backups of the save file.
 
+[1.5.0]: https://github.com/kadirkosaner/levha/releases/tag/1.5.0
 [1.4.0]: https://github.com/kadirkosaner/levha/releases/tag/1.4.0
 [1.3.0]: https://github.com/kadirkosaner/levha/releases/tag/1.3.0
 [1.2.0]: https://github.com/kadirkosaner/levha/releases/tag/1.2.0

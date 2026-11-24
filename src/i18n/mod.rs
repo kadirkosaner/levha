@@ -553,6 +553,13 @@ pub struct Strings {
     pub import_done: &'static str,
     /// Lists, cards, checklist items, comments: the counts in the import preview.
     pub import_stats: [&'static str; 4],
+
+    // Table view
+    pub table: &'static str,
+    pub created_column: &'static str,
+    pub group_by_list: &'static str,
+    pub table_empty: &'static str,
+    pub table_count: &'static str,
 }
 
 #[cfg(test)]
@@ -623,7 +630,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 31] = [
+        let templates: [fn(&Strings) -> &'static str; 32] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -655,6 +662,7 @@ mod tests {
             |s| s.import_archived,
             |s| s.import_button,
             |s| s.import_done,
+            |s| s.table_count,
         ];
         for lang in Lang::ALL {
             for template in templates {

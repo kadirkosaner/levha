@@ -326,4 +326,10 @@ pub const ZH: Strings = Strings {
     import_failed: "此文件不是 Trello 看板导出文件。",
     import_done: "已导入“{}”。",
     import_stats: ["列表", "卡片", "清单条目", "评论"],
+
+    table: "表格",
+    created_column: "创建时间",
+    group_by_list: "按列表分组",
+    table_empty: "没有符合搜索或筛选条件的卡片。",
+    table_count: "卡片：{}",
 };

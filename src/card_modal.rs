@@ -684,14 +684,16 @@ fn side_column(
         });
     }
     ui.add_space(12.0);
-    caption(
-        ui,
-        &fill(
-            t().created_on,
-            &[&format_long(date_of(ed.draft.created_at))],
-        ),
-        p,
-    );
+    if ed.draft.created_at > 0 {
+        caption(
+            ui,
+            &fill(
+                t().created_on,
+                &[&format_long(date_of(ed.draft.created_at))],
+            ),
+            p,
+        );
+    }
 }
 
 fn popup(response: &egui::Response) -> egui::Popup<'_> {

@@ -317,4 +317,10 @@ pub const KO: Strings = Strings {
     import_failed: "이 파일은 Trello 보드 내보내기 파일이 아닙니다.",
     import_done: "“{}” 보드를 가져왔습니다.",
     import_stats: ["목록", "카드", "체크리스트 항목", "댓글"],
+
+    table: "표",
+    created_column: "만든 날짜",
+    group_by_list: "목록별로 묶기",
+    table_empty: "검색이나 필터에 맞는 카드가 없습니다.",
+    table_count: "카드: {}",
 };
