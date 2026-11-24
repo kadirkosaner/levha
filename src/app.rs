@@ -169,6 +169,7 @@ impl LevhaApp {
         let path = store::data_path().join("levha.json");
         let today = chrono::Local::now().date_naive();
         // A copy a day, before anything is written.
+        store::migrate_backup_dir(&path);
         let _ = store::daily_backup(&path, today);
         // The computer's language until the person picks one. Set before loading,
         // so a first-run sample board is written in it.
@@ -2340,7 +2341,7 @@ fn drop_slot(ui: &mut egui::Ui, height: f32, p: Palette) {
     ));
 }
 
-/// One line in the Bugün view. Returns true when clicked.
+/// One line in the Today view. Returns true when clicked.
 fn today_row(ui: &mut egui::Ui, item: &TodayItem, today: NaiveDate, p: Palette) -> bool {
     let response = Frame::new()
         .fill(p.card)

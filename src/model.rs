@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_COLUMNS: usize = 16;
 /// Number of label and cover colors; the colors themselves live in `theme::LABEL_COLORS`.
 pub const COLOR_COUNT: u8 = 10;
-/// Number of board grounds: Düz, Taş, Sis, Kâğıt. 0 is the theme's own board color.
+/// Number of board grounds: Plain, Stone, Mist, Paper. 0 is the theme's own board color.
 pub const BACKGROUND_COUNT: u8 = 4;
 pub const MAX_LABELS: usize = 20;
 pub const MAX_LABEL_NAME: usize = 30;
@@ -865,7 +865,7 @@ mod tests {
     #[test]
     fn a_new_project_starts_with_three_columns() {
         let mut board = Board::empty();
-        let id = board.add_project("Mutfak");
+        let id = board.add_project("Kitchen");
         let project = &board.projects[&id];
         let titles: Vec<_> = project
             .column_order
@@ -878,29 +878,29 @@ mod tests {
     #[test]
     fn a_column_can_be_inserted_between_the_first_and_second() {
         let mut board = Board::empty();
-        let id = board.add_project("Okul");
-        assert!(board.insert_column(id, 1, "Beklemede").is_some());
+        let id = board.add_project("School");
+        assert!(board.insert_column(id, 1, "On hold").is_some());
         let project = &board.projects[&id];
         let titles: Vec<_> = project
             .column_order
             .iter()
             .map(|column_id| project.columns[column_id].title.as_str())
             .collect();
-        assert_eq!(titles, ["Yapılacak", "Beklemede", "Sürüyor", "Bitti"]);
+        assert_eq!(titles, ["Yapılacak", "On hold", "Sürüyor", "Bitti"]);
     }
 
     #[test]
     fn cards_move_across_columns_and_reorder() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let todo = board.projects[&id].column_order[0];
         let doing = board.projects[&id].column_order[1];
-        let first = board.add_card(id, todo, "Bir", "", 0).unwrap();
-        let second = board.add_card(id, todo, "İki", "", 0).unwrap();
+        let first = board.add_card(id, todo, "One", "", 0).unwrap();
+        let second = board.add_card(id, todo, "Two", "", 0).unwrap();
         assert!(board.relocate(id, first, doing, None));
         assert_eq!(board.projects[&id].columns[&todo].card_ids, vec![second]);
         assert_eq!(board.projects[&id].columns[&doing].card_ids, vec![first]);
-        let third = board.add_card(id, todo, "Üç", "", 0).unwrap();
+        let third = board.add_card(id, todo, "Three", "", 0).unwrap();
         assert!(board.relocate(id, third, todo, Some(second)));
         assert_eq!(
             board.projects[&id].columns[&todo].card_ids,
@@ -911,7 +911,7 @@ mod tests {
     #[test]
     fn a_card_dropped_on_the_next_card_moves_down_one_place() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let todo = board.projects[&id].column_order[0];
         let a = board.add_card(id, todo, "A", "", 0).unwrap();
         let b = board.add_card(id, todo, "B", "", 0).unwrap();
@@ -925,9 +925,9 @@ mod tests {
     #[test]
     fn a_card_listed_in_two_columns_is_kept_once() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let columns = board.projects[&id].column_order.clone();
-        let card = board.add_card(id, columns[0], "Bir", "", 0).unwrap();
+        let card = board.add_card(id, columns[0], "One", "", 0).unwrap();
         board
             .projects
             .get_mut(&id)
@@ -944,9 +944,9 @@ mod tests {
     #[test]
     fn saving_a_card_cleans_labels_checklist_and_cover() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let todo = board.projects[&id].column_order[0];
-        let card_id = board.add_card(id, todo, "Bir", "", 0).unwrap();
+        let card_id = board.add_card(id, todo, "One", "", 0).unwrap();
         let mut draft = board.projects[&id].cards[&card_id].clone();
         draft.title = "   ".to_owned();
         draft.labels = vec![2, 2, 99];
@@ -954,7 +954,7 @@ mod tests {
         draft.due_done = true;
         draft.checklist = vec![
             CheckItem {
-                text: "  süt ".to_owned(),
+                text: "  milk ".to_owned(),
                 done: true,
             },
             CheckItem {
@@ -964,12 +964,12 @@ mod tests {
         ];
         assert!(board.save_card(id, &draft));
         let card = &board.projects[&id].cards[&card_id];
-        assert_eq!(card.title, "Bir");
+        assert_eq!(card.title, "One");
         assert_eq!(card.labels, vec![2]);
         assert_eq!(card.cover, None);
         assert!(!card.due_done, "no date, so nothing to complete");
         assert_eq!(card.checklist.len(), 1);
-        assert_eq!(card.checklist[0].text, "süt");
+        assert_eq!(card.checklist[0].text, "milk");
         assert_eq!(card.progress(), Some((1, 1)));
         assert!(
             !board.save_card(id, &draft),
@@ -980,23 +980,23 @@ mod tests {
     #[test]
     fn deleting_a_label_takes_it_off_every_card() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let todo = board.projects[&id].column_order[0];
-        let card_id = board.add_card(id, todo, "Bir", "", 0).unwrap();
+        let card_id = board.add_card(id, todo, "One", "", 0).unwrap();
         let mut draft = board.projects[&id].cards[&card_id].clone();
         draft.labels = vec![1, 3];
         board.save_card(id, &draft);
         assert!(board.delete_label(id, 3));
         assert_eq!(board.projects[&id].cards[&card_id].labels, vec![1]);
         assert_eq!(board.projects[&id].labels.len(), 5);
-        let added = board.add_label(id, "Toplantı", 6).unwrap();
+        let added = board.add_label(id, "Meeting", 6).unwrap();
         assert_eq!(added, 7);
     }
 
     #[test]
     fn due_dates_turn_soon_then_overdue() {
         let today = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
-        let mut card = Card::new(1, "Bir".to_owned(), String::new(), 0);
+        let mut card = Card::new(1, "One".to_owned(), String::new(), 0);
         assert_eq!(card.due_state(today), None);
         card.due = Some(today + chrono::Duration::days(5));
         assert_eq!(card.due_state(today), Some(DueState::Later));
@@ -1011,7 +1011,7 @@ mod tests {
     #[test]
     fn archived_cards_leave_the_board_and_come_back_to_their_list() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let columns = board.projects[&id].column_order.clone();
         let a = board.add_card(id, columns[2], "A", "", 0).unwrap();
         let b = board.add_card(id, columns[2], "B", "", 0).unwrap();
@@ -1034,7 +1034,7 @@ mod tests {
     #[test]
     fn a_card_can_be_placed_at_an_exact_spot() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let columns = board.projects[&id].column_order.clone();
         let a = board.add_card(id, columns[0], "A", "", 0).unwrap();
         let b = board.add_card(id, columns[0], "B", "", 0).unwrap();
@@ -1055,7 +1055,7 @@ mod tests {
     #[test]
     fn a_list_over_its_limit_says_so() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let column = board.projects[&id].column_order[1];
         assert!(board.set_limit(id, column, Some(1)));
         board.add_card(id, column, "A", "", 0);
@@ -1074,7 +1074,7 @@ mod tests {
     #[test]
     fn the_last_column_cannot_be_deleted() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         let columns = board.projects[&id].column_order.clone();
         let card = board.add_card(id, columns[1], "Taslak", "not", 0).unwrap();
         assert!(board.delete_column(id, columns[1]));
@@ -1087,7 +1087,7 @@ mod tests {
     #[test]
     fn column_count_stops_at_the_limit() {
         let mut board = Board::empty();
-        let id = board.add_project("İş");
+        let id = board.add_project("Work");
         for index in 0..20 {
             board.insert_column(id, 1, &format!("Ara {index}"));
         }
@@ -1097,8 +1097,8 @@ mod tests {
     #[test]
     fn removing_the_open_project_selects_a_neighbor() {
         let mut board = Board::empty();
-        let first = board.add_project("Bir");
-        let second = board.add_project("İki");
+        let first = board.add_project("One");
+        let second = board.add_project("Two");
         assert!(board.remove_project(second));
         assert_eq!(board.active_project_id, Some(first));
         assert!(board.remove_project(first));

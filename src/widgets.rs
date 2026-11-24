@@ -288,7 +288,7 @@ pub fn heading(ui: &mut egui::Ui, text: &str, p: Palette) {
     ui.label(RichText::new(text).font(semibold(15.0)).color(p.ink));
 }
 
-/// Small uppercase field label, e.g. "ETİKETLER".
+/// Small uppercase field label, e.g. "LABELS".
 pub fn overline(ui: &mut egui::Ui, text: &str, p: Palette) {
     ui.label(
         RichText::new(crate::i18n::upper(text))
