@@ -7,8 +7,12 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 ### Added
 - Table view: a Table tab beside Board and Calendar lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort by it (again to reverse, a third time for the board order). Cards can be grouped by list. Search and filter hide the rows that don't match. Click a row to open the card.
 
+- A welcome window on first start asks for the interface language, with the computer's language already chosen. Choosing another one shows the window in it right away and remakes the sample board in that language.
+
 ### Fixed
 - Cards imported from Trello get their real creation date, read from the Trello card id.
+- Settings: theme tiles and keyboard keys on the right edge were cut off under the scroll bar, especially with a larger interface size. Shortcut rows are now compact, with the keys lined up with their names.
+- Publishing a release on GitHub no longer starts two builds of the same version.
 
 ## [1.4.0] - 2026-11-24
 

@@ -375,4 +375,8 @@ pub const IT: Strings = Strings {
     group_by_list: "Raggruppa per lista",
     table_empty: "Nessuna scheda corrisponde alla ricerca o al filtro.",
     table_count: "Schede: {}",
+
+    welcome_title: "Benvenuto in Levha",
+    welcome_body: "Scegli la lingua di Levha. Puoi cambiarla in qualsiasi momento nelle Impostazioni.",
+    continue_button: "Continua",
 };
