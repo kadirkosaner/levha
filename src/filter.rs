@@ -12,13 +12,14 @@ pub struct Filter {
     pub due: Option<DueState>,
 }
 
-/// Turkish-aware lower case: İ → i and I → ı. `str::to_lowercase` turns İ
-/// into "i̇" (i plus a combining dot), so "İş" would never match "iş".
+/// Lower case for matching, with the dotted and dotless i treated as one
+/// letter: I, ı, İ and i all become i. Card text can be in any language, so
+/// "Idea" has to match "idea" and "IŞIK" has to match "ışık". Plain
+/// `str::to_lowercase` would also turn İ into "i̇" (i plus a combining dot).
 pub fn fold(text: &str) -> String {
     text.chars()
         .flat_map(|c| match c {
-            'İ' => vec!['i'],
-            'I' => vec!['ı'],
+            'İ' | 'I' | 'ı' => vec!['i'],
             _ => c.to_lowercase().collect(),
         })
         .collect()
@@ -46,7 +47,15 @@ impl Filter {
             || card
                 .checklist
                 .iter()
-                .any(|item| fold(&item.text).contains(&needle));
+                .any(|item| fold(&item.text).contains(&needle))
+            || card
+                .comments
+                .iter()
+                .any(|comment| fold(&comment.text).contains(&needle))
+            || card
+                .attachments
+                .iter()
+                .any(|attachment| fold(&attachment.name).contains(&needle));
         let label_ok =
             self.labels.is_empty() || self.labels.iter().any(|id| card.labels.contains(id));
         let due_ok = self
@@ -70,15 +79,36 @@ mod tests {
     }
 
     #[test]
-    fn turkish_capitals_match_their_own_small_letters() {
-        assert_eq!(fold("İŞ IŞIK"), "iş ışık");
-        let filter = Filter {
-            text: "iş".to_owned(),
+    fn dotted_and_dotless_i_match_in_every_language() {
+        assert_eq!(fold("İŞ IŞIK Idea"), "iş işik idea");
+        let today = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
+        let search = |text: &str| Filter {
+            text: text.to_owned(),
             ..Filter::default()
         };
+        assert!(search("iş").matches(&card("İş planı"), today));
+        assert!(search("ışık").matches(&card("IŞIK AL"), today));
+        assert!(search("idea").matches(&card("Idea board"), today));
+        assert!(!search("iş").matches(&card("Ev planı"), today));
+    }
+
+    #[test]
+    fn comments_and_attachment_names_are_searched() {
         let today = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
-        assert!(filter.matches(&card("İş planı"), today));
-        assert!(!filter.matches(&card("Işık al"), today));
+        let mut board = Board::empty();
+        let id = board.add_project("Test");
+        let column = board.projects[&id].column_order[0];
+        let card_id = board.add_card(id, column, "Tap", "", 0).unwrap();
+        board.add_comment(id, card_id, "The plumber comes Tuesday");
+        board.add_attachment(id, card_id, "invoice.pdf", "1/invoice.pdf", 1);
+        let card = board.card(id, card_id).unwrap();
+        for text in ["plumber", "invoice"] {
+            let filter = Filter {
+                text: text.to_owned(),
+                ..Filter::default()
+            };
+            assert!(filter.matches(card, today), "{text}");
+        }
     }
 
     #[test]
