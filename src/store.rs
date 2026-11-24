@@ -114,7 +114,7 @@ pub struct Loaded {
 /// Reads the board and the saved settings.
 /// A missing file comes back as the sample board, marked unsaved.
 /// An unreadable file is first moved aside, so the sample never overwrites it.
-/// Older files without a theme open on Açık; old theme names map to the new four (see ThemeId).
+/// Older files without a theme open on Light; old theme names map to the new four (see ThemeId).
 pub fn load(path: &Path) -> Loaded {
     let fresh = |backup| Loaded {
         board: Board::sample(now_unix()),
@@ -159,7 +159,7 @@ pub fn read_backup(path: &Path) -> Option<Board> {
 }
 
 fn set_aside(path: &Path) -> Option<PathBuf> {
-    let backup = path.with_file_name(format!("levha-bozuk-{}.json", now_unix()));
+    let backup = path.with_file_name(format!("levha-corrupt-{}.json", now_unix()));
     fs::rename(path, &backup).ok().map(|_| backup)
 }
 
@@ -182,10 +182,37 @@ pub fn save(path: &Path, board: &Board, prefs: Prefs) -> std::io::Result<()> {
 pub const BACKUPS_KEPT: usize = 10;
 
 pub fn backup_dir(path: &Path) -> PathBuf {
-    path.with_file_name("yedekler")
+    path.with_file_name("backups")
 }
 
-/// On the first run of a day, copies the save file into `yedekler/` as
+/// Versions before 1.1 kept backups in `yedekler/`. Moves that folder to
+/// `backups/` once, or, if both exist, moves the copies across one by one.
+pub fn migrate_backup_dir(path: &Path) {
+    let old = path.with_file_name("yedekler");
+    if !old.is_dir() {
+        return;
+    }
+    let new = backup_dir(path);
+    if !new.exists() && fs::rename(&old, &new).is_ok() {
+        return;
+    }
+    if fs::create_dir_all(&new).is_err() {
+        return;
+    }
+    for copy in backup_files(&old) {
+        if let Some(name) = copy.file_name() {
+            let target = new.join(name);
+            if !target.exists() {
+                let _ = fs::rename(&copy, &target);
+            }
+        }
+    }
+    // Only goes if nothing is left in it.
+    let _ = fs::remove_dir(&old);
+    let _ = prune_backups(&new);
+}
+
+/// On the first run of a day, copies the save file into `backups/` as
 /// `levha-YYYY-MM-DD.json` and drops all but the newest ten copies.
 /// Returns the copy it made, if any.
 pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Option<PathBuf>> {
@@ -205,7 +232,7 @@ pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Op
     Ok(made)
 }
 
-/// Copies the save file into `yedekler/` right now, named by date and time,
+/// Copies the save file into `backups/` right now, named by date and time,
 /// and keeps the newest ten copies.
 pub fn backup_now(path: &Path) -> std::io::Result<PathBuf> {
     let dir = backup_dir(path);
@@ -251,6 +278,13 @@ fn prune_backups(dir: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+pub fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,12 +294,12 @@ mod tests {
     fn an_older_file_without_a_theme_opens_on_the_default() {
         let path = std::env::temp_dir().join(format!("levha-old-{}.json", std::process::id()));
         let mut board = Board::empty();
-        board.add_project("Mutfak");
+        board.add_project("Kitchen");
         fs::write(&path, serde_json::to_string(&board).unwrap()).unwrap();
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.prefs.theme, ThemeId::Acik);
+        assert_eq!(loaded.prefs.theme, ThemeId::Light);
         assert_eq!(loaded.board.projects.len(), 1);
     }
 
@@ -273,12 +307,12 @@ mod tests {
     fn the_chosen_theme_is_still_there_after_a_save() {
         let path = std::env::temp_dir().join(format!("levha-theme-{}.json", std::process::id()));
         let mut board = Board::empty();
-        board.add_project("Mutfak");
+        board.add_project("Kitchen");
         save(
             &path,
             &board,
             Prefs {
-                theme: ThemeId::Grafit,
+                theme: ThemeId::Graphite,
                 compact: true,
                 language: Some(Lang::En),
                 zoom: 2,
@@ -289,12 +323,12 @@ mod tests {
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.prefs.theme, ThemeId::Grafit);
+        assert_eq!(loaded.prefs.theme, ThemeId::Graphite);
         assert!(loaded.prefs.compact);
         assert_eq!(loaded.prefs.language, Some(Lang::En));
         assert_eq!(loaded.prefs.zoom, 2);
         assert!(loaded.prefs.label_names, "missing keys keep their defaults");
-        assert_eq!(loaded.board.active().unwrap().name, "Mutfak");
+        assert_eq!(loaded.board.active().unwrap().name, "Kitchen");
     }
 
     #[test]
@@ -311,7 +345,7 @@ mod tests {
         let loaded = load(&path);
         let _ = fs::remove_file(&path);
         assert!(loaded.from_disk);
-        assert_eq!(loaded.prefs.theme, ThemeId::Acik);
+        assert_eq!(loaded.prefs.theme, ThemeId::Light);
     }
 
     #[test]
@@ -360,19 +394,43 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("levha-broken-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("levha.json");
-        fs::write(&path, "{ yarım kalmış").unwrap();
+        fs::write(&path, "{ half written").unwrap();
         let loaded = load(&path);
         assert!(!loaded.from_disk);
         let backup = loaded.backup.expect("backup path");
-        assert_eq!(fs::read_to_string(&backup).unwrap(), "{ yarım kalmış");
+        assert_eq!(fs::read_to_string(&backup).unwrap(), "{ half written");
         assert!(!path.exists());
+        assert!(
+            backup
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("levha-corrupt-"))
+        );
         let _ = fs::remove_dir_all(&dir);
     }
-}
 
-pub fn now_unix() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_secs() as i64)
-        .unwrap_or(0)
+    #[test]
+    fn backups_from_the_old_folder_move_to_the_new_one() {
+        let dir = std::env::temp_dir().join(format!("levha-migrate-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("levha.json");
+        let old = dir.join("yedekler");
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("levha-2026-11-01.json"), "{}").unwrap();
+        migrate_backup_dir(&path);
+        assert!(!old.exists());
+        assert!(backup_dir(&path).join("levha-2026-11-01.json").exists());
+
+        // Both folders present: copies are merged, nothing is overwritten.
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("levha-2026-11-02.json"), "{}").unwrap();
+        fs::write(old.join("levha-2026-11-01.json"), "old").unwrap();
+        migrate_backup_dir(&path);
+        assert!(backup_dir(&path).join("levha-2026-11-02.json").exists());
+        assert_eq!(
+            fs::read_to_string(backup_dir(&path).join("levha-2026-11-01.json")).unwrap(),
+            "{}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

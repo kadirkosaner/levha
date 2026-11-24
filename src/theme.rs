@@ -4,24 +4,30 @@ use serde::{Deserialize, Serialize};
 /// Four quiet themes. The interface itself is neutral; color is kept for
 /// meaning: label dots, late and finished due dates.
 ///
-/// Files from the ten-theme version still load: each old name maps to the
-/// closest new theme.
+/// Files from earlier versions still load: the Turkish names of these four
+/// (acik, kum, koyu, grafit) and each of the ten older themes map to the
+/// closest one here.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeId {
     #[default]
-    #[serde(alias = "deniz", alias = "lavanta", alias = "kontrast")]
-    Acik,
-    #[serde(alias = "kagit", alias = "zeytin", alias = "gul")]
-    Kum,
-    #[serde(alias = "lacivert", alias = "orman")]
-    Koyu,
-    #[serde(alias = "gece")]
-    Grafit,
+    #[serde(alias = "acik", alias = "deniz", alias = "lavanta", alias = "kontrast")]
+    Light,
+    #[serde(alias = "kum", alias = "kagit", alias = "zeytin", alias = "gul")]
+    Sand,
+    #[serde(alias = "koyu", alias = "lacivert", alias = "orman")]
+    Dark,
+    #[serde(alias = "grafit", alias = "gece")]
+    Graphite,
 }
 
 impl ThemeId {
-    pub const ALL: [ThemeId; 4] = [ThemeId::Acik, ThemeId::Kum, ThemeId::Koyu, ThemeId::Grafit];
+    pub const ALL: [ThemeId; 4] = [
+        ThemeId::Light,
+        ThemeId::Sand,
+        ThemeId::Dark,
+        ThemeId::Graphite,
+    ];
 
     fn index(self) -> usize {
         Self::ALL
@@ -40,7 +46,7 @@ impl ThemeId {
 
     pub fn palette(self) -> Palette {
         match self {
-            ThemeId::Acik => Palette {
+            ThemeId::Light => Palette {
                 board: rgb(250, 250, 250),
                 sidebar: rgb(244, 244, 245),
                 column: rgb(241, 241, 242),
@@ -72,7 +78,7 @@ impl ThemeId {
                 cover_alpha: 0.32,
                 dark: false,
             },
-            ThemeId::Kum => Palette {
+            ThemeId::Sand => Palette {
                 board: rgb(247, 246, 243),
                 sidebar: rgb(241, 239, 234),
                 column: rgb(239, 237, 232),
@@ -104,7 +110,7 @@ impl ThemeId {
                 cover_alpha: 0.32,
                 dark: false,
             },
-            ThemeId::Koyu => Palette {
+            ThemeId::Dark => Palette {
                 board: rgb(15, 15, 16),
                 sidebar: rgb(11, 11, 12),
                 column: rgb(22, 22, 24),
@@ -136,7 +142,7 @@ impl ThemeId {
                 cover_alpha: 0.45,
                 dark: true,
             },
-            ThemeId::Grafit => Palette {
+            ThemeId::Graphite => Palette {
                 board: rgb(21, 20, 18),
                 sidebar: rgb(17, 16, 14),
                 column: rgb(28, 27, 25),
@@ -203,7 +209,7 @@ pub struct Palette {
     pub warning: Color32,
     pub warning_bg: Color32,
     pub success: Color32,
-    /// Board grounds: Düz, Taş, Sis, Kâğıt.
+    /// Board grounds: Plain, Stone, Mist, Paper.
     pub backgrounds: [Color32; crate::model::BACKGROUND_COUNT as usize],
     /// How strongly a cover color shows over the card.
     pub cover_alpha: f32,
@@ -349,7 +355,7 @@ mod tests {
             .into_iter()
             .filter(|t| t.palette().dark)
             .collect();
-        assert_eq!(dark, [ThemeId::Koyu, ThemeId::Grafit]);
+        assert_eq!(dark, [ThemeId::Dark, ThemeId::Graphite]);
     }
 
     #[test]
@@ -373,11 +379,28 @@ mod tests {
     #[test]
     fn old_theme_names_land_on_the_closest_new_theme() {
         let read = |name: &str| serde_json::from_value::<ThemeId>(serde_json::json!(name)).unwrap();
-        assert_eq!(read("kagit"), ThemeId::Kum);
-        assert_eq!(read("deniz"), ThemeId::Acik);
-        assert_eq!(read("gece"), ThemeId::Grafit);
-        assert_eq!(read("lacivert"), ThemeId::Koyu);
-        assert_eq!(read("grafit"), ThemeId::Grafit);
-        assert_eq!(read("acik"), ThemeId::Acik);
+        assert_eq!(read("kagit"), ThemeId::Sand);
+        assert_eq!(read("deniz"), ThemeId::Light);
+        assert_eq!(read("gece"), ThemeId::Graphite);
+        assert_eq!(read("lacivert"), ThemeId::Dark);
+        assert_eq!(read("grafit"), ThemeId::Graphite);
+        assert_eq!(read("acik"), ThemeId::Light);
+        assert_eq!(read("kum"), ThemeId::Sand);
+        assert_eq!(read("koyu"), ThemeId::Dark);
+    }
+
+    #[test]
+    fn themes_are_saved_under_their_english_names() {
+        let written: Vec<String> = ThemeId::ALL
+            .iter()
+            .map(|theme| {
+                serde_json::to_value(theme)
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(written, ["light", "sand", "dark", "graphite"]);
     }
 }
