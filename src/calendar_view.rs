@@ -46,9 +46,14 @@ impl LevhaApp {
             .column_order
             .iter()
             .filter_map(|id| project.columns.get(id))
-            .flat_map(|column| column.card_ids.iter())
-            .filter_map(|id| project.cards.get(id))
-            .map(|card: &Card| Entry {
+            .flat_map(|column| {
+                column
+                    .card_ids
+                    .iter()
+                    .filter_map(|id| project.cards.get(id))
+                    .map(move |card| (column.title.as_str(), card))
+            })
+            .map(|(list, card): (&str, &Card)| Entry {
                 id: card.id,
                 title: card.title.clone(),
                 due: card.due,
@@ -58,7 +63,15 @@ impl LevhaApp {
                     .first()
                     .and_then(|id| project.labels.iter().find(|label| label.id == *id))
                     .map(|label| label_color(label.color)),
-                matches: !filter_on || self.filter.matches(card, today),
+                matches: !filter_on
+                    || self.filter.matches(
+                        card,
+                        today,
+                        crate::filter::Context {
+                            labels: &project.labels,
+                            list,
+                        },
+                    ),
             })
             .collect();
 

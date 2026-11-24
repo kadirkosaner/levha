@@ -382,7 +382,19 @@ pub struct Board {
     pub active_project_id: Option<u64>,
     pub project_order: Vec<u64>,
     pub projects: BTreeMap<u64, Project>,
+    /// Searches kept in the sidebar, for every project.
+    #[serde(default)]
+    pub saved_searches: Vec<SavedSearch>,
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SavedSearch {
+    pub name: String,
+    /// The search box text, e.g. "label:urgent date:week".
+    pub query: String,
+}
+
+pub const MAX_SAVED_SEARCHES: usize = 20;
 
 impl Board {
     pub fn empty() -> Self {
@@ -391,6 +403,7 @@ impl Board {
             active_project_id: None,
             project_order: Vec::new(),
             projects: BTreeMap::new(),
+            saved_searches: Vec::new(),
         }
     }
 
@@ -565,6 +578,36 @@ impl Board {
         card.attachments.clear();
         card.cover_image = None;
         card
+    }
+
+    /// Keeps a search in the sidebar. The same search saved again takes the
+    /// new name instead of being listed twice.
+    pub fn save_search(&mut self, name: &str, query: &str) -> bool {
+        let query = trim_chars(query.trim(), MAX_NOTE);
+        let name = clean_title(name, &query);
+        if query.is_empty() {
+            return false;
+        }
+        if let Some(saved) = self.saved_searches.iter_mut().find(|s| s.query == query) {
+            if saved.name == name {
+                return false;
+            }
+            saved.name = name;
+            return true;
+        }
+        if self.saved_searches.len() >= MAX_SAVED_SEARCHES {
+            return false;
+        }
+        self.saved_searches.push(SavedSearch { name, query });
+        true
+    }
+
+    pub fn remove_saved_search(&mut self, index: usize) -> bool {
+        if index >= self.saved_searches.len() {
+            return false;
+        }
+        self.saved_searches.remove(index);
+        true
     }
 
     pub fn rename_project(&mut self, project_id: u64, name: &str) -> bool {
@@ -1002,6 +1045,100 @@ impl Board {
         }
         if let Some(column) = project.columns.get_mut(&column_id) {
             column.card_ids.push(card_id);
+        }
+        true
+    }
+
+    /// Moves several cards together to `to_column`, in their board order,
+    /// placed where `index` points once the dragged card `lead` is lifted out
+    /// (the same counting as `place_card`). Returns how many moved.
+    pub fn move_cards(
+        &mut self,
+        project_id: u64,
+        ids: &[u64],
+        lead: u64,
+        to_column: u64,
+        index: usize,
+    ) -> usize {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return 0;
+        };
+        if !project.columns.contains_key(&to_column) {
+            return 0;
+        }
+        // Board order, so the cards keep their order when they land.
+        let ordered: Vec<(u64, u64)> = project
+            .column_order
+            .iter()
+            .filter_map(|id| project.columns.get(id))
+            .flat_map(|column| column.card_ids.iter().map(move |card| (column.id, *card)))
+            .filter(|(_, card)| ids.contains(card))
+            .collect();
+        if ordered.is_empty() {
+            return 0;
+        }
+        // The card the group lands in front of: the one at `index` once the
+        // lead is lifted out, skipping cards that are moving too.
+        let target: Vec<u64> = project.columns[&to_column]
+            .card_ids
+            .iter()
+            .copied()
+            .filter(|card| *card != lead)
+            .collect();
+        let anchor = target
+            .iter()
+            .skip(index)
+            .find(|card| !ids.contains(card))
+            .copied();
+        for column in project.columns.values_mut() {
+            column.card_ids.retain(|card| !ids.contains(card));
+        }
+        let to_ids = &mut project
+            .columns
+            .get_mut(&to_column)
+            .expect("checked above")
+            .card_ids;
+        let at = anchor
+            .and_then(|anchor| to_ids.iter().position(|card| *card == anchor))
+            .unwrap_or(to_ids.len());
+        for (offset, (_, card)) in ordered.iter().enumerate() {
+            to_ids.insert(at + offset, *card);
+        }
+        for (from, card) in &ordered {
+            if *from != to_column {
+                project.log_move(*card, *from, to_column);
+            }
+        }
+        ordered.len()
+    }
+
+    /// Puts a label on every card given; if all of them have it already,
+    /// takes it off instead.
+    pub fn toggle_label_on(&mut self, project_id: u64, ids: &[u64], label: u64) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        if !project.labels.iter().any(|l| l.id == label) {
+            return false;
+        }
+        let cards: Vec<u64> = ids
+            .iter()
+            .copied()
+            .filter(|id| project.cards.contains_key(id))
+            .collect();
+        if cards.is_empty() {
+            return false;
+        }
+        let all_have = cards
+            .iter()
+            .all(|id| project.cards[id].labels.contains(&label));
+        for id in cards {
+            let card = project.cards.get_mut(&id).expect("filtered above");
+            if all_have {
+                card.labels.retain(|l| *l != label);
+            } else if !card.labels.contains(&label) {
+                card.labels.push(label);
+            }
         }
         true
     }
@@ -1936,5 +2073,67 @@ mod tests {
             Repeat::Monthly.next(day),
             NaiveDate::from_ymd_opt(2026, 4, 30).unwrap()
         );
+    }
+
+    #[test]
+    fn saved_searches_are_kept_once_and_can_be_removed() {
+        let mut board = Board::empty();
+        assert!(!board.save_search("Nothing", "   "));
+        assert!(board.save_search("Urgent this week", "label:urgent date:week"));
+        assert!(board.save_search("", "no:date"));
+        assert_eq!(
+            board.saved_searches[1].name, "no:date",
+            "an empty name uses the search"
+        );
+        assert!(board.save_search("Renamed", "label:urgent date:week"));
+        assert_eq!(board.saved_searches.len(), 2);
+        assert_eq!(board.saved_searches[0].name, "Renamed");
+        assert!(board.remove_saved_search(0));
+        assert!(!board.remove_saved_search(5));
+        assert_eq!(board.saved_searches.len(), 1);
+    }
+
+    #[test]
+    fn several_cards_move_together_in_board_order() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let order = board.projects[&id].column_order.clone();
+        let (todo, doing) = (order[0], order[1]);
+        let a = board.add_card(id, todo, "A", "", 0).unwrap();
+        let b = board.add_card(id, todo, "B", "", 0).unwrap();
+        let c = board.add_card(id, doing, "C", "", 0).unwrap();
+        let d = board.add_card(id, doing, "D", "", 0).unwrap();
+        // Drag B (with A picked too) to just before D in Doing.
+        assert_eq!(board.move_cards(id, &[b, a], b, doing, 1), 2);
+        assert_eq!(
+            board.projects[&id].columns[&doing].card_ids,
+            vec![c, a, b, d]
+        );
+        assert!(board.projects[&id].columns[&todo].card_ids.is_empty());
+        assert!(matches!(
+            board.card(id, a).unwrap().activity.last(),
+            Some(Activity::Moved { .. })
+        ));
+        // Past the end appends.
+        assert_eq!(board.move_cards(id, &[c, d], c, todo, usize::MAX), 2);
+        assert_eq!(board.projects[&id].columns[&todo].card_ids, vec![c, d]);
+    }
+
+    #[test]
+    fn a_label_goes_on_all_cards_or_comes_off_all() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let a = board.add_card(id, todo, "A", "", 0).unwrap();
+        let b = board.add_card(id, todo, "B", "", 0).unwrap();
+        let label = board.projects[&id].labels[0].id;
+        let mut draft = board.card(id, a).unwrap().clone();
+        draft.labels = vec![label];
+        board.save_card(id, &draft);
+        assert!(board.toggle_label_on(id, &[a, b], label));
+        assert!(board.card(id, b).unwrap().labels.contains(&label));
+        assert!(board.toggle_label_on(id, &[a, b], label));
+        assert!(board.card(id, a).unwrap().labels.is_empty());
+        assert!(!board.toggle_label_on(id, &[a], 999));
     }
 }

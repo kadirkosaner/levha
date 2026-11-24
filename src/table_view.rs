@@ -154,7 +154,11 @@ impl LevhaApp {
                 .filter_map(|id| project.cards.get(id))
                 .enumerate()
             {
-                if self.filter.matches(card, today) {
+                let context = crate::filter::Context {
+                    labels: &project.labels,
+                    list: &column.title,
+                };
+                if self.filter.matches(card, today, context) {
                     rows.push(Row::new(
                         card,
                         &column.title,

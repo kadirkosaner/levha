@@ -7,6 +7,9 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 ### Added
 - Table view: a Table tab beside Board and Calendar lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort by it (again to reverse, a third time for the board order). Cards can be grouped by list. Search and filter hide the rows that don't match. Click a row to open the card.
 
+- Advanced search in the search box and the command palette: `label:`, `list:`, `date:overdue` / `today` / `tomorrow` / `week` / `done`, `no:date`, `no:label`, and `-` in front of any term to leave it out. Turkish keys work too (`etiket:`, `liste:`, `tarih:gecikti`, `yok:tarih`). Recognised terms are coloured as you type, and hovering over the search box shows them.
+- Saved searches: the bookmark button beside the search box keeps a search in the sidebar; a click runs it again on the open project.
+- Multi-select: Ctrl and a click picks cards one by one, Shift and a click picks a range. A bar along the bottom moves the picked cards to another list, puts a label on or takes it off, sets or clears their due date, or archives them. Dragging one picked card brings the others along, Delete archives them, and Ctrl+Z undoes each of these in one step.
 - A welcome window on first start asks for the interface language, with the computer's language already chosen. Choosing another one shows the window in it right away and remakes the sample board in that language.
 
 ### Fixed
