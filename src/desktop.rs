@@ -1,0 +1,343 @@
+//! Desktop integration on Windows: a tray icon that keeps Levha running
+//! when the window is closed, and system notifications for reminders.
+//!
+//! Notifications come from a background thread, because the interface
+//! doesn't redraw while its window is hidden in the tray. The interface
+//! hands the thread a list of upcoming reminders whenever the board changes.
+//!
+//! On other systems these are no-ops; reminders still show inside the window.
+
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use chrono::NaiveDate;
+
+/// A reminder the notification thread may announce.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pending {
+    pub card_id: u64,
+    pub due: NaiveDate,
+    /// Unix time the reminder goes off.
+    pub fire_at: i64,
+    pub snoozed_until: Option<i64>,
+    pub title: String,
+    pub body: String,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl Pending {
+    /// Announced once per card, due date and snooze.
+    fn key(&self) -> (u64, NaiveDate, Option<i64>) {
+        (self.card_id, self.due, self.snoozed_until)
+    }
+
+    fn is_due(&self, now: i64) -> bool {
+        now >= self.fire_at && self.snoozed_until.is_none_or(|until| now >= until)
+    }
+}
+
+/// The reminders that should be announced now and haven't been yet.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn take_due(
+    pending: &[Pending],
+    now: i64,
+    sent: &mut HashSet<(u64, NaiveDate, Option<i64>)>,
+) -> Vec<Pending> {
+    pending
+        .iter()
+        .filter(|item| item.is_due(now) && sent.insert(item.key()))
+        .cloned()
+        .collect()
+}
+
+pub struct Desktop {
+    pending: Arc<Mutex<Vec<Pending>>>,
+    notifications: Arc<AtomicBool>,
+    /// Set from the tray menu; the interface then closes for real.
+    pub quit: Arc<AtomicBool>,
+    #[cfg(windows)]
+    windows: windows::State,
+}
+
+impl Desktop {
+    pub fn new(
+        cc: &eframe::CreationContext<'_>,
+        data_dir: &std::path::Path,
+        notifications: bool,
+    ) -> Self {
+        let pending = Arc::new(Mutex::new(Vec::new()));
+        let notifications = Arc::new(AtomicBool::new(notifications));
+        let quit = Arc::new(AtomicBool::new(false));
+        #[cfg(windows)]
+        let windows = windows::State::new(cc, data_dir, pending.clone(), notifications.clone());
+        #[cfg(not(windows))]
+        let _ = (cc, data_dir);
+        Self {
+            pending,
+            notifications,
+            quit,
+            #[cfg(windows)]
+            windows,
+        }
+    }
+
+    /// Replaces the list of upcoming reminders the notification thread watches.
+    pub fn set_pending(&self, list: Vec<Pending>) {
+        if let Ok(mut pending) = self.pending.lock()
+            && *pending != list
+        {
+            *pending = list;
+        }
+    }
+
+    pub fn set_notifications(&self, on: bool) {
+        self.notifications.store(on, Ordering::Relaxed);
+    }
+
+    /// Shows or removes the tray icon, with its menu in the current language.
+    pub fn set_tray(&mut self, ctx: &egui::Context, on: bool) {
+        #[cfg(windows)]
+        self.windows.set_tray(ctx, on, self.quit.clone());
+        #[cfg(not(windows))]
+        let _ = (ctx, on);
+    }
+
+    /// Whether closing the window can hide it in the tray instead.
+    pub fn has_tray(&self) -> bool {
+        #[cfg(windows)]
+        return self.windows.has_tray();
+        #[cfg(not(windows))]
+        false
+    }
+
+    pub fn hide_window(&self) {
+        #[cfg(windows)]
+        self.windows.hide();
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    use std::collections::HashSet;
+    use std::path::Path;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+    use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsIconic, SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+    };
+
+    use super::{Pending, take_due};
+    use crate::i18n::t;
+
+    /// The id Windows shows notifications under, registered for this user.
+    const APP_ID: &str = "Levha.Levha";
+
+    pub struct State {
+        hwnd: Option<isize>,
+        tray: Option<TrayIcon>,
+    }
+
+    impl State {
+        pub fn new(
+            cc: &eframe::CreationContext<'_>,
+            data_dir: &Path,
+            pending: Arc<Mutex<Vec<Pending>>>,
+            enabled: Arc<AtomicBool>,
+        ) -> Self {
+            let hwnd = cc
+                .window_handle()
+                .ok()
+                .and_then(|handle| match handle.as_raw() {
+                    RawWindowHandle::Win32(win32) => Some(win32.hwnd.get()),
+                    _ => None,
+                });
+            let app_id = if register_app_id(data_dir) {
+                APP_ID
+            } else {
+                tauri_winrt_notification::Toast::POWERSHELL_APP_ID
+            };
+            std::thread::Builder::new()
+                .name("levha-reminders".into())
+                .spawn(move || notify_loop(app_id, pending, enabled))
+                .ok();
+            Self { hwnd, tray: None }
+        }
+
+        pub fn has_tray(&self) -> bool {
+            self.tray.is_some() && self.hwnd.is_some()
+        }
+
+        pub fn set_tray(&mut self, ctx: &egui::Context, on: bool, quit: Arc<AtomicBool>) {
+            // Rebuilt on every call so the menu follows the language.
+            self.tray = None;
+            if !on {
+                return;
+            }
+            let Some(hwnd) = self.hwnd else {
+                return;
+            };
+            let show = MenuItem::new(t().tray_show, true, None);
+            let exit = MenuItem::new(t().tray_quit, true, None);
+            let menu = Menu::new();
+            if menu
+                .append_items(&[&show, &PredefinedMenuItem::separator(), &exit])
+                .is_err()
+            {
+                return;
+            }
+            let Some(icon) = tray_image() else {
+                return;
+            };
+            self.tray = TrayIconBuilder::new()
+                .with_menu(Box::new(menu))
+                .with_tooltip("Levha")
+                .with_icon(icon)
+                .build()
+                .ok();
+
+            let (show_id, exit_id) = (show.id().clone(), exit.id().clone());
+            let menu_ctx = ctx.clone();
+            MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+                if event.id == exit_id {
+                    quit.store(true, Ordering::Relaxed);
+                }
+                if event.id == show_id || event.id == exit_id {
+                    show_window(hwnd);
+                    menu_ctx.request_repaint();
+                }
+            }));
+            let click_ctx = ctx.clone();
+            TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
+                let open = matches!(
+                    event,
+                    TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } | TrayIconEvent::DoubleClick { .. }
+                );
+                if open {
+                    show_window(hwnd);
+                    click_ctx.request_repaint();
+                }
+            }));
+        }
+
+        pub fn hide(&self) {
+            if let Some(hwnd) = self.hwnd {
+                // SAFETY: the handle is this program's own main window.
+                unsafe {
+                    ShowWindow(hwnd as _, SW_HIDE);
+                }
+            }
+        }
+    }
+
+    fn show_window(hwnd: isize) {
+        // SAFETY: the handle is this program's own main window.
+        unsafe {
+            if IsIconic(hwnd as _) != 0 {
+                ShowWindow(hwnd as _, SW_RESTORE);
+            } else {
+                ShowWindow(hwnd as _, SW_SHOW);
+            }
+            SetForegroundWindow(hwnd as _);
+        }
+    }
+
+    fn tray_image() -> Option<tray_icon::Icon> {
+        let image = image::load_from_memory(include_bytes!("../assets/levha.png"))
+            .ok()?
+            .resize(32, 32, image::imageops::FilterType::Lanczos3)
+            .into_rgba8();
+        let (width, height) = image.dimensions();
+        tray_icon::Icon::from_rgba(image.into_raw(), width, height).ok()
+    }
+
+    /// Windows shows notifications only from an app it knows. Registering
+    /// the name and icon under the user's own registry key is enough for a
+    /// program that wasn't installed.
+    fn register_app_id(data_dir: &Path) -> bool {
+        use winreg::RegKey;
+        use winreg::enums::HKEY_CURRENT_USER;
+        let icon = data_dir.join("levha-icon.png");
+        if !icon.exists() {
+            let _ = std::fs::create_dir_all(data_dir);
+            let _ = std::fs::write(&icon, include_bytes!("../assets/levha.png"));
+        }
+        let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER)
+            .create_subkey(format!("Software\\Classes\\AppUserModelId\\{APP_ID}"))
+        else {
+            return false;
+        };
+        key.set_value("DisplayName", &"Levha").is_ok()
+            && key
+                .set_value("IconUri", &icon.display().to_string())
+                .is_ok()
+    }
+
+    fn notify_loop(
+        app_id: &'static str,
+        pending: Arc<Mutex<Vec<Pending>>>,
+        enabled: Arc<AtomicBool>,
+    ) {
+        let mut sent = HashSet::new();
+        loop {
+            std::thread::sleep(Duration::from_secs(20));
+            if !enabled.load(Ordering::Relaxed) {
+                continue;
+            }
+            let now = chrono::Utc::now().timestamp();
+            let due = match pending.lock() {
+                Ok(list) => take_due(&list, now, &mut sent),
+                Err(_) => continue,
+            };
+            for reminder in due {
+                let _ = tauri_winrt_notification::Toast::new(app_id)
+                    .title(&reminder.title)
+                    .text1(&reminder.body)
+                    .show();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_reminder_is_announced_once_and_again_after_a_snooze() {
+        let due = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        let mut item = Pending {
+            card_id: 7,
+            due,
+            fire_at: 100,
+            snoozed_until: None,
+            title: "Pay rent".into(),
+            body: String::new(),
+        };
+        let mut sent = HashSet::new();
+        assert!(take_due(std::slice::from_ref(&item), 99, &mut sent).is_empty());
+        assert_eq!(
+            take_due(std::slice::from_ref(&item), 100, &mut sent).len(),
+            1
+        );
+        assert!(
+            take_due(std::slice::from_ref(&item), 200, &mut sent).is_empty(),
+            "only once"
+        );
+        item.snoozed_until = Some(300);
+        assert!(take_due(std::slice::from_ref(&item), 250, &mut sent).is_empty());
+        assert_eq!(
+            take_due(std::slice::from_ref(&item), 300, &mut sent).len(),
+            1
+        );
+    }
+}

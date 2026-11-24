@@ -27,6 +27,7 @@ Click a card to open it:
 
 - **Labels**: each project starts with six (Easy, Waiting, Important, Urgent, Idea, Info). On the card they show as a small colored dot and a name. Rename them, recolor them or add your own.
 - **Due date** from a calendar. A date turns yellow when it is close and red when it is late; a green check marks it done.
+- **Reminder** on the day or 1, 2 or 7 days before the due date, at a time you pick, and **Repeat** every day, week or month. When a repeating card is done, the next one opens below it.
 - **Cover**: a soft colored band, or one of the card's images.
 - **Checklist** with progress on the card, such as `☑ 2/4`.
 - **Description** in Markdown: headings, **bold**, *italic*, lists, task boxes you can tick (`- [ ]`), quotes, `code` and links. `[[Card title]]` links to another card in the project. Click the description to edit it.
@@ -42,6 +43,7 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 - **Search** (Ctrl+F) looks through card titles, descriptions, checklist items, comments and attachment names. I, ı, İ and i all match each other, so search works the same whatever language the cards are in.
 - **Filter** by label or by due state. Cards that don't match fade out instead of disappearing, so the board keeps its shape.
 - **Today** in the sidebar gathers late cards and cards due today or tomorrow from every project.
+- **Calendar**, the tab beside Board, shows the month with each card on its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day.
 
 **Safety**
 
@@ -56,6 +58,12 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 - The **command palette** (Ctrl+P or Ctrl+K) finds any command, project or card from one box.
 - The **status bar** at the bottom shows the open project, how many cards are late and when the board was last saved. Click the theme or language there to switch.
 
+![The calendar](docs/calendar.png)
+
+**Reminders**
+
+When a reminder goes off it shows in the corner of the window with **Open card**, **Snooze 1 hour** and **Mark done**. On Windows it also arrives as a system notification, and closing the window keeps Levha running in the notification area so reminders still come; quit from its icon there. Both are under **Settings → General**.
+
 ![The command palette](docs/palette.png)
 
 **Keyboard**
@@ -66,7 +74,7 @@ Press `?` for the full list. Arrows move between cards, Enter opens one, Ctrl+ar
 
 The interface is quiet on purpose: color appears only when it means something. Settings (the gear in the ribbon, or Ctrl+,) are grouped like in other modern apps:
 
-- **General**: language, and whether to open on Today.
+- **General**: language, whether to open on Today, and on Windows the tray and reminder notifications.
 - **Appearance**: one of four themes (Light, Sand, Dark, Graphite), interface size, compact view, label names on cards, the status bar.
 - **Board**: list width.
 - **Hotkeys**: every keyboard shortcut.
@@ -190,6 +198,9 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 |---|---|
 | `src/app.rs` | The window: ribbon, sidebar, board, lists, cards, status bar, dialogs, keyboard |
 | `src/card_modal.rs` | The card window |
+| `src/calendar_view.rs` | The calendar view |
+| `src/reminders.rs` | The reminder banner and closing to the tray |
+| `src/desktop.rs` | Windows tray icon and system notifications |
 | `src/card_sections.rs` | The card window's description, attachments and activity |
 | `src/markdown.rs` | Markdown for descriptions and comments |
 | `src/system.rs` | Opening files, folders and web links |
