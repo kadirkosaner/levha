@@ -10,6 +10,7 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 - Settings window with General, Appearance, Board, Hotkeys, Files and backups, and About sections.
 - Interface size, list width, label names on cards, status bar and "open on Today" preferences.
 - "Back up now" and restoring any backup, which can itself be undone.
+- MIT license.
 - Application icon, shown in the window, the taskbar and Explorer, and version details in the file properties.
 
 ### Changed
