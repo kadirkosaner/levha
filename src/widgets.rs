@@ -186,10 +186,93 @@ pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette)
             Color32::TRANSPARENT,
         );
     }
+    for (glyph, count, hint) in [
+        (
+            icons::PAPERCLIP,
+            card.attachments.len(),
+            t().attachments_count,
+        ),
+        (icons::COMMENT, card.comments.len(), t().comments_count),
+    ] {
+        if count > 0 {
+            badge(
+                ui,
+                glyph,
+                RichText::new(count.to_string())
+                    .size(12.0)
+                    .color(p.text_secondary),
+                p.text_secondary,
+                Color32::TRANSPARENT,
+            )
+            .on_hover_text(crate::i18n::fill(hint, &[&count]));
+        }
+    }
 }
 
 pub fn has_badges(card: &Card) -> bool {
-    card.due.is_some() || !card.note.trim().is_empty() || !card.checklist.is_empty()
+    card.due.is_some()
+        || !card.note.trim().is_empty()
+        || !card.checklist.is_empty()
+        || !card.attachments.is_empty()
+        || !card.comments.is_empty()
+}
+
+/// A loadable address for an image file, for `egui::Image`.
+pub fn file_uri(path: &std::path::Path) -> String {
+    format!("file://{}", path.display())
+}
+
+/// Fills `rect` with an image, cropped from the middle so it keeps its shape.
+/// Shows a quiet placeholder while it loads or when it can't be read.
+pub fn image_cover(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    uri: &str,
+    corners: egui::CornerRadius,
+    p: Palette,
+) {
+    let image = egui::Image::new(uri.to_owned());
+    let size = match image.load_for_size(ui.ctx(), rect.size()) {
+        Ok(egui::load::TexturePoll::Ready { texture }) => Some(texture.size),
+        _ => None,
+    };
+    let Some(size) = size.filter(|size| size.x > 0.0 && size.y > 0.0) else {
+        ui.painter().rect_filled(rect, corners, p.chip);
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            icons::IMAGE,
+            icons::font(18.0),
+            p.text_tertiary,
+        );
+        return;
+    };
+    let (image_aspect, rect_aspect) = (size.x / size.y, rect.width() / rect.height());
+    let uv = if image_aspect > rect_aspect {
+        let width = rect_aspect / image_aspect;
+        egui::Rect::from_min_max(
+            pos2((1.0 - width) / 2.0, 0.0),
+            pos2((1.0 + width) / 2.0, 1.0),
+        )
+    } else {
+        let height = image_aspect / rect_aspect;
+        egui::Rect::from_min_max(
+            pos2(0.0, (1.0 - height) / 2.0),
+            pos2(1.0, (1.0 + height) / 2.0),
+        )
+    };
+    image.uv(uv).corner_radius(corners).paint_at(ui, rect);
+}
+
+/// "840 KB", "2.4 MB".
+pub fn file_size(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    let bytes = bytes as f64;
+    if bytes < KB * KB {
+        format!("{} KB", (bytes / KB).ceil().max(1.0) as u64)
+    } else {
+        format!("{:.1} MB", bytes / KB / KB)
+    }
 }
 
 /// A rounded count, as in list headers.

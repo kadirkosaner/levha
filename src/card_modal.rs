@@ -8,9 +8,12 @@ use eframe::egui::{
 };
 
 use crate::app::{CardEditor, LabelEdit, LevhaApp};
+use crate::card_sections::{self, CardContext, CardOp};
+use crate::filter::fold;
 use crate::i18n::{fill, t};
 use crate::icons::{self, icon};
 use crate::model::{CheckItem, Label, MAX_CHECK_ITEMS, MAX_LABELS, date_of, format_long};
+use crate::store;
 use crate::theme::{LABEL_COLORS, Palette};
 use crate::widgets::{
     accent_button, calendar, caption, danger_button, danger_side_button, due_colors, due_icon,
@@ -21,6 +24,7 @@ use crate::widgets::{
 const WIDTH: f32 = 720.0;
 const MAIN: f32 = 488.0;
 const SIDE: f32 = 168.0;
+const IMAGE_COVER: f32 = 132.0;
 
 enum LabelOp {
     Save {
@@ -50,8 +54,46 @@ impl LevhaApp {
             .filter_map(|id| project.columns.get(id).map(|c| (c.id, c.title.clone())))
             .collect();
         let current_column = project.column_of(ed.id);
+        // The card as the board has it: attachments, comments and history are
+        // changed through `CardOp`, never through the draft.
+        let card_now = project.cards[&ed.id].clone();
+        let titles: std::collections::HashMap<String, u64> = project
+            .column_order
+            .iter()
+            .filter_map(|id| project.columns.get(id))
+            .flat_map(|column| column.card_ids.iter())
+            .filter_map(|id| project.cards.get(id))
+            .map(|card| (fold(&card.title), card.id))
+            .collect();
+        let data_path = self.path.clone();
+        let cx = CardContext {
+            card: &card_now,
+            data_path: &data_path,
+            today: self.today,
+            titles: &titles,
+        };
+        let mut card_ops: Vec<CardOp> = Vec::new();
+        let cover_image = card_now
+            .cover_attachment()
+            .and_then(|attachment| store::attachment_path(&data_path, &attachment.file))
+            .filter(|path| path.is_file());
         let p = self.palette;
         let today = self.today;
+        let (files_hovering, dropped): (bool, Vec<std::path::PathBuf>) = ctx.input(|input| {
+            (
+                !input.raw.hovered_files.is_empty(),
+                input
+                    .raw
+                    .dropped_files
+                    .iter()
+                    .map(|file| file.path().to_path_buf())
+                    .filter(|path| !path.as_os_str().is_empty())
+                    .collect(),
+            )
+        });
+        if !dropped.is_empty() {
+            card_ops.push(CardOp::AddFiles(dropped));
+        }
 
         let mut keep = true;
         let mut move_to = None;
@@ -64,7 +106,17 @@ impl LevhaApp {
             .frame(modal_frame(p, 0))
             .show(ctx, |ui| {
                 ui.set_width(WIDTH);
-                if let Some(color) = ed.draft.cover {
+                if let Some(path) = &cover_image {
+                    let (rect, _) =
+                        ui.allocate_exact_size(vec2(WIDTH, IMAGE_COVER), Sense::hover());
+                    crate::widgets::image_cover(
+                        ui,
+                        rect,
+                        &crate::widgets::file_uri(path),
+                        top_rounded(12),
+                        p,
+                    );
+                } else if let Some(color) = ed.draft.cover {
                     let (rect, _) = ui.allocate_exact_size(vec2(WIDTH, 56.0), Sense::hover());
                     ui.painter()
                         .rect_filled(rect, top_rounded(12), p.cover(color));
@@ -103,7 +155,13 @@ impl LevhaApp {
                         }
                     });
                     ui.add_space(16.0);
-                    let body = max_height - 150.0;
+                    // Keep the whole window on screen: a tall image cover leaves less room below it.
+                    let cover = if cover_image.is_some() {
+                        IMAGE_COVER
+                    } else {
+                        56.0
+                    };
+                    let body = (max_height - 94.0 - cover).max(200.0);
                     ScrollArea::vertical()
                         .max_height(body)
                         .min_scrolled_height(body)
@@ -112,7 +170,16 @@ impl LevhaApp {
                             ui.horizontal_top(|ui| {
                                 ui.vertical(|ui| {
                                     ui.set_width(MAIN);
-                                    main_column(ui, ed, &labels, p, today, &mut ops);
+                                    main_column(
+                                        ui,
+                                        ed,
+                                        &labels,
+                                        p,
+                                        today,
+                                        &mut ops,
+                                        &cx,
+                                        &mut card_ops,
+                                    );
                                 });
                                 ui.add_space(16.0);
                                 ui.vertical(|ui| {
@@ -126,6 +193,7 @@ impl LevhaApp {
                                         &mut ops,
                                         &mut delete,
                                         &mut archive,
+                                        &mut card_ops,
                                     );
                                 });
                             });
@@ -138,7 +206,7 @@ impl LevhaApp {
                 let close = Button::new(icon(icons::CLOSE, 18.0, p.text_secondary))
                     .stroke(Stroke::NONE)
                     .corner_radius(15);
-                let close = if ed.draft.cover.is_some() {
+                let close = if ed.draft.cover.is_some() || cover_image.is_some() {
                     close.fill(p.raised)
                 } else {
                     close.frame_when_inactive(false)
@@ -149,6 +217,31 @@ impl LevhaApp {
                     .clicked()
                 {
                     keep = false;
+                }
+                if files_hovering {
+                    let rect = ui.min_rect();
+                    ui.painter()
+                        .rect_filled(rect, 12, p.raised.gamma_multiply(0.92));
+                    ui.painter().rect_stroke(
+                        rect.shrink(6.0),
+                        10,
+                        Stroke::new(2.0, p.focus),
+                        egui::StrokeKind::Inside,
+                    );
+                    ui.painter().text(
+                        rect.center() - vec2(0.0, 14.0),
+                        egui::Align2::CENTER_CENTER,
+                        icons::PAPERCLIP,
+                        icons::font(28.0),
+                        p.ink,
+                    );
+                    ui.painter().text(
+                        rect.center() + vec2(0.0, 18.0),
+                        egui::Align2::CENTER_CENTER,
+                        t().drop_files,
+                        semibold(15.0),
+                        p.ink,
+                    );
                 }
             });
         if response.should_close() {
@@ -184,6 +277,14 @@ impl LevhaApp {
                 }
             }
         }
+        if let Some(next) = self.apply_card_ops(ctx, project_id, ed, card_ops) {
+            // Save this card first, then open the linked one.
+            if self.board.save_card(project_id, &ed.draft) {
+                self.touch();
+            }
+            self.open_card(next);
+            return false;
+        }
         if delete {
             if self.board.delete_card(project_id, ed.id) {
                 self.touch();
@@ -201,6 +302,12 @@ impl LevhaApp {
         if self.board.save_card(project_id, &ed.draft) {
             self.touch();
         }
+        if ed.draft.cover.is_some()
+            && card_now.cover_image.is_some()
+            && self.board.set_cover_image(project_id, ed.id, None)
+        {
+            self.touch();
+        }
         if let Some(column) = move_to
             && Some(column) != current_column
             && self.board.relocate(project_id, ed.id, column, None)
@@ -211,6 +318,104 @@ impl LevhaApp {
     }
 }
 
+impl LevhaApp {
+    /// Carries out what the card window asked for. Returns a card to open
+    /// instead, when a `[[card]]` link was clicked.
+    fn apply_card_ops(
+        &mut self,
+        ctx: &egui::Context,
+        project_id: u64,
+        ed: &mut CardEditor,
+        ops: Vec<CardOp>,
+    ) -> Option<u64> {
+        let mut open = None;
+        for op in ops {
+            match op {
+                CardOp::PickFiles => {
+                    if let Some(files) = rfd::FileDialog::new().pick_files() {
+                        self.attach_files(ctx, project_id, ed.id, files);
+                    }
+                }
+                CardOp::AddFiles(files) => self.attach_files(ctx, project_id, ed.id, files),
+                CardOp::RemoveAttachment(id) => {
+                    if self.board.remove_attachment(project_id, ed.id, id) {
+                        self.touch();
+                    }
+                }
+                CardOp::SetCoverImage(id) => {
+                    if self.board.set_cover_image(project_id, ed.id, id) {
+                        if id.is_some() {
+                            ed.draft.cover = None;
+                        }
+                        self.touch();
+                    }
+                }
+                CardOp::OpenFile(path) => crate::system::open_path(&path),
+                CardOp::RevealFile(path) => crate::system::reveal(&path),
+                CardOp::AddComment(text) => {
+                    if self.board.add_comment(project_id, ed.id, &text) {
+                        self.touch();
+                    }
+                }
+                CardOp::DeleteComment(id) => {
+                    if self.board.delete_comment(project_id, ed.id, id) {
+                        self.touch();
+                    }
+                }
+                CardOp::OpenUrl(url) => crate::system::open_url(&url),
+                CardOp::OpenCard(id) if id != ed.id => open = Some(id),
+                CardOp::OpenCard(_) => {}
+            }
+        }
+        open
+    }
+
+    fn attach_files(
+        &mut self,
+        ctx: &egui::Context,
+        project_id: u64,
+        card_id: u64,
+        files: Vec<std::path::PathBuf>,
+    ) {
+        for source in files.into_iter().filter(|path| path.is_file()) {
+            let shown = source
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let full = self
+                .board
+                .card(project_id, card_id)
+                .is_none_or(|card| card.attachments.len() >= crate::model::MAX_ATTACHMENTS);
+            if full {
+                self.note(
+                    ctx,
+                    fill(t().attach_limit, &[&crate::model::MAX_ATTACHMENTS]),
+                );
+                return;
+            }
+            match store::copy_attachment(&self.path, card_id, &source) {
+                Ok((name, file, size)) => {
+                    if self
+                        .board
+                        .add_attachment(project_id, card_id, &name, &file, size)
+                        .is_some()
+                    {
+                        self.touch();
+                    }
+                }
+                Err(store::AttachError::TooBig) => {
+                    let limit = store::MAX_ATTACHMENT_BYTES / 1024 / 1024;
+                    self.note(ctx, fill(t().attach_too_big, &[&shown, &limit]));
+                }
+                Err(store::AttachError::Io) => {
+                    self.note(ctx, fill(t().attach_failed, &[&shown]));
+                }
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn main_column(
     ui: &mut egui::Ui,
     ed: &mut CardEditor,
@@ -218,6 +423,8 @@ fn main_column(
     p: Palette,
     today: NaiveDate,
     ops: &mut Vec<LabelOp>,
+    cx: &CardContext,
+    card_ops: &mut Vec<CardOp>,
 ) {
     let has_labels = !ed.draft.labels.is_empty();
     if has_labels || ed.draft.due.is_some() {
@@ -287,19 +494,17 @@ fn main_column(
         ui.add_space(14.0);
     }
 
-    heading(ui, t().description, p);
-    ui.add(
-        TextEdit::multiline(&mut ed.draft.note)
-            .hint_text(t().description_hint)
-            .desired_rows(5)
-            .desired_width(f32::INFINITY)
-            .margin(Margin::symmetric(10, 8)),
-    );
+    card_sections::description(ui, ed, cx, p, card_ops);
     ui.add_space(14.0);
 
     if ed.show_checklist || !ed.draft.checklist.is_empty() {
         checklist(ui, ed, p);
     }
+    if !cx.card.attachments.is_empty() {
+        card_sections::attachments(ui, cx, p, card_ops);
+        ui.add_space(18.0);
+    }
+    card_sections::activity(ui, ed, cx, p, card_ops);
 }
 
 fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
@@ -407,13 +612,15 @@ fn side_column(
     ops: &mut Vec<LabelOp>,
     delete: &mut bool,
     archive: &mut bool,
+    card_ops: &mut Vec<CardOp>,
 ) {
     // Only what the card doesn't have yet; what it has is edited on the left.
+    // Attachments can always be added, so this group always shows.
     let missing_labels = ed.draft.labels.is_empty();
     let missing_due = ed.draft.due.is_none();
     let missing_cover = ed.draft.cover.is_none();
     let missing_checklist = !ed.show_checklist && ed.draft.checklist.is_empty();
-    if missing_labels || missing_due || missing_cover || missing_checklist {
+    {
         overline(ui, t().add_to_card, p);
         if missing_labels {
             let response = side_button(ui, icons::TAG, t().side_label, p);
@@ -430,6 +637,15 @@ fn side_column(
         if missing_checklist && side_button(ui, icons::CHECKLIST, t().side_checklist, p).clicked() {
             ed.show_checklist = true;
             ed.focus_new_item = true;
+        }
+        if side_button(ui, icons::PAPERCLIP, t().side_attachment, p)
+            .on_hover_text(fill(
+                t().attach_hint,
+                &[&(store::MAX_ATTACHMENT_BYTES / 1024 / 1024)],
+            ))
+            .clicked()
+        {
+            card_ops.push(CardOp::PickFiles);
         }
         ui.add_space(14.0);
     }

@@ -27,9 +27,11 @@ Click a card to open it:
 
 - **Labels**: each project starts with six (Easy, Waiting, Important, Urgent, Idea, Info). On the card they show as a small colored dot and a name. Rename them, recolor them or add your own.
 - **Due date** from a calendar. A date turns yellow when it is close and red when it is late; a green check marks it done.
-- **Cover**: a soft colored band on top of the card.
+- **Cover**: a soft colored band, or one of the card's images.
 - **Checklist** with progress on the card, such as `☑ 2/4`.
-- **Description**, and the list the card is in.
+- **Description** in Markdown: headings, **bold**, *italic*, lists, task boxes you can tick (`- [ ]`), quotes, `code` and links. `[[Card title]]` links to another card in the project. Click the description to edit it.
+- **Attachments**: add files with the Attachment button or drop them onto the card window. Images show a thumbnail. Files are copied into Levha's data folder, so the card keeps them even if the original moves.
+- **Activity**: comments, and the card's history: when it was created, moved, archived, restored or marked done.
 
 Changes are saved as you make them. Close the card with Esc, the × button or a click outside.
 
@@ -37,7 +39,7 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 
 **Finding things**
 
-- **Search** (Ctrl+F) looks through card titles, descriptions and checklist items. Turkish letters such as İ and ı match correctly.
+- **Search** (Ctrl+F) looks through card titles, descriptions, checklist items, comments and attachment names. I, ı, İ and i all match each other, so search works the same whatever language the cards are in.
 - **Filter** by label or by due state. Cards that don't match fade out instead of disappearing, so the board keeps its shape.
 - **Today** in the sidebar gathers late cards and cards due today or tomorrow from every project.
 
@@ -93,7 +95,7 @@ Everything is in one file on your computer. On Windows:
 %APPDATA%\Levha\levha.json
 ```
 
-All settings are stored in the same file. On the first start of each day a copy goes to `%APPDATA%\Levha\backups\`, and the last 10 copies are kept. **Open folder** under **Settings → Files and backups** opens the data folder.
+All settings are stored in the same file. Attachments are copied to `%APPDATA%\Levha\attachments\`, one folder per card; a copy that no card uses any more is deleted the next time Levha starts. On the first start of each day a copy of the save file goes to `%APPDATA%\Levha\backups\`, and the last 10 copies are kept. Backups hold the save file only, not attachments. **Open folder** under **Settings → Files and backups** opens the data folder.
 
 Files from older versions open unchanged. Earlier theme names map to the closest current theme, gradient backgrounds become the plain background, and new fields start empty. Backups from versions before 1.1 (in `yedekler\`) are moved to `backups\` on first start.
 
@@ -188,6 +190,9 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 |---|---|
 | `src/app.rs` | The window: ribbon, sidebar, board, lists, cards, status bar, dialogs, keyboard |
 | `src/card_modal.rs` | The card window |
+| `src/card_sections.rs` | The card window's description, attachments and activity |
+| `src/markdown.rs` | Markdown for descriptions and comments |
+| `src/system.rs` | Opening files, folders and web links |
 | `src/settings.rs` | The settings window |
 | `src/command_palette.rs` | The command palette |
 | `src/icons.rs` | Icon names |

@@ -2,6 +2,19 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.3.0] - Unreleased
+
+### Added
+- Card descriptions use Markdown: headings, bold, italic, lists, task boxes you can tick, quotes, code, and links. Click the description to edit it; it shows formatted again when you click away.
+- `[[Card title]]` links to another card in the same project and opens it.
+- Attachments: add files from the card window or drop them onto it. Images show a thumbnail and can be used as the card's cover. Files are copied into the data folder, up to 100 MB each and 30 per card.
+- Comments, and a history of each card: when it was created, moved between lists, archived, restored and marked done.
+- Cards show how many attachments and comments they have.
+- Search also looks through comments and attachment names.
+
+### Fixed
+- Search in languages other than Turkish: a capital I now matches a small i, so "idea" finds "Idea".
+
 ## [1.2.0] - 2026-11-24
 
 The first published build since 1.0.0, so it also carries everything listed under 1.1.0 below.
@@ -43,4 +56,5 @@ Not published on its own; everything here ships in 1.2.0.
 - Four themes and board backgrounds.
 - Daily backups of the save file.
 
+[1.3.0]: https://github.com/kadirkosaner/levha/releases/tag/1.3.0
 [1.2.0]: https://github.com/kadirkosaner/levha/releases/tag/1.2.0

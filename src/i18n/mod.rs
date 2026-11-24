@@ -472,6 +472,36 @@ pub struct Strings {
     pub status_overdue: &'static str,
     pub status_saved: &'static str,
     pub status_filter: &'static str,
+
+    // Card 2.0: attachments, Markdown, comments, history
+    pub attachments: &'static str,
+    pub side_attachment: &'static str,
+    pub add_file: &'static str,
+    pub drop_files: &'static str,
+    pub attach_hint: &'static str,
+    pub attach_too_big: &'static str,
+    pub attach_failed: &'static str,
+    pub attach_limit: &'static str,
+    pub attachment_missing: &'static str,
+    pub open_file: &'static str,
+    pub show_in_folder: &'static str,
+    pub make_cover: &'static str,
+    pub remove_attachment: &'static str,
+    pub edit: &'static str,
+    pub preview: &'static str,
+    pub markdown_help: &'static str,
+    pub card_link_missing: &'static str,
+    pub activity: &'static str,
+    pub comment_hint: &'static str,
+    pub comment_button: &'static str,
+    pub delete_comment: &'static str,
+    pub act_created: &'static str,
+    pub act_moved: &'static str,
+    pub act_archived: &'static str,
+    pub act_restored: &'static str,
+    pub act_completed: &'static str,
+    pub attachments_count: &'static str,
+    pub comments_count: &'static str,
 }
 
 #[cfg(test)]
@@ -542,7 +572,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 16] = [
+        let templates: [fn(&Strings) -> &'static str; 25] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -559,6 +589,15 @@ mod tests {
             |s| s.status_overdue,
             |s| s.status_saved,
             |s| s.percent,
+            |s| s.attach_hint,
+            |s| s.attach_too_big,
+            |s| s.attach_failed,
+            |s| s.attach_limit,
+            |s| s.card_link_missing,
+            |s| s.act_moved,
+            |s| s.act_restored,
+            |s| s.attachments_count,
+            |s| s.comments_count,
         ];
         for lang in Lang::ALL {
             for template in templates {
@@ -568,6 +607,16 @@ mod tests {
                     slots(english),
                     "{lang:?}: {theirs} / {english}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn markdown_help_keeps_its_syntax_in_every_language() {
+        for lang in Lang::ALL {
+            let help = lang.strings().markdown_help;
+            for syntax in ["**", "*", "- [ ]", "[[", "]]"] {
+                assert!(help.contains(syntax), "{lang:?}: {help}");
             }
         }
     }
