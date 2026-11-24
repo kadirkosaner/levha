@@ -13,7 +13,11 @@ pub const MAX_LABEL_NAME: usize = 30;
 pub const MAX_CHECK_ITEMS: usize = 50;
 pub const MAX_CHECK_TEXT: usize = 200;
 const MAX_TITLE: usize = 80;
-const MAX_NOTE: usize = 2000;
+const MAX_NOTE: usize = 20_000;
+pub const MAX_COMMENT: usize = 2000;
+pub const MAX_ATTACHMENTS: usize = 30;
+/// The oldest entries go first once a card has this many.
+const MAX_ACTIVITY: usize = 100;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Label {
@@ -27,6 +31,68 @@ pub struct CheckItem {
     pub text: String,
     #[serde(default)]
     pub done: bool,
+}
+
+/// A file copied into Levha's data folder, under `attachments/`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Attachment {
+    pub id: u64,
+    /// The name the file had when it was added, shown to the person.
+    pub name: String,
+    /// Where the copy lives, relative to the attachments folder, e.g. "12/photo.jpg".
+    pub file: String,
+    pub size: u64,
+    pub added_at: i64,
+}
+
+impl Attachment {
+    pub fn is_image(&self) -> bool {
+        let lower = self.name.to_lowercase();
+        [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"]
+            .iter()
+            .any(|ext| lower.ends_with(ext))
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Comment {
+    pub id: u64,
+    pub text: String,
+    pub at: i64,
+}
+
+/// Something that happened to a card, for its history.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Activity {
+    /// List names are kept as they were then, so renaming a list later
+    /// doesn't rewrite the history.
+    Moved {
+        at: i64,
+        from: String,
+        to: String,
+    },
+    Archived {
+        at: i64,
+    },
+    Restored {
+        at: i64,
+        to: String,
+    },
+    Completed {
+        at: i64,
+    },
+}
+
+impl Activity {
+    pub fn at(&self) -> i64 {
+        match self {
+            Activity::Moved { at, .. }
+            | Activity::Archived { at }
+            | Activity::Restored { at, .. }
+            | Activity::Completed { at } => *at,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -48,6 +114,16 @@ pub struct Card {
     /// The list an archived card came from, so it can go back there.
     #[serde(default)]
     pub archived_from: Option<u64>,
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
+    /// An image attachment shown on top of the card instead of a cover color.
+    #[serde(default)]
+    pub cover_image: Option<u64>,
+    #[serde(default)]
+    pub comments: Vec<Comment>,
+    /// Oldest first. Creation isn't stored; `created_at` covers it.
+    #[serde(default)]
+    pub activity: Vec<Activity>,
 }
 
 impl Card {
@@ -63,7 +139,25 @@ impl Card {
             due_done: false,
             checklist: Vec::new(),
             archived_from: None,
+            attachments: Vec::new(),
+            cover_image: None,
+            comments: Vec::new(),
+            activity: Vec::new(),
         }
+    }
+
+    /// The image attachment used as the cover, if it is still attached.
+    pub fn cover_attachment(&self) -> Option<&Attachment> {
+        let id = self.cover_image?;
+        self.attachments
+            .iter()
+            .find(|attachment| attachment.id == id && attachment.is_image())
+    }
+
+    fn log(&mut self, activity: Activity) {
+        self.activity.push(activity);
+        let extra = self.activity.len().saturating_sub(MAX_ACTIVITY);
+        self.activity.drain(..extra);
     }
 
     /// Done and total checklist items, or `None` when the card has no checklist.
@@ -148,6 +242,23 @@ pub struct Project {
 }
 
 impl Project {
+    fn log_move(&mut self, card_id: u64, from: u64, to: u64) {
+        let title = |id: u64| {
+            self.columns
+                .get(&id)
+                .map(|column| column.title.clone())
+                .unwrap_or_default()
+        };
+        let (from, to) = (title(from), title(to));
+        if let Some(card) = self.cards.get_mut(&card_id) {
+            card.log(Activity::Moved {
+                at: now_unix(),
+                from,
+                to,
+            });
+        }
+    }
+
     pub fn column_of(&self, card_id: u64) -> Option<u64> {
         self.column_order.iter().copied().find(|id| {
             self.columns
@@ -418,6 +529,9 @@ impl Board {
         next.due = draft.due;
         next.due_done = draft.due.is_some() && draft.due_done;
         next.checklist = clean_checklist(&draft.checklist);
+        if next.due_done && !card.due_done {
+            next.log(Activity::Completed { at: now_unix() });
+        }
         if next == *card {
             return false;
         }
@@ -518,6 +632,7 @@ impl Board {
         }
         if let Some(card) = project.cards.get_mut(&card_id) {
             card.archived_from = Some(column_id);
+            card.log(Activity::Archived { at: now_unix() });
         }
         project.archived.insert(0, card_id);
         true
@@ -555,8 +670,14 @@ impl Board {
             return false;
         };
         project.archived.retain(|id| *id != card_id);
+        let to = project
+            .columns
+            .get(&column_id)
+            .map(|column| column.title.clone())
+            .unwrap_or_default();
         if let Some(card) = project.cards.get_mut(&card_id) {
             card.archived_from = None;
+            card.log(Activity::Restored { at: now_unix(), to });
         }
         if let Some(column) = project.columns.get_mut(&column_id) {
             column.card_ids.push(card_id);
@@ -598,6 +719,9 @@ impl Board {
             .card_ids;
         let index = index.min(to_ids.len());
         to_ids.insert(index, card_id);
+        if from_column != to_column {
+            project.log_move(card_id, from_column, to_column);
+        }
         from_column != to_column || index != old
     }
 
@@ -701,7 +825,123 @@ impl Board {
             None => to_ids.len(),
         };
         to_ids.insert(index, card_id);
+        project.log_move(card_id, from_column, to_column);
         true
+    }
+
+    pub fn add_comment(&mut self, project_id: u64, card_id: u64, text: &str) -> bool {
+        let text = trim_chars(text.trim(), MAX_COMMENT);
+        if text.is_empty() {
+            return false;
+        }
+        let id = self.alloc();
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        card.comments.push(Comment {
+            id,
+            text,
+            at: now_unix(),
+        });
+        true
+    }
+
+    pub fn delete_comment(&mut self, project_id: u64, card_id: u64, comment_id: u64) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        let before = card.comments.len();
+        card.comments.retain(|comment| comment.id != comment_id);
+        card.comments.len() != before
+    }
+
+    /// Records a file that `store::copy_attachment` has already copied in.
+    /// Returns the new attachment's id.
+    pub fn add_attachment(
+        &mut self,
+        project_id: u64,
+        card_id: u64,
+        name: &str,
+        file: &str,
+        size: u64,
+    ) -> Option<u64> {
+        if self
+            .card(project_id, card_id)
+            .is_none_or(|card| card.attachments.len() >= MAX_ATTACHMENTS)
+        {
+            return None;
+        }
+        let id = self.alloc();
+        let card = self.card_mut(project_id, card_id)?;
+        card.attachments.push(Attachment {
+            id,
+            name: name.to_owned(),
+            file: file.to_owned(),
+            size,
+            added_at: now_unix(),
+        });
+        Some(id)
+    }
+
+    /// Takes the attachment off the card. The copied file stays until the
+    /// next start, so Ctrl+Z can bring the attachment back.
+    pub fn remove_attachment(&mut self, project_id: u64, card_id: u64, attachment_id: u64) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        let before = card.attachments.len();
+        card.attachments
+            .retain(|attachment| attachment.id != attachment_id);
+        if card.cover_image == Some(attachment_id) {
+            card.cover_image = None;
+        }
+        card.attachments.len() != before
+    }
+
+    /// Uses an image attachment as the cover, or clears it with `None`.
+    pub fn set_cover_image(
+        &mut self,
+        project_id: u64,
+        card_id: u64,
+        attachment_id: Option<u64>,
+    ) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        let valid = attachment_id.filter(|id| {
+            card.attachments
+                .iter()
+                .any(|attachment| attachment.id == *id && attachment.is_image())
+        });
+        if attachment_id.is_some() && valid.is_none() {
+            return false;
+        }
+        if card.cover_image == valid {
+            return false;
+        }
+        card.cover_image = valid;
+        if valid.is_some() {
+            card.cover = None;
+        }
+        true
+    }
+
+    /// Every attachment file still in use, across all projects, archive included.
+    pub fn attachment_files(&self) -> std::collections::HashSet<String> {
+        self.projects
+            .values()
+            .flat_map(|project| project.cards.values())
+            .flat_map(|card| card.attachments.iter())
+            .map(|attachment| attachment.file.clone())
+            .collect()
+    }
+
+    pub fn card(&self, project_id: u64, card_id: u64) -> Option<&Card> {
+        self.projects.get(&project_id)?.cards.get(&card_id)
+    }
+
+    fn card_mut(&mut self, project_id: u64, card_id: u64) -> Option<&mut Card> {
+        self.projects.get_mut(&project_id)?.cards.get_mut(&card_id)
     }
 
     pub fn dismiss_sample(&mut self, project_id: u64) -> bool {
@@ -772,6 +1012,12 @@ pub fn normalize(mut board: Board) -> Board {
             .retain(|id| project.cards.contains_key(id) && used.insert(*id));
         project.cards.retain(|id, card| {
             max_id = max_id.max(*id);
+            for attachment in &card.attachments {
+                max_id = max_id.max(attachment.id);
+            }
+            for comment in &card.comments {
+                max_id = max_id.max(comment.id);
+            }
             card.id = *id;
             used.contains(id)
         });
@@ -792,6 +1038,13 @@ pub fn normalize(mut board: Board) -> Board {
             card.cover = card.cover.filter(|color| *color < COLOR_COUNT);
             card.due_done &= card.due.is_some();
             card.checklist = clean_checklist(&card.checklist);
+            card.comments
+                .retain(|comment| !comment.text.trim().is_empty());
+            card.attachments
+                .retain(|attachment| is_safe_attachment_path(&attachment.file));
+            if card.cover_attachment().is_none() {
+                card.cover_image = None;
+            }
         }
     }
     board.projects.retain(|id, project| {
@@ -811,6 +1064,24 @@ pub fn normalize(mut board: Board) -> Board {
         board.next_id = max_id + 1;
     }
     board
+}
+
+/// An attachment path must stay inside the attachments folder: "12/name.ext",
+/// with no ".." and no absolute path, even in a hand-edited save file.
+pub fn is_safe_attachment_path(file: &str) -> bool {
+    let path = std::path::Path::new(file);
+    !file.is_empty()
+        && path.is_relative()
+        && path
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+}
+
+fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 fn clean_checklist(items: &[CheckItem]) -> Vec<CheckItem> {
@@ -1119,5 +1390,95 @@ mod tests {
         assert_eq!(format_day(day, day), "20 Kas");
         let next_year = NaiveDate::from_ymd_opt(2027, 1, 5).unwrap();
         assert_eq!(format_day(day, next_year), "20 Kas 2026");
+    }
+
+    #[test]
+    fn moves_archives_and_completion_are_kept_in_the_history() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let doing = board.projects[&id].column_order[1];
+        let card = board.add_card(id, todo, "One", "", 0).unwrap();
+        assert!(board.relocate(id, card, doing, None));
+        assert!(board.archive_card(id, card));
+        assert!(board.restore_card(id, card));
+        let mut draft = board.card(id, card).unwrap().clone();
+        draft.due = Some(NaiveDate::from_ymd_opt(2026, 11, 20).unwrap());
+        draft.due_done = true;
+        assert!(board.save_card(id, &draft));
+        let doing_title = board.projects[&id].columns[&doing].title.clone();
+        let todo_title = board.projects[&id].columns[&todo].title.clone();
+        let kinds: Vec<_> = board
+            .card(id, card)
+            .unwrap()
+            .activity
+            .iter()
+            .map(|a| match a {
+                Activity::Moved { from, to, .. } => format!("moved {from}>{to}"),
+                Activity::Archived { .. } => "archived".to_owned(),
+                Activity::Restored { to, .. } => format!("restored {to}"),
+                Activity::Completed { .. } => "completed".to_owned(),
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                format!("moved {todo_title}>{doing_title}"),
+                "archived".to_owned(),
+                format!("restored {doing_title}"),
+                "completed".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn comments_attachments_and_the_image_cover() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let card = board.add_card(id, todo, "One", "", 0).unwrap();
+        assert!(!board.add_comment(id, card, "   "));
+        assert!(board.add_comment(id, card, " Called them "));
+        let comment = board.card(id, card).unwrap().comments[0].clone();
+        assert_eq!(comment.text, "Called them");
+
+        let pdf = board
+            .add_attachment(id, card, "bill.pdf", "1/bill.pdf", 10)
+            .unwrap();
+        let photo = board
+            .add_attachment(id, card, "tap.JPG", "1/tap.JPG", 10)
+            .unwrap();
+        assert!(!board.set_cover_image(id, card, Some(pdf)), "not an image");
+        assert!(board.set_cover_image(id, card, Some(photo)));
+        assert_eq!(
+            board.card(id, card).unwrap().cover_attachment().unwrap().id,
+            photo
+        );
+        assert!(board.remove_attachment(id, card, photo));
+        assert_eq!(board.card(id, card).unwrap().cover_image, None);
+        assert!(board.delete_comment(id, card, comment.id));
+
+        // A hand-edited path that leaves the folder is dropped on load.
+        let mut edited = board.clone();
+        edited
+            .projects
+            .get_mut(&id)
+            .unwrap()
+            .cards
+            .get_mut(&card)
+            .unwrap()
+            .attachments[0]
+            .file = "../../secret.txt".to_owned();
+        let edited = normalize(edited);
+        assert!(edited.card(id, card).unwrap().attachments.is_empty());
+    }
+
+    #[test]
+    fn cards_from_older_files_load_with_empty_history() {
+        let json = r#"{"id":5,"title":"Milk","note":"","created_at":0}"#;
+        let card: Card = serde_json::from_str(json).unwrap();
+        assert!(
+            card.attachments.is_empty() && card.comments.is_empty() && card.activity.is_empty()
+        );
     }
 }
