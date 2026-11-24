@@ -354,4 +354,13 @@ pub const TR: Strings = Strings {
     move_to: "Taşı",
     clear_selection: "Seçimi kaldır",
     cards_moved: "{} kart taşındı. Ctrl+Z geri alır.",
+    summary: "Özet",
+    done_this_week: "Bu hafta biten",
+    overdue_count_title: "Geciken",
+    open_cards: "Açık kart",
+    due_this_week: "Bu hafta son tarihli",
+    done_per_week: "Haftalık biten kart",
+    cards_per_list: "Listelerdeki kartlar",
+    most_overdue: "En çok geciken",
+    summary_empty: "Henüz bir şey yok.",
 };

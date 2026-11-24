@@ -370,4 +370,13 @@ pub const EN: Strings = Strings {
     move_to: "Move to",
     clear_selection: "Clear selection",
     cards_moved: "Moved {} cards. Ctrl+Z undoes it.",
+    summary: "Summary",
+    done_this_week: "Done this week",
+    overdue_count_title: "Overdue",
+    open_cards: "Open cards",
+    due_this_week: "Due this week",
+    done_per_week: "Done per week",
+    cards_per_list: "Cards per list",
+    most_overdue: "Most overdue",
+    summary_empty: "Nothing here yet.",
 };

@@ -384,4 +384,13 @@ pub const PT: Strings = Strings {
     move_to: "Mover para",
     clear_selection: "Limpar seleção",
     cards_moved: "Cartões movidos: {}. Ctrl+Z desfaz.",
+    summary: "Resumo",
+    done_this_week: "Concluídos esta semana",
+    overdue_count_title: "Atrasados",
+    open_cards: "Cartões abertos",
+    due_this_week: "Vencem esta semana",
+    done_per_week: "Concluídos por semana",
+    cards_per_list: "Cartões por lista",
+    most_overdue: "Mais atrasados",
+    summary_empty: "Ainda não há nada.",
 };

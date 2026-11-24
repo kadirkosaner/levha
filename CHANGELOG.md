@@ -5,6 +5,7 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 ## [1.5.0] - Unreleased
 
 ### Added
+- Summary view: a fourth tab shows how the project is going: cards done this week, overdue, open and due this week, a bar chart of cards finished per week over the last eight weeks, cards per list, and the five most overdue cards (click one to open it).
 - Table view: a Table tab beside Board and Calendar lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort by it (again to reverse, a third time for the board order). Cards can be grouped by list. Search and filter hide the rows that don't match. Click a row to open the card.
 
 - Advanced search in the search box and the command palette: `label:`, `list:`, `date:overdue` / `today` / `tomorrow` / `week` / `done`, `no:date`, `no:label`, and `-` in front of any term to leave it out. Turkish keys work too (`etiket:`, `liste:`, `tarih:gecikti`, `yok:tarih`). Recognised terms are coloured as you type, and hovering over the search box shows them.

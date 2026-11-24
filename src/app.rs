@@ -47,6 +47,7 @@ pub(crate) enum BoardMode {
     Lists,
     Calendar,
     Table,
+    Summary,
 }
 
 /// Where a dragged card would land: a list and a position in it,
@@ -1202,6 +1203,7 @@ impl LevhaApp {
                     BoardMode::Lists => self.columns(ui, project_id),
                     BoardMode::Calendar => self.calendar(ui, project_id),
                     BoardMode::Table => self.table(ui, project_id),
+                    BoardMode::Summary => self.summary(ui, project_id),
                 }
             });
     }
@@ -1273,11 +1275,12 @@ impl LevhaApp {
                 );
             }
             ui.add_space(10.0);
-            let icons_only = ui.available_width() - right < 300.0;
+            let icons_only = ui.available_width() - right < 390.0;
             for (mode, glyph, text) in [
                 (BoardMode::Lists, icons::BOARD, t().ribbon_board),
                 (BoardMode::Calendar, icons::TODAY, t().calendar),
                 (BoardMode::Table, icons::TABLE, t().table),
+                (BoardMode::Summary, icons::CHART, t().summary),
             ] {
                 let on = self.board_mode == mode;
                 let color = if on { p.ink } else { p.text_secondary };

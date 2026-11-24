@@ -390,4 +390,13 @@ pub const FR: Strings = Strings {
     move_to: "Déplacer vers",
     clear_selection: "Effacer la sélection",
     cards_moved: "{} cartes déplacées. Ctrl+Z annule.",
+    summary: "Résumé",
+    done_this_week: "Terminées cette semaine",
+    overdue_count_title: "En retard",
+    open_cards: "Cartes ouvertes",
+    due_this_week: "Échéance cette semaine",
+    done_per_week: "Terminées par semaine",
+    cards_per_list: "Cartes par liste",
+    most_overdue: "Les plus en retard",
+    summary_empty: "Rien pour l’instant.",
 };
