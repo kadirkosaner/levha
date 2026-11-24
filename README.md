@@ -207,6 +207,10 @@ All interface text is in `src/i18n.rs`. Each language fills in the same `Strings
 
 Levha is written in Rust with [egui](https://github.com/emilk/egui).
 
+## License
+
+Levha is released under the [MIT License](LICENSE).
+
 ## Credits
 
 The typeface is [Inter](https://rsms.me/inter/), under the SIL Open Font License (`assets/Inter-LICENSE.txt`). Icons are from [Lucide](https://lucide.dev), under the ISC license (`assets/Lucide-LICENSE.txt`); `assets/Lucide.ttf` holds only the icons Levha uses.

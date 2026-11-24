@@ -4,6 +4,7 @@ version = "1.1.0"
 edition = "2024"
 rust-version = "1.95"
 description = "A project board for Windows: lists, cards, labels, due dates and checklists, all stored on your own computer."
+license = "MIT"
 repository = "https://github.com/kadirkosaner/levha"
 readme = "README.md"
 keywords = ["kanban", "todo", "egui", "productivity"]
