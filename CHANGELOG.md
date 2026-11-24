@@ -2,7 +2,7 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [1.3.0] - Unreleased
+## [1.3.0] - 2026-11-24
 
 ### Added
 - Card descriptions use Markdown: headings, bold, italic, lists, task boxes you can tick, quotes, code, and links. Click the description to edit it; it shows formatted again when you click away.
