@@ -18,6 +18,7 @@ mod reminders;
 mod settings;
 mod store;
 mod system;
+mod table_view;
 mod theme;
 mod trello;
 mod widgets;

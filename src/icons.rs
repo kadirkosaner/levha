@@ -62,3 +62,6 @@ pub const EXTERNAL: &str = "\u{e0bd}"; // external-link
 pub const EYE: &str = "\u{e0be}"; // eye
 pub const BELL: &str = "\u{e05d}"; // bell
 pub const REPEAT: &str = "\u{e14a}"; // repeat
+pub const TABLE: &str = "\u{e2f9}"; // table-2
+pub const SORT_UP: &str = "\u{e04e}"; // arrow-up
+pub const SORT_DOWN: &str = "\u{e046}"; // arrow-down
