@@ -41,6 +41,7 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 **Finding things**
 
 - **Search** (Ctrl+F) looks through card titles, descriptions, checklist items, comments and attachment names. I, ı, İ and i all match each other, so search works the same whatever language the cards are in.
+- **Search terms** narrow things down: `label:urgent`, `list:doing`, `date:overdue` (or `today`, `tomorrow`, `week`, `done`), `no:date`, `no:label`, and `-` in front of a term to leave it out. Turkish keys work as well (`etiket:acil`, `tarih:gecikti`). They work in the command palette too. Keep a search you use often with the bookmark button beside the search box; it appears under **Saved searches** in the sidebar.
 - **Filter** by label or by due state. Cards that don't match fade out instead of disappearing, so the board keeps its shape.
 - **Today** in the sidebar gathers late cards and cards due today or tomorrow from every project.
 - **Table**, the third tab, lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort; cards can be grouped by list.
@@ -68,6 +69,10 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 When a reminder goes off it shows in the corner of the window with **Open card**, **Snooze 1 hour** and **Mark done**. On Windows it also arrives as a system notification, and closing the window keeps Levha running in the notification area so reminders still come; quit from its icon there. Both are under **Settings → General**.
 
 ![The command palette](docs/palette.png)
+
+**Working with many cards**
+
+Hold Ctrl and click cards to pick them one by one, or Shift and click to pick a range. A bar at the bottom then moves them all to another list, puts a label on them, sets their due date or archives them. Dragging one of them brings the rest along. Esc clears the selection, and Ctrl+Z undoes each action in one step.
 
 **Keyboard**
 
@@ -209,6 +214,8 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 | `src/card_modal.rs` | The card window |
 | `src/calendar_view.rs` | The calendar view |
 | `src/table_view.rs` | The table view |
+| `src/selection.rs` | Picking several cards and the bar that acts on them |
+| `src/welcome.rs` | The first-start language window |
 | `src/reminders.rs` | The reminder banner and closing to the tray |
 | `src/desktop.rs` | Windows tray icon and system notifications |
 | `src/card_sections.rs` | The card window's description, attachments and activity |

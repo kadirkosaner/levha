@@ -15,6 +15,7 @@ mod import_dialog;
 mod markdown;
 mod model;
 mod reminders;
+mod selection;
 mod settings;
 mod store;
 mod system;
