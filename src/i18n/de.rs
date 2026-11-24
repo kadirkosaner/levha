@@ -371,4 +371,13 @@ pub const DE: Strings = Strings {
     move_to: "Verschieben nach",
     clear_selection: "Auswahl aufheben",
     cards_moved: "{} Karten verschoben. Mit Ctrl+Z machen Sie das rückgängig.",
+    summary: "Übersicht",
+    done_this_week: "Diese Woche erledigt",
+    overdue_count_title: "Überfällig",
+    open_cards: "Offene Karten",
+    due_this_week: "Diese Woche fällig",
+    done_per_week: "Erledigt pro Woche",
+    cards_per_list: "Karten pro Liste",
+    most_overdue: "Am längsten überfällig",
+    summary_empty: "Noch nichts vorhanden.",
 };

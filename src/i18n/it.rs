@@ -392,4 +392,13 @@ pub const IT: Strings = Strings {
     move_to: "Sposta in",
     clear_selection: "Annulla selezione",
     cards_moved: "{} schede spostate. Ctrl+Z annulla.",
+    summary: "Riepilogo",
+    done_this_week: "Fatte questa settimana",
+    overdue_count_title: "In ritardo",
+    open_cards: "Schede aperte",
+    due_this_week: "In scadenza questa settimana",
+    done_per_week: "Fatte per settimana",
+    cards_per_list: "Schede per lista",
+    most_overdue: "Più in ritardo",
+    summary_empty: "Ancora niente.",
 };

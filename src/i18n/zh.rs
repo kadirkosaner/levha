@@ -349,4 +349,13 @@ pub const ZH: Strings = Strings {
     move_to: "移动到",
     clear_selection: "取消选择",
     cards_moved: "已移动 {} 张卡片。按 Ctrl+Z 可撤销。",
+    summary: "概览",
+    done_this_week: "本周完成",
+    overdue_count_title: "已逾期",
+    open_cards: "未完成卡片",
+    due_this_week: "本周到期",
+    done_per_week: "每周完成数",
+    cards_per_list: "各列表卡片数",
+    most_overdue: "逾期最久",
+    summary_empty: "暂无内容。",
 };

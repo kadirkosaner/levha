@@ -352,4 +352,13 @@ pub const JA: Strings = Strings {
     move_to: "移動先",
     clear_selection: "選択を解除",
     cards_moved: "{} 枚のカードを移動しました。Ctrl+Z で元に戻せます。",
+    summary: "サマリー",
+    done_this_week: "今週完了",
+    overdue_count_title: "期限切れ",
+    open_cards: "未完了のカード",
+    due_this_week: "今週が期限",
+    done_per_week: "週ごとの完了数",
+    cards_per_list: "リスト別のカード数",
+    most_overdue: "最も遅れているカード",
+    summary_empty: "まだありません。",
 };
