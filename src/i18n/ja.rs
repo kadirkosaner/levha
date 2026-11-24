@@ -319,4 +319,14 @@ pub const JA: Strings = Strings {
     notifications_desc: "リマインダーの時刻になると、システム通知を表示します。",
     reminder_options: ["期限の当日", "1 日前", "2 日前", "1 週間前"],
     repeat_options: ["なし", "毎日", "毎週", "毎月"],
+
+    import_trello: "Trello からインポート…",
+    import_title: "Trello からインポート",
+    import_desc: "Trello からエクスポートしたボードを取り込みます。Trello でボードのメニューを開き、「印刷、エクスポート、共有」から「JSON としてエクスポート」を選んでください。",
+    import_hint: "新しいプロジェクトが作成されます。ほかのプロジェクトは変わりません。Ctrl+Z でインポートを元に戻せます。",
+    import_archived: "アーカイブ済みのカード（{}）もプロジェクトのアーカイブに取り込む",
+    import_button: "{} 枚のカードをインポート",
+    import_failed: "このファイルは Trello のボードのエクスポートではありません。",
+    import_done: "「{}」をインポートしました。",
+    import_stats: ["リスト", "カード", "チェックリスト項目", "コメント"],
 };

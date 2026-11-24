@@ -307,4 +307,14 @@ pub const KO: Strings = Strings {
     notifications_desc: "미리 알림 시간이 되면 시스템 알림을 표시합니다.",
     reminder_options: ["기한 당일", "1일 전", "2일 전", "1주 전"],
     repeat_options: ["없음", "매일", "매주", "매월"],
+
+    import_trello: "Trello에서 가져오기…",
+    import_title: "Trello에서 가져오기",
+    import_desc: "Trello에서 내보낸 보드를 가져옵니다. Trello에서 보드 메뉴를 열고 “인쇄, 내보내기 및 공유”에서 “JSON으로 내보내기”를 선택하세요.",
+    import_hint: "새 프로젝트가 만들어집니다. 다른 프로젝트는 바뀌지 않으며, Ctrl+Z로 가져오기를 취소할 수 있습니다.",
+    import_archived: "보관된 카드({})도 프로젝트 보관함으로 가져오기",
+    import_button: "카드 {}개 가져오기",
+    import_failed: "이 파일은 Trello 보드 내보내기 파일이 아닙니다.",
+    import_done: "“{}” 보드를 가져왔습니다.",
+    import_stats: ["목록", "카드", "체크리스트 항목", "댓글"],
 };

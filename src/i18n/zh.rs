@@ -316,4 +316,14 @@ pub const ZH: Strings = Strings {
     notifications_desc: "提醒时间到时显示系统通知。",
     reminder_options: ["截止当天", "提前 1 天", "提前 2 天", "提前 1 周"],
     repeat_options: ["无", "每天", "每周", "每月"],
+
+    import_trello: "从 Trello 导入…",
+    import_title: "从 Trello 导入",
+    import_desc: "导入从 Trello 导出的看板：在 Trello 中打开看板菜单，选择“打印、导出和共享”，然后选择“导出为 JSON”。",
+    import_hint: "将创建一个新项目。其他项目不受影响，按 Ctrl+Z 可撤销导入。",
+    import_archived: "同时导入已归档的卡片（{}），放入项目的归档",
+    import_button: "导入 {} 张卡片",
+    import_failed: "此文件不是 Trello 看板导出文件。",
+    import_done: "已导入“{}”。",
+    import_stats: ["列表", "卡片", "清单条目", "评论"],
 };

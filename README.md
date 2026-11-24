@@ -78,7 +78,7 @@ The interface is quiet on purpose: color appears only when it means something. S
 - **Appearance**: one of four themes (Light, Sand, Dark, Graphite), interface size, compact view, label names on cards, the status bar.
 - **Board**: list width.
 - **Hotkeys**: every keyboard shortcut.
-- **Files and backups**: the data folder, a "Back up now" button and the list of backups, each with **Restore**.
+- **Files and backups**: the data folder, **Import from Trello…**, a "Back up now" button and the list of backups, each with **Restore**.
 - **About**: version and credits.
 
 ![Settings](docs/settings.png)
@@ -94,6 +94,12 @@ Download `Levha.exe` from the [Releases page](https://github.com/kadirkosaner/le
 On first start Levha uses your computer's language if it is one of the twelve, and English otherwise. Change it any time under **Settings → General**, or by clicking the language in the status bar.
 
 Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
+
+## Moving from Trello
+
+In Trello, open the board's menu, choose **Print, export and share**, then **Export as JSON**, and save the file. In Levha choose **Import from Trello…** (Settings → Files and backups, or the command palette) and pick that file. A preview shows the board's lists and how many cards, checklist items and comments it has before anything changes.
+
+The board becomes a new project. Lists, cards, labels and their colors, due dates and whether they are done, cover colors, descriptions, checklists and comments come along. A card with several checklists gets one, with each list's name as a heading item. Trello attachments stay on Trello's servers; they become links at the end of the card's description. Archived cards can be brought into the project's archive. Ctrl+Z undoes the whole import.
 
 ## Where your data lives
 
@@ -202,6 +208,8 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 | `src/reminders.rs` | The reminder banner and closing to the tray |
 | `src/desktop.rs` | Windows tray icon and system notifications |
 | `src/card_sections.rs` | The card window's description, attachments and activity |
+| `src/trello.rs` | Reading a Trello board export |
+| `src/import_dialog.rs` | The import preview window |
 | `src/markdown.rs` | Markdown for descriptions and comments |
 | `src/system.rs` | Opening files, folders and web links |
 | `src/settings.rs` | The settings window |

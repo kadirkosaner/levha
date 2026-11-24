@@ -11,6 +11,7 @@ mod fonts;
 mod history;
 mod i18n;
 mod icons;
+mod import_dialog;
 mod markdown;
 mod model;
 mod reminders;
@@ -18,6 +19,7 @@ mod settings;
 mod store;
 mod system;
 mod theme;
+mod trello;
 mod widgets;
 
 fn main() -> eframe::Result {

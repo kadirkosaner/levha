@@ -337,4 +337,14 @@ pub const EN: Strings = Strings {
         "1 week before",
     ],
     repeat_options: ["Never", "Every day", "Every week", "Every month"],
+
+    import_trello: "Import from Trello…",
+    import_title: "Import from Trello",
+    import_desc: "Bring in a board exported from Trello: in Trello, open the board menu, then Print, export and share, then Export as JSON.",
+    import_hint: "A new project is created. Your other projects don't change, and Ctrl+Z undoes the import.",
+    import_archived: "Also bring in archived cards ({}), into the project's archive",
+    import_button: "Import {} cards",
+    import_failed: "This file isn't a Trello board export.",
+    import_done: "Imported “{}”.",
+    import_stats: ["Lists", "Cards", "Checklist items", "Comments"],
 };

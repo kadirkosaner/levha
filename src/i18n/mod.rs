@@ -541,6 +541,18 @@ pub struct Strings {
     pub reminder_options: [&'static str; 4],
     /// Never, then `Repeat::ALL` in order.
     pub repeat_options: [&'static str; 4],
+
+    // Import from Trello
+    pub import_trello: &'static str,
+    pub import_title: &'static str,
+    pub import_desc: &'static str,
+    pub import_hint: &'static str,
+    pub import_archived: &'static str,
+    pub import_button: &'static str,
+    pub import_failed: &'static str,
+    pub import_done: &'static str,
+    /// Lists, cards, checklist items, comments: the counts in the import preview.
+    pub import_stats: [&'static str; 4],
 }
 
 #[cfg(test)]
@@ -611,7 +623,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 28] = [
+        let templates: [fn(&Strings) -> &'static str; 31] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -640,6 +652,9 @@ mod tests {
             |s| s.more_cards,
             |s| s.reminder_due_text,
             |s| s.reminders_more,
+            |s| s.import_archived,
+            |s| s.import_button,
+            |s| s.import_done,
         ];
         for lang in Lang::ALL {
             for template in templates {

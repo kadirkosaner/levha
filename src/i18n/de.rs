@@ -338,4 +338,14 @@ pub const DE: Strings = Strings {
         "1 Woche vorher",
     ],
     repeat_options: ["Nie", "Täglich", "Wöchentlich", "Monatlich"],
+
+    import_trello: "Aus Trello importieren…",
+    import_title: "Aus Trello importieren",
+    import_desc: "Übernimmt ein aus Trello exportiertes Board: Öffnen Sie in Trello das Board-Menü, dann „Drucken, Exportieren und Teilen“ und danach „Als JSON exportieren“.",
+    import_hint: "Es wird ein neues Projekt angelegt. Ihre anderen Projekte bleiben unverändert, und mit Ctrl+Z machen Sie den Import rückgängig.",
+    import_archived: "Auch archivierte Karten übernehmen ({}), ins Archiv des Projekts",
+    import_button: "{} Karten importieren",
+    import_failed: "Diese Datei ist kein Board-Export aus Trello.",
+    import_done: "„{}“ importiert.",
+    import_stats: ["Listen", "Karten", "Checklisten-Einträge", "Kommentare"],
 };
