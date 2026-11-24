@@ -45,6 +45,7 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 - **Filter** by label or by due state. Cards that don't match fade out instead of disappearing, so the board keeps its shape.
 - **Today** in the sidebar gathers late cards and cards due today or tomorrow from every project.
 - **Table**, the third tab, lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort; cards can be grouped by list.
+- **Summary**, the fourth tab, shows number tiles (done this week, overdue, open, due this week), a bar chart of cards finished per week, cards per list and the most overdue cards.
 - **Calendar**, the tab beside Board, shows the month with each card on its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day.
 
 **Safety**

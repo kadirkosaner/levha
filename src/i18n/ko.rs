@@ -340,4 +340,13 @@ pub const KO: Strings = Strings {
     move_to: "이동",
     clear_selection: "선택 해제",
     cards_moved: "카드 {}개를 이동했습니다. Ctrl+Z를 누르면 되돌릴 수 있습니다.",
+    summary: "요약",
+    done_this_week: "이번 주 완료",
+    overdue_count_title: "기한 지남",
+    open_cards: "열린 카드",
+    due_this_week: "이번 주 기한",
+    done_per_week: "주별 완료",
+    cards_per_list: "목록별 카드",
+    most_overdue: "가장 오래 지연",
+    summary_empty: "아직 없습니다.",
 };

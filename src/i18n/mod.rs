@@ -577,6 +577,17 @@ pub struct Strings {
     pub move_to: &'static str,
     pub clear_selection: &'static str,
     pub cards_moved: &'static str,
+
+    // Summary view
+    pub summary: &'static str,
+    pub done_this_week: &'static str,
+    pub overdue_count_title: &'static str,
+    pub open_cards: &'static str,
+    pub due_this_week: &'static str,
+    pub done_per_week: &'static str,
+    pub cards_per_list: &'static str,
+    pub most_overdue: &'static str,
+    pub summary_empty: &'static str,
 }
 
 #[cfg(test)]

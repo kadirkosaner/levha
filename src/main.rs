@@ -18,6 +18,7 @@ mod reminders;
 mod selection;
 mod settings;
 mod store;
+mod summary_view;
 mod system;
 mod table_view;
 mod theme;
