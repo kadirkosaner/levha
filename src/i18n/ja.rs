@@ -335,4 +335,8 @@ pub const JA: Strings = Strings {
     group_by_list: "リストごとにまとめる",
     table_empty: "検索やフィルターに一致するカードはありません。",
     table_count: "カード：{}",
+
+    welcome_title: "Levha へようこそ",
+    welcome_body: "Levha の表示言語を選んでください。設定からいつでも変更できます。",
+    continue_button: "続ける",
 };

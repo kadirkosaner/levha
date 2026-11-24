@@ -362,4 +362,8 @@ pub const PL: Strings = Strings {
     group_by_list: "Grupuj według list",
     table_empty: "Żadna karta nie pasuje do wyszukiwania ani filtra.",
     table_count: "Karty: {}",
+
+    welcome_title: "Witaj w Levha",
+    welcome_body: "Wybierz język Levha. Możesz go zmienić w każdej chwili w Ustawieniach.",
+    continue_button: "Dalej",
 };

@@ -368,4 +368,8 @@ pub const RU: Strings = Strings {
     group_by_list: "Группировать по спискам",
     table_empty: "Нет карточек, подходящих под поиск или фильтр.",
     table_count: "Карточек: {}",
+
+    welcome_title: "Добро пожаловать в Levha",
+    welcome_body: "Выберите язык Levha. Его можно изменить в любой момент в настройках.",
+    continue_button: "Продолжить",
 };

@@ -94,7 +94,7 @@ Each board can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
 
 Download `Levha.exe` from the [Releases page](https://github.com/kadirkosaner/levha/releases/latest) and double-click it. Nothing needs to be installed. The first start opens a sample board. Click "Got it" and the tip doesn't come back.
 
-On first start Levha uses your computer's language if it is one of the twelve, and English otherwise. Change it any time under **Settings → General**, or by clicking the language in the status bar.
+On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of the twelve). The sample board is made in the language you pick. Change it any time under **Settings → General**, or by clicking the language in the status bar.
 
 Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
 

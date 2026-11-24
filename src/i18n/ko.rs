@@ -323,4 +323,8 @@ pub const KO: Strings = Strings {
     group_by_list: "목록별로 묶기",
     table_empty: "검색이나 필터에 맞는 카드가 없습니다.",
     table_count: "카드: {}",
+
+    welcome_title: "Levha에 오신 것을 환영합니다",
+    welcome_body: "Levha의 언어를 선택하세요. 설정에서 언제든지 바꿀 수 있습니다.",
+    continue_button: "계속",
 };
