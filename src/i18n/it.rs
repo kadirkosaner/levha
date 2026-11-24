@@ -369,4 +369,10 @@ pub const IT: Strings = Strings {
     import_failed: "Questo file non è un'esportazione di una bacheca Trello.",
     import_done: "Importazione di «{}» completata.",
     import_stats: ["Liste", "Schede", "Voci di checklist", "Commenti"],
+
+    table: "Tabella",
+    created_column: "Creata",
+    group_by_list: "Raggruppa per lista",
+    table_empty: "Nessuna scheda corrisponde alla ricerca o al filtro.",
+    table_count: "Schede: {}",
 };

@@ -331,4 +331,10 @@ pub const TR: Strings = Strings {
     import_failed: "Bu dosya bir Trello pano dışa aktarımı değil.",
     import_done: "“{}” içe aktarıldı.",
     import_stats: ["Liste", "Kart", "Yapılacak maddesi", "Yorum"],
+
+    table: "Tablo",
+    created_column: "Oluşturuldu",
+    group_by_list: "Listeye göre grupla",
+    table_empty: "Aramaya ya da filtreye uyan kart yok.",
+    table_count: "Kart: {}",
 };
