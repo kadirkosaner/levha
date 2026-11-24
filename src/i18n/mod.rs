@@ -374,7 +374,7 @@ pub struct Strings {
 
     // Shortcuts
     pub shortcuts_title: &'static str,
-    pub shortcuts: [(&'static str, &'static str); 14],
+    pub shortcuts: [(&'static str, &'static str); 16],
     pub shortcuts_note: &'static str,
 
     // Empty board
@@ -565,6 +565,18 @@ pub struct Strings {
     pub welcome_title: &'static str,
     pub welcome_body: &'static str,
     pub continue_button: &'static str,
+
+    // Advanced search and multi-select
+    pub saved_searches: &'static str,
+    pub save_search: &'static str,
+    pub save_search_hint: &'static str,
+    pub search_name: &'static str,
+    pub remove_saved: &'static str,
+    pub search_help: &'static str,
+    pub selected_count: &'static str,
+    pub move_to: &'static str,
+    pub clear_selection: &'static str,
+    pub cards_moved: &'static str,
 }
 
 #[cfg(test)]
@@ -635,7 +647,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 32] = [
+        let templates: [fn(&Strings) -> &'static str; 34] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -668,6 +680,8 @@ mod tests {
             |s| s.import_button,
             |s| s.import_done,
             |s| s.table_count,
+            |s| s.selected_count,
+            |s| s.cards_moved,
         ];
         for lang in Lang::ALL {
             for template in templates {
