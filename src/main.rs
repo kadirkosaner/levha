@@ -4,6 +4,7 @@ mod app;
 mod card_modal;
 mod command_palette;
 mod filter;
+mod fonts;
 mod history;
 mod i18n;
 mod icons;

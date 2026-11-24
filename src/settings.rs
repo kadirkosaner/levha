@@ -211,7 +211,7 @@ impl LevhaApp {
             self.set_theme(ctx, theme);
         }
         if let Some(language) = asked.language {
-            self.set_language(language);
+            self.set_language(ctx, language);
         }
         if asked.open_folder {
             open_folder(&folder);
@@ -272,7 +272,7 @@ fn general(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &mut 
         let current = i18n::current();
         egui::ComboBox::from_id_salt("settings-language")
             .selected_text(current.native_name())
-            .width(140.0)
+            .width(170.0)
             .show_ui(ui, |ui| {
                 for language in Lang::ALL {
                     if ui

@@ -1,10 +1,8 @@
-use std::sync::Arc;
-
 use chrono::{Datelike, NaiveDate};
 use eframe::egui::{
-    self, Align, Button, Color32, FontData, FontDefinitions, FontFamily, Frame, Id, Key,
-    KeyboardShortcut, Layout, Margin, Modifiers, PopupCloseBehavior, Pos2, Rect, RichText,
-    ScrollArea, Sense, Shape, Stroke, TextEdit, UiBuilder, pos2, vec2,
+    self, Align, Button, Color32, Frame, Id, Key, KeyboardShortcut, Layout, Margin, Modifiers,
+    PopupCloseBehavior, Pos2, Rect, RichText, ScrollArea, Sense, Shape, Stroke, TextEdit,
+    UiBuilder, pos2, vec2,
 };
 
 use crate::command_palette::PaletteState;
@@ -165,7 +163,6 @@ pub struct LevhaApp {
 
 impl LevhaApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        install_fonts(&cc.egui_ctx);
         let path = store::data_path().join("levha.json");
         let today = chrono::Local::now().date_naive();
         // A copy a day, before anything is written.
@@ -178,6 +175,7 @@ impl LevhaApp {
         if let Some(language) = loaded.prefs.language {
             i18n::set(language);
         }
+        crate::fonts::install(&cc.egui_ctx, i18n::current());
         let palette = loaded.prefs.theme.palette();
         palette.apply(&cc.egui_ctx);
         cc.egui_ctx.set_zoom_factor(loaded.prefs.zoom_factor());
@@ -221,11 +219,15 @@ impl LevhaApp {
         self.touch();
     }
 
-    pub(crate) fn set_language(&mut self, language: Lang) {
+    pub(crate) fn set_language(&mut self, ctx: &egui::Context, language: Lang) {
         if self.prefs.language == Some(language) && i18n::current() == language {
             return;
         }
+        let fonts_differ = language.is_cjk() || i18n::current().is_cjk();
         i18n::set(language);
+        if fonts_differ {
+            crate::fonts::install(ctx, language);
+        }
         self.prefs.language = Some(language);
         self.touch();
     }
@@ -722,16 +724,21 @@ impl LevhaApp {
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let language = i18n::current();
-                        let other = Lang::ALL
-                            .into_iter()
-                            .find(|l| *l != language)
-                            .unwrap_or(language);
-                        if status_item(ui, icons::LANGUAGES, language.native_name(), p)
-                            .on_hover_text(fill(t().cmd_language, &[&other.native_name()]))
-                            .clicked()
-                        {
-                            next_language = Some(other);
-                        }
+                        let button = status_item(ui, icons::LANGUAGES, language.native_name(), p)
+                            .on_hover_text(t().language);
+                        egui::Popup::from_toggle_button_response(&button)
+                            .align(egui::RectAlign::TOP_END)
+                            .show(|ui| {
+                                ui.set_min_width(170.0);
+                                for choice in Lang::ALL {
+                                    if ui
+                                        .selectable_label(choice == language, choice.native_name())
+                                        .clicked()
+                                    {
+                                        next_language = Some(choice);
+                                    }
+                                }
+                            });
                         let themes = ThemeId::ALL;
                         let index = themes
                             .iter()
@@ -755,7 +762,7 @@ impl LevhaApp {
             self.set_theme(ui.ctx(), theme);
         }
         if let Some(language) = next_language {
-            self.set_language(language);
+            self.set_language(ui.ctx(), language);
         }
     }
 
@@ -2582,54 +2589,4 @@ fn empty_state(ui: &mut egui::Ui, dialog: &mut Dialog, p: Palette) {
             };
         }
     });
-}
-
-fn install_fonts(ctx: &egui::Context) {
-    let mut fonts = FontDefinitions::default();
-    for (name, bytes) in [
-        (
-            "inter",
-            include_bytes!("../assets/Inter-Regular.ttf").as_slice(),
-        ),
-        (
-            "inter-medium",
-            include_bytes!("../assets/Inter-Medium.ttf").as_slice(),
-        ),
-        (
-            "inter-semibold",
-            include_bytes!("../assets/Inter-SemiBold.ttf").as_slice(),
-        ),
-    ] {
-        fonts
-            .font_data
-            .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
-    }
-    let proportional = fonts
-        .families
-        .get_mut(&FontFamily::Proportional)
-        .expect("proportional family");
-    proportional.insert(0, "inter".to_owned());
-    // Icons such as 🕒 and ☑ fall back to egui's built-in emoji fonts.
-    let fallbacks: Vec<String> = fonts.families[&FontFamily::Proportional]
-        .iter()
-        .skip(1)
-        .cloned()
-        .collect();
-    fonts.font_data.insert(
-        "lucide".to_owned(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../assets/Lucide.ttf"
-        ))),
-    );
-    fonts
-        .families
-        .insert(FontFamily::Name("icons".into()), vec!["lucide".to_owned()]);
-    for (family, face) in [("semibold", "inter-semibold"), ("medium", "inter-medium")] {
-        let mut stack = vec![face.to_owned()];
-        stack.extend(fallbacks.iter().cloned());
-        fonts
-            .families
-            .insert(FontFamily::Name(family.into()), stack);
-    }
-    ctx.set_fonts(fonts);
 }
