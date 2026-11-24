@@ -2,7 +2,9 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [1.2.0] - Unreleased
+## [1.2.0] - 2026-11-24
+
+The first published build since 1.0.0, so it also carries everything listed under 1.1.0 below.
 
 ### Added
 - Ten more interface languages: German, Spanish, French, Italian, Brazilian Portuguese, Russian, Polish, Japanese, Simplified Chinese and Korean.
@@ -10,8 +12,11 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 
 ### Changed
 - The language in the status bar opens a list of languages instead of switching between two.
+- Release builds start from a release published on GitHub as well as from a pushed tag, with or without a leading "v".
 
-## [1.1.0] - 2026-11-24
+## 1.1.0 - 2026-11-24
+
+Not published on its own; everything here ships in 1.2.0.
 
 ### Added
 - English interface alongside Turkish. The first start follows the system language; switch under Settings → General or from the status bar.
@@ -38,4 +43,4 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 - Four themes and board backgrounds.
 - Daily backups of the save file.
 
-[1.1.0]: https://github.com/kadirkosaner/levha/releases/tag/v1.1.0
+[1.2.0]: https://github.com/kadirkosaner/levha/releases/tag/1.2.0
