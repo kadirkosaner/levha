@@ -77,6 +77,8 @@ struct Requests {
     restore: Option<PathBuf>,
     open_folder: bool,
     import: bool,
+    export: bool,
+    restore_file: bool,
     close: bool,
 }
 
@@ -230,6 +232,12 @@ impl LevhaApp {
         if asked.import {
             self.start_import(ctx);
         }
+        if asked.export {
+            self.start_export(ctx);
+        }
+        if asked.restore_file && self.start_restore_file(ctx) {
+            keep = false;
+        }
         if asked.backup_now {
             let text = match store::backup_now(&self.path) {
                 Ok(_) => t().backup_made,
@@ -241,6 +249,7 @@ impl LevhaApp {
             match store::read_backup(&path) {
                 Some(board) => {
                     self.replace_board(board);
+                    let _ = store::restore_attachments(&self.path, &path);
                     self.note(ctx, t().restored_backup);
                     keep = false;
                 }
@@ -438,6 +447,16 @@ fn data(
     setting_row(ui, p, t().import_title, t().import_desc, |ui| {
         if outline_icon_button(ui, icons::DOWNLOAD, t().import_trello, p).clicked() {
             asked.import = true;
+        }
+    });
+    setting_row(ui, p, t().export_title, t().export_desc, |ui| {
+        if outline_icon_button(ui, icons::FILE, t().export_button, p).clicked() {
+            asked.export = true;
+        }
+    });
+    setting_row(ui, p, t().restore_file, t().restore_file_desc, |ui| {
+        if outline_icon_button(ui, icons::RESTORE, t().restore_file, p).clicked() {
+            asked.restore_file = true;
         }
     });
     setting_row(

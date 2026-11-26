@@ -264,7 +264,7 @@ pub const PL: Strings = Strings {
     data_folder: "Folder danych",
     data_folder_desc: "Miejsce, w którym przechowywane są karty i ustawienia.",
     backups_title: "Kopie zapasowe",
-    backups_desc: "Kopia jest tworzona przy pierwszym uruchomieniu każdego dnia; liczba przechowywanych kopii: {}.",
+    backups_desc: "Kopia tablicy i załączników jest tworzona przy pierwszym uruchomieniu każdego dnia; liczba przechowywanych kopii: {}.",
     backup_now: "Utwórz kopię teraz",
     backup_made: "Kopia zapasowa utworzona.",
     backup_failed: "Nie udało się utworzyć kopii zapasowej.",
@@ -358,6 +358,14 @@ pub const PL: Strings = Strings {
     import_failed: "Ten plik nie jest eksportem tablicy z Trello.",
     import_done: "Zaimportowano „{}”.",
     import_stats: ["Listy", "Karty", "Pozycje list kontrolnych", "Komentarze"],
+
+    export_title: "Eksportuj tablicę",
+    export_desc: "Zapisuje kopię tablicy i ustawień jako plik JSON, który możesz trzymać gdzie indziej. Załączniki zostają w folderze danych.",
+    export_button: "Eksportuj tablicę…",
+    export_done: "Tablica wyeksportowana.",
+    export_failed: "Nie udało się wyeksportować tablicy.",
+    restore_file: "Przywróć z pliku…",
+    restore_file_desc: "Zastępuje tablicę eksportem lub kopią zapasową Levha w JSON. Ctrl+Z cofa. Załączniki nie są w pliku.",
 
     table: "Tabela",
     created_column: "Utworzono",

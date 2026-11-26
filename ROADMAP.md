@@ -1,53 +1,43 @@
 # Levha roadmap
 
 Source of truth: [github.com/kadirkosaner/levha](https://github.com/kadirkosaner/levha).  
-Latest published release: **1.5.0** (26 Kas 2026, Europe/Istanbul).
+Latest published release: **1.5.0** (26 Kas 2026, Europe/Istanbul). **1.6.0** is on the export/stabilize branch (unreleased).
 
 ## Where we are
 
-In about a day the product went from a thin local board to a full Trello-style desktop app:
-
 | Version | Shipped |
 | --- | --- |
-| 1.0 | Lists, cards, labels, due dates, checklists, search, Today, archive, undo, themes, backups |
-| 1.1–1.2 | Ribbon, command palette, settings, MIT, CI/releases, 12 languages, CJK system fonts |
-| 1.3 | Markdown, attachments, comments, history, calendar, reminders, repeats, Windows tray |
-| 1.4 | Trello JSON import |
-| **1.5** | Table + summary views, advanced search, saved searches, multi-select, welcome language |
+| 1.0–1.5 | Full desktop board through summary view, advanced search, multi-select (see CHANGELOG) |
+| **1.6 (pending merge)** | Export / restore JSON, attachment-aware backups, SHA-256 on release, SmartScreen notes, smoke checklist, `dialogs.rs` split |
 
-Open GitHub issues: none.
+## Next after 1.6 is published
 
-## Next
+### Still useful polish
 
-### 1.6 — Stabilize
-
-1.5.0 is out; harden what exists before adding more.
-
-1. **Smoke + regression pass** on Windows: tray, reminders, Trello import, multi-select, table/summary, large boards.
-2. **Attachment-aware backups** — daily backups currently copy `levha.json` only; restore without attachments is incomplete.
-3. **Export** — Levha → JSON (and optionally CSV) so data can leave the app the same way Trello import brings it in.
-4. **`app.rs` split** — ~113 KB still owns too much window chrome; keep peeling panels into modules (same pattern as `table_view`, `summary_view`, `selection`).
-5. **Signed / clearer install story** — SmartScreen friction for unsigned `.exe`; document “Other info → Run anyway”, consider an installer or zip + checksum on the release.
+1. **Run `docs/SMOKE.md` on a real Windows box** against the 1.6 build.
+2. **Further `app.rs` splits** — board columns / card chrome into their own modules (dialogs already moved).
+3. **Code signing** when a certificate is available (checksum is the interim check).
 
 ### 1.7 — Power-user depth
 
-1. **Project / card templates** — start from a saved layout instead of only the three default lists.
-2. **Richer bulk + filters** — multi-label AND/OR, “has attachment / has comment” filters on top of the 1.5 search language.
-3. **Portable mode** — data next to the exe (USB / no AppData).
-4. **Auto-update check** — optional “new version on GitHub” notice (no forced cloud account).
+1. **Project / card templates**
+2. **Richer bulk + filters** (multi-label AND/OR, has attachment / comment)
+3. **Portable mode** (data next to the exe)
+4. **Auto-update check** (optional GitHub release notice)
 
 ### Later / only if needed
 
-- First-class Linux or macOS packaging (dev `cargo run` already works on Linux).
-- Extra import sources beyond Trello.
-- Print / PDF of a board or table.
+- First-class Linux or macOS packaging
+- CSV export
+- Extra import sources beyond Trello
+- Print / PDF
 
 ## Explicitly out of scope (for now)
 
 - Cloud sync, accounts, multi-user boards
 - Browser or mobile clients
-- RTL (Arabic/Hebrew) and complex shaping (e.g. Hindi) — blocked by egui layout; already noted in the README
+- RTL and complex shaping (egui limit; noted in README)
 
 ## Working rule
 
-Prefer one published release over another unreleased pile of features. Take 1.6 as a stability release unless a clear user pain forces a feature ahead of it.
+Prefer one published release over another unreleased pile of features.

@@ -239,7 +239,7 @@ pub const ZH: Strings = Strings {
     data_folder: "数据文件夹",
     data_folder_desc: "卡片和设置的保存位置。",
     backups_title: "备份",
-    backups_desc: "每天首次启动时创建一份副本，保留最近 {} 份。",
+    backups_desc: "每天首次启动时创建看板及其附件的副本，保留最近 {} 份。",
     backup_now: "立即备份",
     backup_made: "备份已创建。",
     backup_failed: "无法创建备份。",
@@ -328,6 +328,14 @@ pub const ZH: Strings = Strings {
     import_failed: "此文件不是 Trello 看板导出文件。",
     import_done: "已导入“{}”。",
     import_stats: ["列表", "卡片", "清单条目", "评论"],
+
+    export_title: "导出看板",
+    export_desc: "将看板和设置保存为可另存别处的 JSON 文件。附件仍留在数据文件夹中。",
+    export_button: "导出看板…",
+    export_done: "看板已导出。",
+    export_failed: "无法导出看板。",
+    restore_file: "从文件恢复…",
+    restore_file_desc: "用 Levha 的 JSON 导出或备份替换看板。Ctrl+Z 可撤销。附件不在该文件中。",
 
     table: "表格",
     created_column: "创建时间",

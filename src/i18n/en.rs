@@ -255,7 +255,7 @@ pub const EN: Strings = Strings {
     data_folder: "Data folder",
     data_folder_desc: "Where your cards and settings are kept.",
     backups_title: "Backups",
-    backups_desc: "A copy is made on the first start of each day; the last {} are kept.",
+    backups_desc: "A copy of the board and its attachments is made on the first start of each day; the last {} are kept.",
     backup_now: "Back up now",
     backup_made: "Backup made.",
     backup_failed: "The backup could not be made.",
@@ -349,6 +349,14 @@ pub const EN: Strings = Strings {
     import_failed: "This file isn't a Trello board export.",
     import_done: "Imported “{}”.",
     import_stats: ["Lists", "Cards", "Checklist items", "Comments"],
+
+    export_title: "Export board",
+    export_desc: "Save a copy of your board and settings as a JSON file you can keep elsewhere. Attachments stay in the data folder.",
+    export_button: "Export board…",
+    export_done: "Board exported.",
+    export_failed: "The board could not be exported.",
+    restore_file: "Restore from file…",
+    restore_file_desc: "Replace the board with a Levha JSON export or backup. Ctrl+Z undoes it. Attachments are not in the file.",
 
     table: "Table",
     created_column: "Created",

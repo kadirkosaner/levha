@@ -29,6 +29,8 @@ pub(crate) enum Command {
     ToggleSidebar,
     ToggleCompact,
     ImportTrello,
+    ExportBoard,
+    RestoreFile,
     Undo,
     Redo,
     Theme(ThemeId),
@@ -95,6 +97,8 @@ impl LevhaApp {
             ),
             command(icons::SETTINGS, s.settings, "Ctrl+,", Command::Settings),
             command(icons::DOWNLOAD, s.import_trello, "", Command::ImportTrello),
+            command(icons::FILE, s.export_button, "", Command::ExportBoard),
+            command(icons::RESTORE, s.restore_file, "", Command::RestoreFile),
             command(icons::KEYBOARD, s.shortcuts_title, "?", Command::Shortcuts),
         ];
         for theme in ThemeId::ALL {
@@ -346,6 +350,10 @@ impl LevhaApp {
             Command::Shortcuts => self.open_shortcuts(),
             Command::ToggleSidebar => self.toggle_sidebar(),
             Command::ImportTrello => self.start_import(ctx),
+            Command::ExportBoard => self.start_export(ctx),
+            Command::RestoreFile => {
+                let _ = self.start_restore_file(ctx);
+            }
             Command::ToggleCompact => {
                 self.prefs.compact = !self.prefs.compact;
                 self.touch();

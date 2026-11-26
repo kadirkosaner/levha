@@ -277,7 +277,7 @@ pub const IT: Strings = Strings {
     data_folder: "Cartella dei dati",
     data_folder_desc: "Dove vengono conservate le tue schede e impostazioni.",
     backups_title: "Backup",
-    backups_desc: "Una copia viene creata al primo avvio di ogni giorno; vengono conservate le ultime {}.",
+    backups_desc: "Una copia della bacheca e degli allegati viene creata al primo avvio di ogni giorno; vengono conservate le ultime {}.",
     backup_now: "Esegui backup ora",
     backup_made: "Backup creato.",
     backup_failed: "Impossibile creare il backup.",
@@ -371,6 +371,14 @@ pub const IT: Strings = Strings {
     import_failed: "Questo file non è un'esportazione di una bacheca Trello.",
     import_done: "Importazione di «{}» completata.",
     import_stats: ["Liste", "Schede", "Voci di checklist", "Commenti"],
+
+    export_title: "Esporta bacheca",
+    export_desc: "Salva una copia della bacheca e delle impostazioni come file JSON da tenere altrove. Gli allegati restano nella cartella dati.",
+    export_button: "Esporta bacheca…",
+    export_done: "Bacheca esportata.",
+    export_failed: "Impossibile esportare la bacheca.",
+    restore_file: "Ripristina da file…",
+    restore_file_desc: "Sostituisce la bacheca con un’esportazione o un backup JSON di Levha. Ctrl+Z annulla. Gli allegati non sono nel file.",
 
     table: "Tabella",
     created_column: "Creata",
