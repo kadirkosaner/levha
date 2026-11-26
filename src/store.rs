@@ -6,8 +6,31 @@ use crate::model::{Board, normalize};
 use crate::theme::ThemeId;
 
 pub fn data_path() -> PathBuf {
+    if let Some(portable) = portable_data_path() {
+        return portable;
+    }
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
     base.join("Levha")
+}
+
+/// When a `portable` file (or an existing `Levha.data` folder) sits next to
+/// the executable, board files live in `Levha.data` beside it instead of
+/// the usual user data directory.
+pub fn portable_data_path() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let data = dir.join("Levha.data");
+    let marker = dir.join("portable");
+    if !(marker.is_file() || data.is_dir()) {
+        return None;
+    }
+    let _ = fs::create_dir_all(&data);
+    Some(data)
+}
+
+/// True when this run is using data next to the executable.
+pub fn is_portable() -> bool {
+    portable_data_path().is_some()
 }
 
 /// Settings kept next to the board in the save file, each as its own
@@ -32,6 +55,8 @@ pub struct Prefs {
     pub tray: bool,
     /// System notifications for reminders (Windows).
     pub notifications: bool,
+    /// Check GitHub for a newer Levha release when Settings → About opens.
+    pub update_check: bool,
 }
 
 impl Default for Prefs {
@@ -47,6 +72,7 @@ impl Default for Prefs {
             start_on_today: false,
             tray: true,
             notifications: true,
+            update_check: true,
         }
     }
 }
@@ -81,10 +107,11 @@ impl Prefs {
             start_on_today: get(value, "start_on_today").unwrap_or(defaults.start_on_today),
             tray: get(value, "tray").unwrap_or(defaults.tray),
             notifications: get(value, "notifications").unwrap_or(defaults.notifications),
+            update_check: get(value, "update_check").unwrap_or(defaults.update_check),
         }
     }
 
-    const KEYS: [&str; 10] = [
+    const KEYS: [&str; 11] = [
         "theme",
         "compact",
         "language",
@@ -95,6 +122,7 @@ impl Prefs {
         "start_on_today",
         "tray",
         "notifications",
+        "update_check",
     ];
 
     fn write(&self, object: &mut serde_json::Map<String, serde_json::Value>) {
@@ -111,6 +139,7 @@ impl Prefs {
         object.insert("start_on_today".to_owned(), json!(self.start_on_today));
         object.insert("tray".to_owned(), json!(self.tray));
         object.insert("notifications".to_owned(), json!(self.notifications));
+        object.insert("update_check".to_owned(), json!(self.update_check));
     }
 }
 

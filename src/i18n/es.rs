@@ -387,7 +387,8 @@ pub const ES: Strings = Strings {
     save_search_hint: "Aparece en la barra lateral; haz clic en ella para volver a buscar.",
     search_name: "Nombre",
     remove_saved: "Quitar",
-    search_help: "Busca en títulos, descripciones, listas de tareas y comentarios.\nlabel:urgente   list:curso   date:overdue · today · tomorrow · week · done\nno:date   no:label   -palabra la excluye   label:\"dos palabras\"",
+    search_help: "Busca en títulos, descripciones, listas de tareas y comentarios.\nlabel:urgente   list:curso   date:overdue · today · tomorrow · week · done\nno:date   no:label   -palabra la excluye   label:\"dos palabras\"
+has:attachment · has:comment   no:attachment   no:comment",
     selected_count: "Seleccionadas: {}",
     move_to: "Mover a",
     clear_selection: "Quitar selección",
@@ -401,4 +402,21 @@ pub const ES: Strings = Strings {
     cards_per_list: "Tarjetas por lista",
     most_overdue: "Más vencidas",
     summary_empty: "Aún no hay nada.",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "Guardar como plantilla",
+    save_template_hint: "Guarda las listas y etiquetas de este proyecto. Las tarjetas no se copian.",
+    template_saved: "Plantilla guardada.",
+    new_from_template: "Nuevo desde plantilla",
+    delete_template: "Eliminar plantilla",
+    templates: "Plantillas",
+    portable_mode: "Modo portátil",
+    portable_desc: "Los datos están en Levha.data junto a la app. Crea un archivo vacío llamado portable junto a Levha.exe para activarlo.",
+    update_check_title: "Buscar actualizaciones",
+    update_check_desc: "Consulta la última versión en GitHub al abrir Acerca de.",
+    update_available: "La versión {} está disponible.",
+    update_up_to_date: "Tienes la última versión.",
+    update_failed: "No se pudo buscar actualizaciones.",
+    check_for_updates: "Buscar ahora",
+    open_release_page: "Abrir página de descarga",
 };

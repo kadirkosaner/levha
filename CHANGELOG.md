@@ -2,6 +2,15 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.7.0] - 2026-11-26
+
+### Added
+- **Project templates**: save a project's lists and labels from its menu (**Save as template**). Templates appear in the sidebar; click one to create a new project from that shape (cards are not copied).
+- Richer search filters: `has:attachment` / `has:comment` (and Turkish `var:ek` / `var:yorum`), plus `no:attachment` / `no:comment` (`yok:ek` / `yok:yorum`).
+- Choosing several labels in the sidebar filter now requires **all** of them on a card (AND).
+- **Portable mode**: put an empty file named `portable` next to `Levha.exe` (or create a `Levha.data` folder there). Board files then live in `Levha.data` beside the app.
+- **Update check**: Settings → General can look up the latest GitHub release when you open About. A newer version links to the download page.
+
 ## [1.6.0] - 2026-11-26
 
 ### Added

@@ -197,7 +197,9 @@ impl LevhaApp {
                                 SettingsSection::Board => board(ui, p, &mut prefs),
                                 SettingsSection::Hotkeys => hotkeys(ui, p),
                                 SettingsSection::Data => data(ui, p, &folder, &backups, &mut asked),
-                                SettingsSection::About => about(ui, p),
+                                SettingsSection::About => {
+                                    about(ui, p, &mut prefs, &mut self.update_check)
+                                }
                             }
                         });
                 });
@@ -216,6 +218,9 @@ impl LevhaApp {
             }
             if prefs.notifications != self.prefs.notifications {
                 self.desktop.set_notifications(prefs.notifications);
+            }
+            if !prefs.update_check {
+                self.update_check.reset();
             }
             self.prefs = prefs;
             self.touch();
@@ -309,6 +314,9 @@ fn general(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &mut 
     });
     setting_row(ui, p, t().start_today, t().start_today_desc, |ui| {
         toggle(ui, &mut prefs.start_on_today, p);
+    });
+    setting_row(ui, p, t().update_check_title, t().update_check_desc, |ui| {
+        toggle(ui, &mut prefs.update_check, p);
     });
     // The tray and system notifications are Windows features for now.
     if cfg!(windows) {
@@ -499,7 +507,12 @@ fn data(
     }
 }
 
-fn about(ui: &mut egui::Ui, p: Palette) {
+fn about(
+    ui: &mut egui::Ui,
+    p: Palette,
+    prefs: &mut store::Prefs,
+    update: &mut crate::update::UpdateCheck,
+) {
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(vec2(48.0, 48.0), Sense::hover());
@@ -530,6 +543,60 @@ fn about(ui: &mut egui::Ui, p: Palette) {
             .size(12.0)
             .color(p.text_secondary),
     );
+    ui.add_space(16.0);
+    if store::is_portable() {
+        ui.label(
+            RichText::new(t().portable_mode)
+                .font(semibold(13.0))
+                .color(p.ink),
+        );
+        ui.label(
+            RichText::new(t().portable_desc)
+                .size(12.5)
+                .color(p.text_secondary),
+        );
+        ui.add_space(12.0);
+    } else {
+        ui.label(
+            RichText::new(t().portable_desc)
+                .size(12.5)
+                .color(p.text_secondary),
+        );
+        ui.add_space(12.0);
+    }
+    if prefs.update_check {
+        update.poll();
+        if matches!(update.status(), crate::update::UpdateStatus::Idle) {
+            update.start();
+        }
+        match update.status().clone() {
+            crate::update::UpdateStatus::Available(tag) => {
+                ui.label(
+                    RichText::new(fill(t().update_available, &[&tag]))
+                        .size(13.0)
+                        .color(p.ink),
+                );
+                if ui.button(t().open_release_page).clicked() {
+                    crate::system::open_url(
+                        "https://github.com/kadirkosaner/levha/releases/latest",
+                    );
+                }
+            }
+            other => {
+                let text = match other {
+                    crate::update::UpdateStatus::UpToDate => t().update_up_to_date,
+                    crate::update::UpdateStatus::Failed => t().update_failed,
+                    _ => t().check_for_updates,
+                };
+                ui.label(RichText::new(text).size(13.0).color(p.text_secondary));
+            }
+        }
+        if ui.button(t().check_for_updates).clicked() {
+            update.reset();
+            update.start();
+        }
+        ui.ctx().request_repaint();
+    }
 }
 
 /// A theme tile: a tiny board drawn in the theme's own colors, then its name.
