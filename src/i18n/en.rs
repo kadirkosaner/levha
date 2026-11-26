@@ -405,4 +405,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Could not check for updates.",
     check_for_updates: "Check now",
     open_release_page: "Open download page",
+
+    // Card templates (1.8)
+    save_as_card_template: "Save as card template",
+    save_card_template_hint: "Keeps the title, description, labels, checklist and cover. Files and comments are not copied.",
+    card_template_saved: "Card template saved.",
+    card_templates: "Card templates",
+    new_from_card_template: "New card from template",
+    delete_card_template: "Delete card template",
+    card_from_template: "Added from template.",
 };

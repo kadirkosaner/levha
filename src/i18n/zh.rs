@@ -384,4 +384,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "无法检查更新。",
     check_for_updates: "立即检查",
     open_release_page: "打开下载页",
+
+    // Card templates (1.8)
+    save_as_card_template: "另存为卡片模板",
+    save_card_template_hint: "保存标题、描述、标签、清单和封面。不复制文件和评论。",
+    card_template_saved: "卡片模板已保存。",
+    card_templates: "卡片模板",
+    new_from_card_template: "从模板新建卡片",
+    delete_card_template: "删除卡片模板",
+    card_from_template: "已从模板添加。",
 };

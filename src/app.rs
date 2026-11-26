@@ -68,7 +68,7 @@ struct Composer {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum View {
+pub(crate) enum View {
     Board,
     Today,
 }
@@ -162,6 +162,11 @@ pub(crate) enum Dialog {
         index: usize,
         name: String,
     },
+    SaveCardTemplate {
+        project_id: u64,
+        card_id: u64,
+        name: String,
+    },
 }
 
 enum BoardAction {
@@ -198,7 +203,7 @@ pub struct LevhaApp {
     /// The board as last written to disk, to record undo steps against.
     saved_board: Board,
     pub(crate) dialog: Dialog,
-    view: View,
+    pub(crate) view: View,
     pub(crate) board_mode: BoardMode,
     pub(crate) table_sort: crate::table_view::TableSort,
     /// First day of the month the calendar shows.
@@ -983,86 +988,11 @@ impl LevhaApp {
                         self.project_row(ui, id, &name, count, active);
                     }
                     self.template_rows(ui);
+                    self.card_template_rows(ui);
                     self.saved_search_rows(ui);
                 });
             },
         );
-    }
-
-    /// Project templates under the project list.
-    fn template_rows(&mut self, ui: &mut egui::Ui) {
-        let p = self.palette;
-        if self.board.templates.is_empty() {
-            return;
-        }
-        ui.add_space(14.0);
-        ui.horizontal(|ui| {
-            ui.add_space(8.0);
-            overline(ui, t().templates, p);
-        });
-        ui.add_space(2.0);
-        let mut create = None;
-        let mut remove = None;
-        for (index, template) in self.board.templates.iter().enumerate() {
-            let (rect, response) =
-                ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-            let hovered = response.hovered();
-            if hovered {
-                ui.painter().rect_filled(rect, 6, p.hover);
-            }
-            ui.painter().text(
-                rect.left_center() + vec2(14.0, 0.0),
-                egui::Align2::CENTER_CENTER,
-                icons::LAYOUT,
-                icons::font(13.0),
-                p.text_secondary,
-            );
-            let name = ui.painter().layout(
-                template.name.clone(),
-                egui::FontId::proportional(13.0),
-                p.ink,
-                rect.width() - 64.0,
-            );
-            ui.painter()
-                .with_clip_rect(rect.shrink2(vec2(30.0, 0.0)))
-                .galley(pos2(rect.left() + 30.0, rect.center().y - 9.0), name, p.ink);
-            let response = response
-                .on_hover_text(t().new_from_template)
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            let close =
-                Rect::from_center_size(rect.right_center() - vec2(16.0, 0.0), vec2(22.0, 22.0));
-            let close_response = ui.interact(
-                close,
-                Id::unique(("template-remove", index)),
-                Sense::click(),
-            );
-            if hovered || close_response.hovered() {
-                ui.painter().text(
-                    close.center(),
-                    egui::Align2::CENTER_CENTER,
-                    icons::CLOSE,
-                    icons::font(12.0),
-                    if close_response.hovered() {
-                        p.danger
-                    } else {
-                        p.text_tertiary
-                    },
-                );
-            }
-            if close_response.on_hover_text(t().delete_template).clicked() {
-                remove = Some(index);
-            } else if response.clicked() {
-                create = Some((index, template.name.clone()));
-            }
-        }
-        if let Some(index) = remove
-            && self.board.remove_template(index)
-        {
-            self.touch();
-        }
-        if let Some((index, name)) = create {
-            self.dialog = Dialog::NewFromTemplate { index, name };
-        }
     }
 
     /// Saved searches under the projects; a click runs the search on the
@@ -2460,6 +2390,33 @@ impl LevhaApp {
                         self.filter.clear();
                         self.selected = None;
                         self.show_new_project(id);
+                        self.touch();
+                    }
+                    false
+                }
+            },
+            Dialog::SaveCardTemplate {
+                project_id,
+                card_id,
+                name,
+            } => match text_modal(
+                ctx,
+                p,
+                t().save_as_card_template,
+                t().save_card_template_hint,
+                t().search_name,
+                "",
+                name,
+                t().save,
+            ) {
+                Outcome::Open => true,
+                Outcome::Close => false,
+                Outcome::Confirm => {
+                    if self
+                        .board
+                        .save_card_as_template(*project_id, *card_id, name)
+                    {
+                        self.note(ctx, t().card_template_saved);
                         self.touch();
                     }
                     false

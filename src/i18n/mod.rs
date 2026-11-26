@@ -614,6 +614,15 @@ pub struct Strings {
     pub update_failed: &'static str,
     pub check_for_updates: &'static str,
     pub open_release_page: &'static str,
+
+    // Card templates (1.8)
+    pub save_as_card_template: &'static str,
+    pub save_card_template_hint: &'static str,
+    pub card_template_saved: &'static str,
+    pub card_templates: &'static str,
+    pub new_from_card_template: &'static str,
+    pub delete_card_template: &'static str,
+    pub card_from_template: &'static str,
 }
 
 #[cfg(test)]

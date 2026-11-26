@@ -414,4 +414,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Nie udało się sprawdzić aktualizacji.",
     check_for_updates: "Sprawdź teraz",
     open_release_page: "Otwórz stronę pobierania",
+
+    // Card templates (1.8)
+    save_as_card_template: "Zapisz jako szablon karty",
+    save_card_template_hint: "Zachowuje tytuł, opis, etykiety, listę kontrolną i okładkę. Pliki i komentarze nie są kopiowane.",
+    card_template_saved: "Szablon karty zapisany.",
+    card_templates: "Szablony kart",
+    new_from_card_template: "Karta z szablonu",
+    delete_card_template: "Usuń szablon karty",
+    card_from_template: "Dodano z szablonu.",
 };

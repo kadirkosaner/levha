@@ -419,4 +419,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Não foi possível procurar atualizações.",
     check_for_updates: "Procurar agora",
     open_release_page: "Abrir página de descarga",
+
+    // Card templates (1.8)
+    save_as_card_template: "Guardar como modelo de cartão",
+    save_card_template_hint: "Guarda título, descrição, etiquetas, checklist e capa. Ficheiros e comentários não são copiados.",
+    card_template_saved: "Modelo de cartão guardado.",
+    card_templates: "Modelos de cartão",
+    new_from_card_template: "Cartão a partir do modelo",
+    delete_card_template: "Eliminar modelo de cartão",
+    card_from_template: "Adicionado a partir do modelo.",
 };
