@@ -554,6 +554,15 @@ pub struct Strings {
     /// Lists, cards, checklist items, comments: the counts in the import preview.
     pub import_stats: [&'static str; 4],
 
+    // Export / restore Levha JSON
+    pub export_title: &'static str,
+    pub export_desc: &'static str,
+    pub export_button: &'static str,
+    pub export_done: &'static str,
+    pub export_failed: &'static str,
+    pub restore_file: &'static str,
+    pub restore_file_desc: &'static str,
+
     // Table view
     pub table: &'static str,
     pub created_column: &'static str,

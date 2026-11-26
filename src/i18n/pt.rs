@@ -274,7 +274,7 @@ pub const PT: Strings = Strings {
     data_folder: "Pasta de dados",
     data_folder_desc: "Onde seus cartões e configurações ficam guardados.",
     backups_title: "Backups",
-    backups_desc: "Uma cópia é feita na primeira abertura de cada dia; as últimas {} são mantidas.",
+    backups_desc: "Uma cópia do quadro e dos anexos é feita na primeira abertura de cada dia; as últimas {} são mantidas.",
     backup_now: "Fazer backup agora",
     backup_made: "Backup feito.",
     backup_failed: "Não foi possível fazer o backup.",
@@ -363,6 +363,14 @@ pub const PT: Strings = Strings {
     import_failed: "Este arquivo não é uma exportação de quadro do Trello.",
     import_done: "“{}” importado.",
     import_stats: ["Listas", "Cartões", "Itens de checklist", "Comentários"],
+
+    export_title: "Exportar quadro",
+    export_desc: "Salva uma cópia do seu quadro e das configurações como um arquivo JSON que você pode guardar em outro lugar. Anexos ficam na pasta de dados.",
+    export_button: "Exportar quadro…",
+    export_done: "Quadro exportado.",
+    export_failed: "Não foi possível exportar o quadro.",
+    restore_file: "Restaurar de arquivo…",
+    restore_file_desc: "Substitui o quadro por uma exportação ou backup JSON do Levha. Ctrl+Z desfaz. Anexos não vão no arquivo.",
 
     table: "Tabela",
     created_column: "Criado",

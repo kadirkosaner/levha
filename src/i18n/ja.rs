@@ -242,7 +242,7 @@ pub const JA: Strings = Strings {
     data_folder: "データフォルダー",
     data_folder_desc: "カードと設定の保存場所です。",
     backups_title: "バックアップ",
-    backups_desc: "毎日最初の起動時にコピーを作成し、最新の {} 件を保持します。",
+    backups_desc: "毎日最初の起動時にボードと添付ファイルのコピーを作成し、最新の {} 件を保持します。",
     backup_now: "今すぐバックアップ",
     backup_made: "バックアップを作成しました。",
     backup_failed: "バックアップを作成できませんでした。",
@@ -331,6 +331,14 @@ pub const JA: Strings = Strings {
     import_failed: "このファイルは Trello のボードのエクスポートではありません。",
     import_done: "「{}」をインポートしました。",
     import_stats: ["リスト", "カード", "チェックリスト項目", "コメント"],
+
+    export_title: "ボードをエクスポート",
+    export_desc: "ボードと設定のコピーを、他の場所に保管できる JSON ファイルとして保存します。添付ファイルはデータフォルダに残ります。",
+    export_button: "ボードをエクスポート…",
+    export_done: "ボードをエクスポートしました。",
+    export_failed: "ボードをエクスポートできませんでした。",
+    restore_file: "ファイルから復元…",
+    restore_file_desc: "Levha の JSON エクスポートまたはバックアップでボードを置き換えます。Ctrl+Z で元に戻せます。添付ファイルはファイルに含まれません。",
 
     table: "テーブル",
     created_column: "作成日",
