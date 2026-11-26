@@ -350,6 +350,14 @@ pub const EN: Strings = Strings {
     import_done: "Imported “{}”.",
     import_stats: ["Lists", "Cards", "Checklist items", "Comments"],
 
+    export_title: "Export board",
+    export_desc: "Save a copy of your board and settings as a JSON file you can keep elsewhere. Attachments stay in the data folder.",
+    export_button: "Export board…",
+    export_done: "Board exported.",
+    export_failed: "The board could not be exported.",
+    restore_file: "Restore from file…",
+    restore_file_desc: "Replace the board with a Levha JSON export or backup. Ctrl+Z undoes it. Attachments are not in the file.",
+
     table: "Table",
     created_column: "Created",
     group_by_list: "Group by list",

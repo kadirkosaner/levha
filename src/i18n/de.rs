@@ -351,6 +351,14 @@ pub const DE: Strings = Strings {
     import_done: "„{}“ importiert.",
     import_stats: ["Listen", "Karten", "Checklisten-Einträge", "Kommentare"],
 
+    export_title: "Tafel exportieren",
+    export_desc: "Speichert eine Kopie deiner Tafel und Einstellungen als JSON-Datei, die du woanders aufbewahren kannst. Anhänge bleiben im Datenordner.",
+    export_button: "Tafel exportieren…",
+    export_done: "Tafel exportiert.",
+    export_failed: "Die Tafel konnte nicht exportiert werden.",
+    restore_file: "Aus Datei wiederherstellen…",
+    restore_file_desc: "Ersetzt die Tafel durch einen Levha-JSON-Export oder ein Backup. Ctrl+Z macht es rückgängig. Anhänge sind nicht in der Datei.",
+
     table: "Tabelle",
     created_column: "Erstellt",
     group_by_list: "Nach Liste gruppieren",

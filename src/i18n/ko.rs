@@ -320,6 +320,14 @@ pub const KO: Strings = Strings {
     import_done: "“{}” 보드를 가져왔습니다.",
     import_stats: ["목록", "카드", "체크리스트 항목", "댓글"],
 
+    export_title: "보드 내보내기",
+    export_desc: "보드와 설정을 다른 곳에 보관할 수 있는 JSON 파일로 저장합니다. 첨부 파일은 데이터 폴더에 남습니다.",
+    export_button: "보드 내보내기…",
+    export_done: "보드를 내보냈습니다.",
+    export_failed: "보드를 내보낼 수 없습니다.",
+    restore_file: "파일에서 복원…",
+    restore_file_desc: "Levha JSON 내보내기 또는 백업으로 보드를 바꿉니다. Ctrl+Z로 되돌립니다. 첨부 파일은 파일에 없습니다.",
+
     table: "표",
     created_column: "만든 날짜",
     group_by_list: "목록별로 묶기",

@@ -53,6 +53,7 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 - **Undo** with Ctrl+Z and **redo** with Ctrl+Y, up to 50 steps.
 - **Archive** a card instead of deleting it (Archive in the card window, or Delete on a selected card). Restore it from **Archive** in the board's `···` menu.
 - A **daily backup** of the save file is kept for 10 days. Back up by hand or restore any copy under **Settings → Files and backups**; a restore can itself be undone with Ctrl+Z.
+- **Export board…** saves the board and settings as a JSON file wherever you choose. **Restore from file…** opens that file (or a backup) again; Ctrl+Z undoes it. Attachments stay in the data folder and are not inside the JSON.
 - If the save file can't be read, Levha does not overwrite it. It moves it aside as `levha-corrupt-<time>.json` and opens with a sample board.
 
 **Getting around**
@@ -87,7 +88,7 @@ The interface is quiet on purpose: color appears only when it means something. S
 - **Appearance**: one of four themes (Light, Sand, Dark, Graphite), interface size, compact view, label names on cards, the status bar.
 - **Board**: list width.
 - **Hotkeys**: every keyboard shortcut.
-- **Files and backups**: the data folder, **Import from Trello…**, a "Back up now" button and the list of backups, each with **Restore**.
+- **Files and backups**: the data folder, **Import from Trello…**, **Export board…**, **Restore from file…**, a "Back up now" button and the list of backups, each with **Restore**.
 - **About**: version and credits.
 
 ![Settings](docs/settings.png)
@@ -222,6 +223,7 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 | `src/card_sections.rs` | The card window's description, attachments and activity |
 | `src/trello.rs` | Reading a Trello board export |
 | `src/import_dialog.rs` | The import preview window |
+| `src/export.rs` | Exporting the board as JSON and restoring one from a file |
 | `src/markdown.rs` | Markdown for descriptions and comments |
 | `src/system.rs` | Opening files, folders and web links |
 | `src/settings.rs` | The settings window |

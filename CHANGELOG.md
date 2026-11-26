@@ -2,6 +2,12 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.6.0] - Unreleased
+
+### Added
+- Export the board: **Export board…** under Settings → Files and backups, or from the command palette, saves your board and settings as a Levha JSON file you choose. Attachments stay in the data folder.
+- **Restore from file…** opens a Levha JSON export or backup from anywhere and replaces the board; Ctrl+Z undoes it.
+
 ## [1.5.0] - 2026-11-26
 
 ### Added

@@ -334,6 +334,14 @@ pub const TR: Strings = Strings {
     import_done: "“{}” içe aktarıldı.",
     import_stats: ["Liste", "Kart", "Yapılacak maddesi", "Yorum"],
 
+    export_title: "Tahtayı dışa aktar",
+    export_desc: "Tahtanı ve ayarlarını başka yerde saklayabileceğin bir JSON dosyası olarak kaydeder. Ekler veri klasöründe kalır.",
+    export_button: "Tahtayı dışa aktar…",
+    export_done: "Tahta dışa aktarıldı.",
+    export_failed: "Tahta dışa aktarılamadı.",
+    restore_file: "Dosyadan geri yükle…",
+    restore_file_desc: "Tahtayı bir Levha JSON dışa aktarımı veya yedekle değiştir. Ctrl+Z geri alır. Ekler dosyada yoktur.",
+
     table: "Tablo",
     created_column: "Oluşturuldu",
     group_by_list: "Listeye göre grupla",

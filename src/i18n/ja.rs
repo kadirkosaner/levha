@@ -332,6 +332,14 @@ pub const JA: Strings = Strings {
     import_done: "「{}」をインポートしました。",
     import_stats: ["リスト", "カード", "チェックリスト項目", "コメント"],
 
+    export_title: "ボードをエクスポート",
+    export_desc: "ボードと設定のコピーを、他の場所に保管できる JSON ファイルとして保存します。添付ファイルはデータフォルダに残ります。",
+    export_button: "ボードをエクスポート…",
+    export_done: "ボードをエクスポートしました。",
+    export_failed: "ボードをエクスポートできませんでした。",
+    restore_file: "ファイルから復元…",
+    restore_file_desc: "Levha の JSON エクスポートまたはバックアップでボードを置き換えます。Ctrl+Z で元に戻せます。添付ファイルはファイルに含まれません。",
+
     table: "テーブル",
     created_column: "作成日",
     group_by_list: "リストごとにまとめる",

@@ -370,6 +370,14 @@ pub const FR: Strings = Strings {
     import_done: "« {} » importé.",
     import_stats: ["Listes", "Cartes", "Éléments de checklist", "Commentaires"],
 
+    export_title: "Exporter le tableau",
+    export_desc: "Enregistre une copie de votre tableau et de vos réglages en fichier JSON à conserver ailleurs. Les pièces jointes restent dans le dossier de données.",
+    export_button: "Exporter le tableau…",
+    export_done: "Tableau exporté.",
+    export_failed: "Le tableau n’a pas pu être exporté.",
+    restore_file: "Restaurer depuis un fichier…",
+    restore_file_desc: "Remplace le tableau par une exportation ou une sauvegarde JSON Levha. Ctrl+Z annule. Les pièces jointes ne sont pas dans le fichier.",
+
     table: "Grille",
     created_column: "Créée",
     group_by_list: "Grouper par liste",
