@@ -1,7 +1,7 @@
 # Levha roadmap
 
 Source of truth: [github.com/kadirkosaner/levha](https://github.com/kadirkosaner/levha).  
-Current code: **1.5.0 (unreleased)** on `main`. Latest published release: **1.4.0** (24 Kas 2026, Europe/Istanbul).
+Latest published release: **1.5.0** (26 Kas 2026, Europe/Istanbul).
 
 ## Where we are
 
@@ -13,19 +13,15 @@ In about a day the product went from a thin local board to a full Trello-style d
 | 1.1–1.2 | Ribbon, command palette, settings, MIT, CI/releases, 12 languages, CJK system fonts |
 | 1.3 | Markdown, attachments, comments, history, calendar, reminders, repeats, Windows tray |
 | 1.4 | Trello JSON import |
-| **1.5 (main)** | Table + summary views, advanced search, saved searches, multi-select, welcome language |
+| **1.5** | Table + summary views, advanced search, saved searches, multi-select, welcome language |
 
-Open GitHub issues: none. All 13 PRs are merged.
+Open GitHub issues: none.
 
-## Immediate next step
+## Next
 
-**Publish 1.5.0.** Code and CHANGELOG section are already on `main`. Tag `1.5.0`, let the Release workflow attach `Levha.exe`, and stop stacking features until that build is out.
+### 1.6 — Stabilize
 
-## Suggested sequence after 1.5
-
-### 1.6 — Stabilize after the sprint
-
-The feature surface grew very fast; harden what exists before adding more.
+1.5.0 is out; harden what exists before adding more.
 
 1. **Smoke + regression pass** on Windows: tray, reminders, Trello import, multi-select, table/summary, large boards.
 2. **Attachment-aware backups** — daily backups currently copy `levha.json` only; restore without attachments is incomplete.
@@ -54,4 +50,4 @@ The feature surface grew very fast; harden what exists before adding more.
 
 ## Working rule
 
-Prefer one published release over another unreleased pile of features. After 1.5.0 is tagged, take 1.6 as a stability release unless a clear user pain forces a feature ahead of it.
+Prefer one published release over another unreleased pile of features. Take 1.6 as a stability release unless a clear user pain forces a feature ahead of it.
