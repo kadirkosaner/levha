@@ -2,7 +2,7 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [1.5.0] - Unreleased
+## [1.5.0] - 2026-11-26
 
 ### Added
 - Summary view: a fourth tab shows how the project is going: cards done this week, overdue, open and due this week, a bar chart of cards finished per week over the last eight weeks, cards per list, and the five most overdue cards (click one to open it).
