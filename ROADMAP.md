@@ -1,7 +1,7 @@
 # Levha roadmap
 
 Source of truth: [github.com/kadirkosaner/levha](https://github.com/kadirkosaner/levha).  
-Latest published release: **1.5.0** (26 Kas 2026, Europe/Istanbul). **1.6.0** is on the export/stabilize branch (unreleased).
+Latest published release: **1.6.0** (26 Kas 2026, Europe/Istanbul).
 
 ## Where we are
 
