@@ -208,6 +208,7 @@ pub fn attachment_path(path: &Path, file: &str) -> Option<PathBuf> {
     crate::model::is_safe_attachment_path(file).then(|| attachments_dir(path).join(file))
 }
 
+#[derive(Debug)]
 pub enum AttachError {
     TooBig,
     Io,
@@ -314,8 +315,61 @@ pub fn migrate_backup_dir(path: &Path) {
     let _ = prune_backups(&new);
 }
 
+/// Folder next to a backup JSON that holds a copy of `attachments/`,
+/// e.g. `levha-2026-11-26.json` → `levha-2026-11-26-files/`.
+pub fn backup_files_dir(json: &Path) -> PathBuf {
+    let stem = json
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("levha");
+    json.with_file_name(format!("{stem}-files"))
+}
+
+fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if from.is_dir() {
+            copy_dir(&from, &to)?;
+        } else if from.is_file() {
+            fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
+}
+
+/// Copies the live attachments folder beside a backup JSON, if any exist.
+fn backup_attachments(save_path: &Path, backup_json: &Path) -> std::io::Result<()> {
+    let src = attachments_dir(save_path);
+    if !src.is_dir() {
+        return Ok(());
+    }
+    let dst = backup_files_dir(backup_json);
+    if dst.exists() {
+        let _ = fs::remove_dir_all(&dst);
+    }
+    copy_dir(&src, &dst)
+}
+
+/// Puts attachment files from a backup back into the live data folder.
+/// Older backups without a `-files` folder leave attachments as they are.
+pub fn restore_attachments(save_path: &Path, backup_json: &Path) -> std::io::Result<()> {
+    let src = backup_files_dir(backup_json);
+    if !src.is_dir() {
+        return Ok(());
+    }
+    let dst = attachments_dir(save_path);
+    if dst.exists() {
+        fs::remove_dir_all(&dst)?;
+    }
+    copy_dir(&src, &dst)
+}
+
 /// On the first run of a day, copies the save file into `backups/` as
-/// `levha-YYYY-MM-DD.json` and drops all but the newest ten copies.
+/// `levha-YYYY-MM-DD.json` (and attachments into a sibling `-files` folder)
+/// and drops all but the newest ten copies.
 /// Returns the copy it made, if any.
 pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Option<PathBuf>> {
     if !path.exists() {
@@ -328,6 +382,7 @@ pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Op
         None
     } else {
         fs::copy(path, &target)?;
+        backup_attachments(path, &target)?;
         Some(target)
     };
     prune_backups(&dir)?;
@@ -335,13 +390,14 @@ pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Op
 }
 
 /// Copies the save file into `backups/` right now, named by date and time,
-/// and keeps the newest ten copies.
+/// with attachments beside it, and keeps the newest ten copies.
 pub fn backup_now(path: &Path) -> std::io::Result<PathBuf> {
     let dir = backup_dir(path);
     fs::create_dir_all(&dir)?;
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
     let target = dir.join(format!("levha-{stamp}.json"));
     fs::copy(path, &target)?;
+    backup_attachments(path, &target)?;
     prune_backups(&dir)?;
     Ok(target)
 }
@@ -375,7 +431,11 @@ fn prune_backups(dir: &Path) -> std::io::Result<()> {
     let copies = backup_files(dir);
     let extra = copies.len().saturating_sub(BACKUPS_KEPT);
     for old in copies.into_iter().take(extra) {
-        let _ = fs::remove_file(old);
+        let files = backup_files_dir(&old);
+        let _ = fs::remove_file(&old);
+        if files.is_dir() {
+            let _ = fs::remove_dir_all(files);
+        }
     }
     Ok(())
 }
@@ -507,10 +567,48 @@ mod tests {
         let mut names: Vec<_> = fs::read_dir(backup_dir(&path))
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.ends_with(".json"))
             .collect();
         names.sort();
         assert_eq!(names.len(), BACKUPS_KEPT);
         assert_eq!(names[0], "levha-2026-11-05.json");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_backup_keeps_attachments_and_restore_puts_them_back() {
+        let dir = std::env::temp_dir().join(format!("levha-bak-att-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("levha.json");
+        fs::write(&path, r#"{"next_id":1,"project_order":[],"projects":{}}"#).unwrap();
+        let source = dir.join("note.txt");
+        fs::write(&source, b"hello").unwrap();
+        let (_, stored, _) = copy_attachment(&path, 3, &source).unwrap();
+        let backup = backup_now(&path).unwrap();
+        let files = backup_files_dir(&backup);
+        assert!(files.join(&stored).exists());
+
+        // Wipe live attachments, then restore from the backup.
+        fs::remove_dir_all(attachments_dir(&path)).unwrap();
+        assert!(!attachment_path(&path, &stored).unwrap().exists());
+        restore_attachments(&path, &backup).unwrap();
+        assert_eq!(
+            fs::read(attachment_path(&path, &stored).unwrap()).unwrap(),
+            b"hello"
+        );
+
+        // Newer backups push the first one out; its `-files` folder goes too.
+        let bak_dir = backup_dir(&path);
+        for day in 0..BACKUPS_KEPT {
+            let stamp = chrono::NaiveDate::from_ymd_opt(2026, 12, 1 + day as u32).unwrap();
+            let extra = bak_dir.join(format!("levha-{stamp}.json"));
+            fs::write(&extra, "{}").unwrap();
+            fs::create_dir_all(backup_files_dir(&extra)).unwrap();
+        }
+        prune_backups(&bak_dir).unwrap();
+        assert!(!backup.exists());
+        assert!(!files.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

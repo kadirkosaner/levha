@@ -275,7 +275,7 @@ pub const FR: Strings = Strings {
     data_folder: "Dossier des données",
     data_folder_desc: "L’endroit où sont conservés vos cartes et paramètres.",
     backups_title: "Sauvegardes",
-    backups_desc: "Une copie est faite au premier lancement de chaque jour ; les {} dernières sont conservées.",
+    backups_desc: "Une copie du tableau et de ses pièces jointes est faite au premier lancement de chaque jour ; les {} dernières sont conservées.",
     backup_now: "Sauvegarder maintenant",
     backup_made: "Sauvegarde effectuée.",
     backup_failed: "Impossible d’effectuer la sauvegarde.",

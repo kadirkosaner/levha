@@ -239,7 +239,7 @@ pub const ZH: Strings = Strings {
     data_folder: "数据文件夹",
     data_folder_desc: "卡片和设置的保存位置。",
     backups_title: "备份",
-    backups_desc: "每天首次启动时创建一份副本，保留最近 {} 份。",
+    backups_desc: "每天首次启动时创建看板及其附件的副本，保留最近 {} 份。",
     backup_now: "立即备份",
     backup_made: "备份已创建。",
     backup_failed: "无法创建备份。",

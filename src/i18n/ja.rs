@@ -242,7 +242,7 @@ pub const JA: Strings = Strings {
     data_folder: "データフォルダー",
     data_folder_desc: "カードと設定の保存場所です。",
     backups_title: "バックアップ",
-    backups_desc: "毎日最初の起動時にコピーを作成し、最新の {} 件を保持します。",
+    backups_desc: "毎日最初の起動時にボードと添付ファイルのコピーを作成し、最新の {} 件を保持します。",
     backup_now: "今すぐバックアップ",
     backup_made: "バックアップを作成しました。",
     backup_failed: "バックアップを作成できませんでした。",

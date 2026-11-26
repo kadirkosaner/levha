@@ -249,6 +249,7 @@ impl LevhaApp {
             match store::read_backup(&path) {
                 Some(board) => {
                     self.replace_board(board);
+                    let _ = store::restore_attachments(&self.path, &path);
                     self.note(ctx, t().restored_backup);
                     keep = false;
                 }

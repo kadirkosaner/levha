@@ -274,7 +274,7 @@ pub const PT: Strings = Strings {
     data_folder: "Pasta de dados",
     data_folder_desc: "Onde seus cartões e configurações ficam guardados.",
     backups_title: "Backups",
-    backups_desc: "Uma cópia é feita na primeira abertura de cada dia; as últimas {} são mantidas.",
+    backups_desc: "Uma cópia do quadro e dos anexos é feita na primeira abertura de cada dia; as últimas {} são mantidas.",
     backup_now: "Fazer backup agora",
     backup_made: "Backup feito.",
     backup_failed: "Não foi possível fazer o backup.",

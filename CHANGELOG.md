@@ -5,8 +5,14 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 ## [1.6.0] - Unreleased
 
 ### Added
-- Export the board: **Export board…** under Settings → Files and backups, or from the command palette, saves your board and settings as a Levha JSON file you choose. Attachments stay in the data folder.
+- Export the board: **Export board…** under Settings → Files and backups, or from the command palette, saves your board and settings as a Levha JSON file you choose.
 - **Restore from file…** opens a Levha JSON export or backup from anywhere and replaces the board; Ctrl+Z undoes it.
+- Backups now keep attachments too: each backup JSON has a sibling `-files` folder. Restoring a backup (or a file that has that folder) puts the attachments back.
+- Release builds publish `Levha.exe.sha256` next to the executable. The README explains SmartScreen (**More info → Run anyway**) and how to check the hash.
+- `docs/SMOKE.md`: a Windows checklist for tray, reminders, views, search, bulk actions and files.
+
+### Changed
+- Text, confirm, shortcuts and empty-board modals live in `dialogs.rs`, so `app.rs` is smaller.
 
 ## [1.5.0] - 2026-11-26
 
