@@ -154,6 +154,14 @@ pub(crate) enum Dialog {
         name: String,
         query: String,
     },
+    SaveTemplate {
+        id: u64,
+        name: String,
+    },
+    NewFromTemplate {
+        index: usize,
+        name: String,
+    },
 }
 
 enum BoardAction {
@@ -215,6 +223,7 @@ pub struct LevhaApp {
     pub(crate) sample_language: Lang,
     /// Set once the window has been asked to close for real.
     pub(crate) closing: bool,
+    pub(crate) update_check: crate::update::UpdateCheck,
 }
 
 impl LevhaApp {
@@ -287,6 +296,7 @@ impl LevhaApp {
             notice,
             last_saved: None,
             today,
+            update_check: crate::update::UpdateCheck::default(),
         }
     }
 
@@ -972,10 +982,87 @@ impl LevhaApp {
                     for (id, name, count, active) in projects {
                         self.project_row(ui, id, &name, count, active);
                     }
+                    self.template_rows(ui);
                     self.saved_search_rows(ui);
                 });
             },
         );
+    }
+
+    /// Project templates under the project list.
+    fn template_rows(&mut self, ui: &mut egui::Ui) {
+        let p = self.palette;
+        if self.board.templates.is_empty() {
+            return;
+        }
+        ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            overline(ui, t().templates, p);
+        });
+        ui.add_space(2.0);
+        let mut create = None;
+        let mut remove = None;
+        for (index, template) in self.board.templates.iter().enumerate() {
+            let (rect, response) =
+                ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+            let hovered = response.hovered();
+            if hovered {
+                ui.painter().rect_filled(rect, 6, p.hover);
+            }
+            ui.painter().text(
+                rect.left_center() + vec2(14.0, 0.0),
+                egui::Align2::CENTER_CENTER,
+                icons::LAYOUT,
+                icons::font(13.0),
+                p.text_secondary,
+            );
+            let name = ui.painter().layout(
+                template.name.clone(),
+                egui::FontId::proportional(13.0),
+                p.ink,
+                rect.width() - 64.0,
+            );
+            ui.painter()
+                .with_clip_rect(rect.shrink2(vec2(30.0, 0.0)))
+                .galley(pos2(rect.left() + 30.0, rect.center().y - 9.0), name, p.ink);
+            let response = response
+                .on_hover_text(t().new_from_template)
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let close =
+                Rect::from_center_size(rect.right_center() - vec2(16.0, 0.0), vec2(22.0, 22.0));
+            let close_response = ui.interact(
+                close,
+                Id::unique(("template-remove", index)),
+                Sense::click(),
+            );
+            if hovered || close_response.hovered() {
+                ui.painter().text(
+                    close.center(),
+                    egui::Align2::CENTER_CENTER,
+                    icons::CLOSE,
+                    icons::font(12.0),
+                    if close_response.hovered() {
+                        p.danger
+                    } else {
+                        p.text_tertiary
+                    },
+                );
+            }
+            if close_response.on_hover_text(t().delete_template).clicked() {
+                remove = Some(index);
+            } else if response.clicked() {
+                create = Some((index, template.name.clone()));
+            }
+        }
+        if let Some(index) = remove
+            && self.board.remove_template(index)
+        {
+            self.touch();
+        }
+        if let Some((index, name)) = create {
+            self.dialog = Dialog::NewFromTemplate { index, name };
+        }
     }
 
     /// Saved searches under the projects; a click runs the search on the
@@ -1114,6 +1201,13 @@ impl LevhaApp {
                         overflow_menu(ui, p, |ui| {
                             if ui.button(t().rename).clicked() {
                                 self.dialog = Dialog::RenameProject {
+                                    id,
+                                    name: name.to_owned(),
+                                };
+                                ui.close();
+                            }
+                            if ui.button(t().save_as_template).clicked() {
+                                self.dialog = Dialog::SaveTemplate {
                                     id,
                                     name: name.to_owned(),
                                 };
@@ -2322,6 +2416,50 @@ impl LevhaApp {
                 Outcome::Close => false,
                 Outcome::Confirm => {
                     if self.board.save_search(name, query) {
+                        self.touch();
+                    }
+                    false
+                }
+            },
+            Dialog::SaveTemplate { id, name } => match text_modal(
+                ctx,
+                p,
+                t().save_as_template,
+                t().save_template_hint,
+                t().search_name,
+                "",
+                name,
+                t().save,
+            ) {
+                Outcome::Open => true,
+                Outcome::Close => false,
+                Outcome::Confirm => {
+                    if self.board.save_project_as_template(*id, name) {
+                        self.note(ctx, t().template_saved);
+                        self.touch();
+                    }
+                    false
+                }
+            },
+            Dialog::NewFromTemplate { index, name } => match text_modal(
+                ctx,
+                p,
+                t().new_from_template,
+                t().new_project_hint,
+                t().project_name,
+                t().project_name_example,
+                name,
+                t().create,
+            ) {
+                Outcome::Open => true,
+                Outcome::Close => false,
+                Outcome::Confirm => {
+                    if let Some(id) = self.board.add_project_from_template(*index, name) {
+                        self.composer = None;
+                        self.list_composer = None;
+                        self.filter.clear();
+                        self.selected = None;
+                        self.show_new_project(id);
                         self.touch();
                     }
                     false

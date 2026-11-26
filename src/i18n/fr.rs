@@ -393,7 +393,8 @@ pub const FR: Strings = Strings {
     save_search_hint: "Elle apparaît dans la barre latérale ; cliquez dessus pour relancer la recherche.",
     search_name: "Nom",
     remove_saved: "Supprimer",
-    search_help: "Recherche dans les titres, descriptions, checklists et commentaires.\nlabel:urgent   list:cours   date:overdue · today · tomorrow · week · done\nno:date   no:label   -mot l’exclut   label:\"deux mots\"",
+    search_help: "Recherche dans les titres, descriptions, checklists et commentaires.\nlabel:urgent   list:cours   date:overdue · today · tomorrow · week · done\nno:date   no:label   -mot l’exclut   label:\"deux mots\"
+has:attachment · has:comment   no:attachment   no:comment",
     selected_count: "Sélection : {}",
     move_to: "Déplacer vers",
     clear_selection: "Effacer la sélection",
@@ -407,4 +408,21 @@ pub const FR: Strings = Strings {
     cards_per_list: "Cartes par liste",
     most_overdue: "Les plus en retard",
     summary_empty: "Rien pour l’instant.",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "Enregistrer comme modèle",
+    save_template_hint: "Conserve les listes et étiquettes de ce projet. Les cartes ne sont pas copiées.",
+    template_saved: "Modèle enregistré.",
+    new_from_template: "Nouveau depuis un modèle",
+    delete_template: "Supprimer le modèle",
+    templates: "Modèles",
+    portable_mode: "Mode portable",
+    portable_desc: "Les données sont dans Levha.data à côté de l’app. Créez un fichier vide nommé portable à côté de Levha.exe pour l’activer.",
+    update_check_title: "Vérifier les mises à jour",
+    update_check_desc: "Consulter la dernière version sur GitHub à l’ouverture de À propos.",
+    update_available: "La version {} est disponible.",
+    update_up_to_date: "Vous avez la dernière version.",
+    update_failed: "Impossible de vérifier les mises à jour.",
+    check_for_updates: "Vérifier maintenant",
+    open_release_page: "Ouvrir la page de téléchargement",
 };
