@@ -23,6 +23,7 @@ mod store;
 mod summary_view;
 mod system;
 mod table_view;
+mod templates;
 mod theme;
 mod trello;
 mod update;

@@ -387,4 +387,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "更新を確認できませんでした。",
     check_for_updates: "今すぐ確認",
     open_release_page: "ダウンロードページを開く",
+
+    // Card templates (1.8)
+    save_as_card_template: "カードテンプレートとして保存",
+    save_card_template_hint: "タイトル、説明、ラベル、チェックリスト、カバーを保存します。ファイルとコメントはコピーされません。",
+    card_template_saved: "カードテンプレートを保存しました。",
+    card_templates: "カードテンプレート",
+    new_from_card_template: "テンプレートからカード",
+    delete_card_template: "カードテンプレートを削除",
+    card_from_template: "テンプレートから追加しました。",
 };

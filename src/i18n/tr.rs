@@ -389,4 +389,13 @@ var:ek · var:yorum   yok:ek   yok:yorum",
     update_failed: "Güncelleme denetlenemedi.",
     check_for_updates: "Şimdi denetle",
     open_release_page: "İndirme sayfasını aç",
+
+    // Card templates (1.8)
+    save_as_card_template: "Kart şablonu olarak kaydet",
+    save_card_template_hint: "Başlık, açıklama, etiketler, yapılacaklar ve kapağı saklar. Dosya ve yorumlar kopyalanmaz.",
+    card_template_saved: "Kart şablonu kaydedildi.",
+    card_templates: "Kart şablonları",
+    new_from_card_template: "Şablondan kart",
+    delete_card_template: "Kart şablonunu sil",
+    card_from_template: "Şablondan eklendi.",
 };

@@ -1,4 +1,4 @@
-# Windows smoke checklist (1.7)
+# Windows smoke checklist (1.8)
 
 Run against a Release build of Levha on Windows. Tick each item once.
 
@@ -34,6 +34,8 @@ Run against a Release build of Levha on Windows. Tick each item once.
 
 - [ ] Project menu → **Save as template**; template appears in the sidebar.
 - [ ] Click the template; name a new project; lists and labels match, no cards.
+- [ ] Open a card → **Save as card template**; it appears under Card templates.
+- [ ] Click the card template (or pick it in the command palette); new card opens with title, note, labels, checklist (unticked) and cover.
 - [ ] (Optional) Put an empty `portable` file next to `Levha.exe`, restart; data under `Levha.data`.
 - [ ] Settings → About: with update check on, status or newer version link shows.
 

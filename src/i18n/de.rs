@@ -406,4 +406,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Update-Prüfung fehlgeschlagen.",
     check_for_updates: "Jetzt prüfen",
     open_release_page: "Download-Seite öffnen",
+
+    // Card templates (1.8)
+    save_as_card_template: "Als Kartenvorlage speichern",
+    save_card_template_hint: "Speichert Titel, Beschreibung, Etiketten, Checkliste und Cover. Dateien und Kommentare werden nicht kopiert.",
+    card_template_saved: "Kartenvorlage gespeichert.",
+    card_templates: "Kartenvorlagen",
+    new_from_card_template: "Karte aus Vorlage",
+    delete_card_template: "Kartenvorlage löschen",
+    card_from_template: "Aus Vorlage hinzugefügt.",
 };
