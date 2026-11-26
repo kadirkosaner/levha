@@ -364,6 +364,14 @@ pub const ES: Strings = Strings {
     import_done: "Se importó «{}».",
     import_stats: ["Listas", "Tarjetas", "Tareas", "Comentarios"],
 
+    export_title: "Exportar tablero",
+    export_desc: "Guarda una copia de tu tablero y ajustes como un archivo JSON que puedes conservar en otro sitio. Los archivos adjuntos siguen en la carpeta de datos.",
+    export_button: "Exportar tablero…",
+    export_done: "Tablero exportado.",
+    export_failed: "No se pudo exportar el tablero.",
+    restore_file: "Restaurar desde archivo…",
+    restore_file_desc: "Sustituye el tablero por una exportación o copia de seguridad JSON de Levha. Ctrl+Z lo deshace. Los adjuntos no van en el archivo.",
+
     table: "Tabla",
     created_column: "Creada",
     group_by_list: "Agrupar por lista",

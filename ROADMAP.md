@@ -25,7 +25,7 @@ Open GitHub issues: none.
 
 1. **Smoke + regression pass** on Windows: tray, reminders, Trello import, multi-select, table/summary, large boards.
 2. **Attachment-aware backups** — daily backups currently copy `levha.json` only; restore without attachments is incomplete.
-3. **Export** — Levha → JSON (and optionally CSV) so data can leave the app the same way Trello import brings it in.
+3. **Export** — ~~Levha → JSON~~ done in 1.6 (board + settings; restore from file). CSV later if needed.
 4. **`app.rs` split** — ~113 KB still owns too much window chrome; keep peeling panels into modules (same pattern as `table_view`, `summary_view`, `selection`).
 5. **Signed / clearer install story** — SmartScreen friction for unsigned `.exe`; document “Other info → Run anyway”, consider an installer or zip + checksum on the release.
 

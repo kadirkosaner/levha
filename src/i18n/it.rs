@@ -372,6 +372,14 @@ pub const IT: Strings = Strings {
     import_done: "Importazione di «{}» completata.",
     import_stats: ["Liste", "Schede", "Voci di checklist", "Commenti"],
 
+    export_title: "Esporta bacheca",
+    export_desc: "Salva una copia della bacheca e delle impostazioni come file JSON da tenere altrove. Gli allegati restano nella cartella dati.",
+    export_button: "Esporta bacheca…",
+    export_done: "Bacheca esportata.",
+    export_failed: "Impossibile esportare la bacheca.",
+    restore_file: "Ripristina da file…",
+    restore_file_desc: "Sostituisce la bacheca con un’esportazione o un backup JSON di Levha. Ctrl+Z annulla. Gli allegati non sono nel file.",
+
     table: "Tabella",
     created_column: "Creata",
     group_by_list: "Raggruppa per lista",

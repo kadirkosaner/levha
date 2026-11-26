@@ -364,6 +364,14 @@ pub const PT: Strings = Strings {
     import_done: "“{}” importado.",
     import_stats: ["Listas", "Cartões", "Itens de checklist", "Comentários"],
 
+    export_title: "Exportar quadro",
+    export_desc: "Salva uma cópia do seu quadro e das configurações como um arquivo JSON que você pode guardar em outro lugar. Anexos ficam na pasta de dados.",
+    export_button: "Exportar quadro…",
+    export_done: "Quadro exportado.",
+    export_failed: "Não foi possível exportar o quadro.",
+    restore_file: "Restaurar de arquivo…",
+    restore_file_desc: "Substitui o quadro por uma exportação ou backup JSON do Levha. Ctrl+Z desfaz. Anexos não vão no arquivo.",
+
     table: "Tabela",
     created_column: "Criado",
     group_by_list: "Agrupar por lista",

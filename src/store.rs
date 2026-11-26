@@ -190,6 +190,11 @@ pub fn save(path: &Path, board: &Board, prefs: Prefs) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Suggested file name for a board export, e.g. `levha-2026-11-26.json`.
+pub fn export_file_name(today: chrono::NaiveDate) -> String {
+    format!("levha-{today}.json")
+}
+
 /// Files bigger than this aren't copied in as attachments.
 pub const MAX_ATTACHMENT_BYTES: u64 = 100 * 1024 * 1024;
 
@@ -464,6 +469,29 @@ mod tests {
     }
 
     #[test]
+    fn an_exported_board_opens_again_with_the_same_projects() {
+        let path = std::env::temp_dir().join(format!("levha-export-{}.json", std::process::id()));
+        let mut board = Board::empty();
+        board.add_project("Export me");
+        let prefs = Prefs {
+            theme: ThemeId::Dark,
+            language: Some(Lang::Tr),
+            ..Prefs::default()
+        };
+        save(&path, &board, prefs).unwrap();
+        let loaded = load(&path);
+        let _ = fs::remove_file(&path);
+        assert!(loaded.from_disk);
+        assert_eq!(loaded.prefs.theme, ThemeId::Dark);
+        assert_eq!(loaded.prefs.language, Some(Lang::Tr));
+        assert_eq!(loaded.board.active().unwrap().name, "Export me");
+        assert_eq!(
+            export_file_name(chrono::NaiveDate::from_ymd_opt(2026, 11, 26).unwrap()),
+            "levha-2026-11-26.json"
+        );
+    }
+
+    #[test]
     fn one_backup_a_day_and_only_the_last_ten() {
         let dir = std::env::temp_dir().join(format!("levha-backup-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -566,3 +594,4 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
+

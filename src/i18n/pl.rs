@@ -359,6 +359,14 @@ pub const PL: Strings = Strings {
     import_done: "Zaimportowano „{}”.",
     import_stats: ["Listy", "Karty", "Pozycje list kontrolnych", "Komentarze"],
 
+    export_title: "Eksportuj tablicę",
+    export_desc: "Zapisuje kopię tablicy i ustawień jako plik JSON, który możesz trzymać gdzie indziej. Załączniki zostają w folderze danych.",
+    export_button: "Eksportuj tablicę…",
+    export_done: "Tablica wyeksportowana.",
+    export_failed: "Nie udało się wyeksportować tablicy.",
+    restore_file: "Przywróć z pliku…",
+    restore_file_desc: "Zastępuje tablicę eksportem lub kopią zapasową Levha w JSON. Ctrl+Z cofa. Załączniki nie są w pliku.",
+
     table: "Tabela",
     created_column: "Utworzono",
     group_by_list: "Grupuj według list",
