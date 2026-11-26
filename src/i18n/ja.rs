@@ -355,7 +355,8 @@ pub const JA: Strings = Strings {
     save_search_hint: "サイドバーに表示されます。クリックすると同じ検索をもう一度実行します。",
     search_name: "名前",
     remove_saved: "削除",
-    search_help: "タイトル、説明、チェックリスト、コメントを検索します。\nlabel:緊急   list:進行中   date:overdue · today · tomorrow · week · done\nno:date   no:label   -単語 で除外   label:\"2 つの単語\"",
+    search_help: "タイトル、説明、チェックリスト、コメントを検索します。\nlabel:緊急   list:進行中   date:overdue · today · tomorrow · week · done\nno:date   no:label   -単語 で除外   label:\"2 つの単語\"
+has:attachment · has:comment   no:attachment   no:comment",
     selected_count: "選択中：{}",
     move_to: "移動先",
     clear_selection: "選択を解除",
@@ -369,4 +370,21 @@ pub const JA: Strings = Strings {
     cards_per_list: "リスト別のカード数",
     most_overdue: "最も遅れているカード",
     summary_empty: "まだありません。",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "テンプレートとして保存",
+    save_template_hint: "このプロジェクトのリストとラベルを保存します。カードはコピーされません。",
+    template_saved: "テンプレートを保存しました。",
+    new_from_template: "テンプレートから新規",
+    delete_template: "テンプレートを削除",
+    templates: "テンプレート",
+    portable_mode: "ポータブルモード",
+    portable_desc: "データはアプリ隣の Levha.data にあります。有効にするには Levha.exe の隣に portable という空ファイルを置きます。",
+    update_check_title: "更新を確認",
+    update_check_desc: "「 levha について」を開くと GitHub の最新リリースを確認します。",
+    update_available: "バージョン {} が利用できます。",
+    update_up_to_date: "最新バージョンです。",
+    update_failed: "更新を確認できませんでした。",
+    check_for_updates: "今すぐ確認",
+    open_release_page: "ダウンロードページを開く",
 };

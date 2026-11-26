@@ -25,6 +25,7 @@ mod system;
 mod table_view;
 mod theme;
 mod trello;
+mod update;
 mod welcome;
 mod widgets;
 

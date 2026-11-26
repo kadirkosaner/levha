@@ -373,7 +373,8 @@ pub const EN: Strings = Strings {
     save_search_hint: "It appears in the sidebar; click it to search again.",
     search_name: "Name",
     remove_saved: "Remove",
-    search_help: "Searches titles, descriptions, checklists and comments.\nlabel:urgent   list:doing   date:overdue · today · tomorrow · week · done\nno:date   no:label   -word leaves it out   label:\"two words\"",
+    search_help: "Searches titles, descriptions, checklists and comments.\nlabel:urgent   list:doing   date:overdue · today · tomorrow · week · done\nno:date   no:label   -word leaves it out   label:\"two words\"
+has:attachment · has:comment   no:attachment   no:comment",
     selected_count: "Selected: {}",
     move_to: "Move to",
     clear_selection: "Clear selection",
@@ -387,4 +388,21 @@ pub const EN: Strings = Strings {
     cards_per_list: "Cards per list",
     most_overdue: "Most overdue",
     summary_empty: "Nothing here yet.",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "Save as template",
+    save_template_hint: "Keeps this project's lists and labels. Cards are not copied.",
+    template_saved: "Template saved.",
+    new_from_template: "New from template",
+    delete_template: "Delete template",
+    templates: "Templates",
+    portable_mode: "Portable mode",
+    portable_desc: "Data lives in Levha.data next to the app. Create an empty file named portable beside Levha.exe to turn this on.",
+    update_check_title: "Check for updates",
+    update_check_desc: "Look up the latest release on GitHub when you open About.",
+    update_available: "Version {} is available.",
+    update_up_to_date: "You have the latest version.",
+    update_failed: "Could not check for updates.",
+    check_for_updates: "Check now",
+    open_release_page: "Open download page",
 };

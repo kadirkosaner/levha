@@ -357,7 +357,8 @@ pub const TR: Strings = Strings {
     save_search_hint: "Kenar çubuğunda görünür; tıklayınca aynı arama yapılır.",
     search_name: "Ad",
     remove_saved: "Kaldır",
-    search_help: "Başlık, açıklama, yapılacaklar ve yorumlarda arar.\netiket:acil   liste:sürüyor   tarih:gecikti · bugün · yarın · hafta · bitti\nyok:tarih   yok:etiket   -kelime hariç tutar   etiket:\"iki kelime\"",
+    search_help: "Başlık, açıklama, yapılacaklar ve yorumlarda arar.\netiket:acil   liste:sürüyor   tarih:gecikti · bugün · yarın · hafta · bitti\nyok:tarih   yok:etiket   -kelime hariç tutar   etiket:\"iki kelime\"
+var:ek · var:yorum   yok:ek   yok:yorum",
     selected_count: "Seçili: {}",
     move_to: "Taşı",
     clear_selection: "Seçimi kaldır",
@@ -371,4 +372,21 @@ pub const TR: Strings = Strings {
     cards_per_list: "Listelerdeki kartlar",
     most_overdue: "En çok geciken",
     summary_empty: "Henüz bir şey yok.",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "Şablon olarak kaydet",
+    save_template_hint: "Bu projenin listelerini ve etiketlerini saklar. Kartlar kopyalanmaz.",
+    template_saved: "Şablon kaydedildi.",
+    new_from_template: "Şablondan yeni",
+    delete_template: "Şablonu sil",
+    templates: "Şablonlar",
+    portable_mode: "Taşınabilir kip",
+    portable_desc: "Veriler uygulamanın yanındaki Levha.data klasöründe. Açmak için Levha.exe yanına portable adlı boş bir dosya koyun.",
+    update_check_title: "Güncelleme denetimi",
+    update_check_desc: "Hakkında açıldığında GitHub’daki son sürümü kontrol et.",
+    update_available: "{} sürümü hazır.",
+    update_up_to_date: "En son sürümü kullanıyorsunuz.",
+    update_failed: "Güncelleme denetlenemedi.",
+    check_for_updates: "Şimdi denetle",
+    open_release_page: "İndirme sayfasını aç",
 };

@@ -388,7 +388,8 @@ pub const RU: Strings = Strings {
     save_search_hint: "Поиск появится на боковой панели; щёлкните его, чтобы повторить.",
     search_name: "Название",
     remove_saved: "Удалить",
-    search_help: "Ищет в названиях, описаниях, чек-листах и комментариях.\nlabel:срочно   list:работе   date:overdue · today · tomorrow · week · done\nno:date   no:label   -слово исключает его   label:\"два слова\"",
+    search_help: "Ищет в названиях, описаниях, чек-листах и комментариях.\nlabel:срочно   list:работе   date:overdue · today · tomorrow · week · done\nno:date   no:label   -слово исключает его   label:\"два слова\"
+has:attachment · has:comment   no:attachment   no:comment",
     selected_count: "Выбрано: {}",
     move_to: "Переместить в",
     clear_selection: "Снять выделение",
@@ -402,4 +403,21 @@ pub const RU: Strings = Strings {
     cards_per_list: "Карточки по спискам",
     most_overdue: "Самые просроченные",
     summary_empty: "Пока ничего нет.",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "Сохранить как шаблон",
+    save_template_hint: "Сохраняет списки и метки этого проекта. Карточки не копируются.",
+    template_saved: "Шаблон сохранён.",
+    new_from_template: "Новый из шаблона",
+    delete_template: "Удалить шаблон",
+    templates: "Шаблоны",
+    portable_mode: "Портативный режим",
+    portable_desc: "Данные в Levha.data рядом с приложением. Создайте пустой файл portable рядом с Levha.exe, чтобы включить.",
+    update_check_title: "Проверка обновлений",
+    update_check_desc: "Смотреть последнюю версию на GitHub при открытии «О программе».",
+    update_available: "Доступна версия {}.",
+    update_up_to_date: "У вас последняя версия.",
+    update_failed: "Не удалось проверить обновления.",
+    check_for_updates: "Проверить сейчас",
+    open_release_page: "Открыть страницу загрузки",
 };
