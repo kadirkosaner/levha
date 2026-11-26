@@ -1,7 +1,7 @@
 # Levha roadmap
 
 Source of truth: [github.com/kadirkosaner/levha](https://github.com/kadirkosaner/levha).  
-Latest published release: **1.7.0** (26 Kas 2026, Europe/Istanbul).
+Latest published release: **1.8.0** (26 Kas 2026, Europe/Istanbul).
 
 ## Where we are
 
@@ -10,15 +10,15 @@ Latest published release: **1.7.0** (26 Kas 2026, Europe/Istanbul).
 | 1.0–1.5 | Full desktop board through summary view, advanced search, multi-select (see CHANGELOG) |
 | **1.6** | Export / restore JSON, attachment-aware backups, SHA-256 on release, SmartScreen notes, smoke checklist, `dialogs.rs` split |
 | **1.7** | Project templates, has-attachment/comment filters, multi-label AND, portable mode, optional GitHub update check |
+| **1.8** | Card templates; template sidebar UI in `templates.rs` |
 
-## Next after 1.7
+## Next after 1.8
 
 ### Still useful polish
 
-1. **Run `docs/SMOKE.md` on a real Windows box** against the latest build.
+1. **Run `docs/SMOKE.md` on a real Windows box** against the latest build (includes card templates).
 2. **Further `app.rs` splits** — board columns / card chrome into their own modules.
 3. **Code signing** when a certificate is available (checksum is the interim check).
-4. **Card templates** (title / note / checklist / labels) if project templates are not enough.
 
 ### Later / only if needed
 

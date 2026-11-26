@@ -420,4 +420,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Не удалось проверить обновления.",
     check_for_updates: "Проверить сейчас",
     open_release_page: "Открыть страницу загрузки",
+
+    // Card templates (1.8)
+    save_as_card_template: "Сохранить как шаблон карточки",
+    save_card_template_hint: "Сохраняет название, описание, метки, чек-лист и обложку. Файлы и комментарии не копируются.",
+    card_template_saved: "Шаблон карточки сохранён.",
+    card_templates: "Шаблоны карточек",
+    new_from_card_template: "Карточка из шаблона",
+    delete_card_template: "Удалить шаблон карточки",
+    card_from_template: "Добавлено из шаблона.",
 };
