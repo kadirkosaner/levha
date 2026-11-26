@@ -269,7 +269,7 @@ pub const ES: Strings = Strings {
     data_folder: "Carpeta de datos",
     data_folder_desc: "Donde se guardan tus tarjetas y tu configuración.",
     backups_title: "Copias de seguridad",
-    backups_desc: "Se hace una copia al iniciar por primera vez cada día; se conservan las últimas {}.",
+    backups_desc: "Se hace una copia del tablero y sus archivos adjuntos al iniciar por primera vez cada día; se conservan las últimas {}.",
     backup_now: "Hacer copia ahora",
     backup_made: "Copia de seguridad creada.",
     backup_failed: "No se pudo crear la copia de seguridad.",

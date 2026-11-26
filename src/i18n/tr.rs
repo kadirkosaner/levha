@@ -244,7 +244,7 @@ pub const TR: Strings = Strings {
     data_folder: "Kayıt klasörü",
     data_folder_desc: "Kartların ve ayarların tutulduğu klasör.",
     backups_title: "Yedekler",
-    backups_desc: "Her gün ilk açılışta bir kopya alınır; son {} kopya saklanır.",
+    backups_desc: "Her gün ilk açılışta tahta ve eklerin bir kopyası alınır; son {} kopya saklanır.",
     backup_now: "Şimdi yedekle",
     backup_made: "Yedek alındı.",
     backup_failed: "Yedek alınamadı.",

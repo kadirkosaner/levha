@@ -277,7 +277,7 @@ pub const IT: Strings = Strings {
     data_folder: "Cartella dei dati",
     data_folder_desc: "Dove vengono conservate le tue schede e impostazioni.",
     backups_title: "Backup",
-    backups_desc: "Una copia viene creata al primo avvio di ogni giorno; vengono conservate le ultime {}.",
+    backups_desc: "Una copia della bacheca e degli allegati viene creata al primo avvio di ogni giorno; vengono conservate le ultime {}.",
     backup_now: "Esegui backup ora",
     backup_made: "Backup creato.",
     backup_failed: "Impossibile creare il backup.",

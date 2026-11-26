@@ -6,6 +6,7 @@ mod card_modal;
 mod card_sections;
 mod command_palette;
 mod desktop;
+mod dialogs;
 mod export;
 mod filter;
 mod fonts;

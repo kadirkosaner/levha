@@ -264,7 +264,7 @@ pub const PL: Strings = Strings {
     data_folder: "Folder danych",
     data_folder_desc: "Miejsce, w którym przechowywane są karty i ustawienia.",
     backups_title: "Kopie zapasowe",
-    backups_desc: "Kopia jest tworzona przy pierwszym uruchomieniu każdego dnia; liczba przechowywanych kopii: {}.",
+    backups_desc: "Kopia tablicy i załączników jest tworzona przy pierwszym uruchomieniu każdego dnia; liczba przechowywanych kopii: {}.",
     backup_now: "Utwórz kopię teraz",
     backup_made: "Kopia zapasowa utworzona.",
     backup_failed: "Nie udało się utworzyć kopii zapasowej.",

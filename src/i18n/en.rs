@@ -255,7 +255,7 @@ pub const EN: Strings = Strings {
     data_folder: "Data folder",
     data_folder_desc: "Where your cards and settings are kept.",
     backups_title: "Backups",
-    backups_desc: "A copy is made on the first start of each day; the last {} are kept.",
+    backups_desc: "A copy of the board and its attachments is made on the first start of each day; the last {} are kept.",
     backup_now: "Back up now",
     backup_made: "Backup made.",
     backup_failed: "The backup could not be made.",

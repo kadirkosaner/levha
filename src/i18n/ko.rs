@@ -230,7 +230,7 @@ pub const KO: Strings = Strings {
     data_folder: "데이터 폴더",
     data_folder_desc: "카드와 설정이 저장되는 위치입니다.",
     backups_title: "백업",
-    backups_desc: "매일 처음 실행할 때 사본을 만들고, 최근 {}개를 보관합니다.",
+    backups_desc: "매일 처음 실행할 때 보드와 첨부 파일의 사본을 만들고, 최근 {}개를 보관합니다.",
     backup_now: "지금 백업",
     backup_made: "백업을 만들었습니다.",
     backup_failed: "백업을 만들 수 없습니다.",

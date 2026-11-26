@@ -37,6 +37,8 @@ impl LevhaApp {
         match store::read_backup(&path) {
             Some(board) => {
                 self.replace_board(board);
+                // A backup taken with 1.6+ may have a sibling `-files` folder.
+                let _ = store::restore_attachments(&self.path, &path);
                 self.note(ctx, t().restored_backup);
                 true
             }

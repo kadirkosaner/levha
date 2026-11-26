@@ -256,7 +256,7 @@ pub const DE: Strings = Strings {
     data_folder: "Datenordner",
     data_folder_desc: "Hier werden Ihre Karten und Einstellungen gespeichert.",
     backups_title: "Sicherungen",
-    backups_desc: "Beim ersten Start jedes Tages wird eine Kopie angelegt; die letzten {} werden aufbewahrt.",
+    backups_desc: "Beim ersten Start jedes Tages wird eine Kopie der Tafel und ihrer Anhänge angelegt; die letzten {} werden aufbewahrt.",
     backup_now: "Jetzt sichern",
     backup_made: "Sicherung erstellt.",
     backup_failed: "Die Sicherung konnte nicht erstellt werden.",

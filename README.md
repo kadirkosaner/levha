@@ -52,8 +52,8 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 
 - **Undo** with Ctrl+Z and **redo** with Ctrl+Y, up to 50 steps.
 - **Archive** a card instead of deleting it (Archive in the card window, or Delete on a selected card). Restore it from **Archive** in the board's `···` menu.
-- A **daily backup** of the save file is kept for 10 days. Back up by hand or restore any copy under **Settings → Files and backups**; a restore can itself be undone with Ctrl+Z.
-- **Export board…** saves the board and settings as a JSON file wherever you choose. **Restore from file…** opens that file (or a backup) again; Ctrl+Z undoes it. Attachments stay in the data folder and are not inside the JSON.
+- A **daily backup** of the save file and attachments is kept for 10 days (JSON plus a sibling `-files` folder). Back up by hand or restore any copy under **Settings → Files and backups**; a restore can itself be undone with Ctrl+Z.
+- **Export board…** saves the board and settings as a JSON file wherever you choose. **Restore from file…** opens that file (or a backup) again; Ctrl+Z undoes it. A backup's `-files` folder restores attachments when present; a plain export JSON does not include them.
 - If the save file can't be read, Levha does not overwrite it. It moves it aside as `levha-corrupt-<time>.json` and opens with a sample board.
 
 **Getting around**
@@ -101,6 +101,18 @@ Each board can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
 
 Download `Levha.exe` from the [Releases page](https://github.com/kadirkosaner/levha/releases/latest) and double-click it. Nothing needs to be installed. The first start opens a sample board. Click "Got it" and the tip doesn't come back.
 
+Each release also has a `Levha.exe.sha256` file so you can check the download. On Windows PowerShell:
+
+```powershell
+Get-FileHash .\Levha.exe -Algorithm SHA256
+```
+
+Compare the hash with the contents of `Levha.exe.sha256`.
+
+### Windows SmartScreen
+
+Levha is not code-signed yet, so Windows may warn the first time you open it. Choose **More info**, then **Run anyway**. The warning is about the missing publisher signature, not about the file being changed; the checksum above confirms you have the release build.
+
 On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of the twelve). The sample board is made in the language you pick. Change it any time under **Settings → General**, or by clicking the language in the status bar.
 
 Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
@@ -119,7 +131,7 @@ Everything is in one file on your computer. On Windows:
 %APPDATA%\Levha\levha.json
 ```
 
-All settings are stored in the same file. Attachments are copied to `%APPDATA%\Levha\attachments\`, one folder per card; a copy that no card uses any more is deleted the next time Levha starts. On the first start of each day a copy of the save file goes to `%APPDATA%\Levha\backups\`, and the last 10 copies are kept. Backups hold the save file only, not attachments. **Open folder** under **Settings → Files and backups** opens the data folder.
+All settings are stored in the same file. Attachments are copied to `%APPDATA%\Levha\attachments\`, one folder per card; a copy that no card uses any more is deleted the next time Levha starts. On the first start of each day a copy of the save file goes to `%APPDATA%\Levha\backups\` as `levha-YYYY-MM-DD.json`, with attachments in a sibling `levha-YYYY-MM-DD-files\` folder; the last 10 backups are kept. **Open folder** under **Settings → Files and backups** opens the data folder.
 
 Files from older versions open unchanged. Earlier theme names map to the closest current theme, gradient backgrounds become the plain background, and new fields start empty. Backups from versions before 1.1 (in `yedekler\`) are moved to `backups\` on first start.
 
@@ -224,6 +236,7 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 | `src/trello.rs` | Reading a Trello board export |
 | `src/import_dialog.rs` | The import preview window |
 | `src/export.rs` | Exporting the board as JSON and restoring one from a file |
+| `src/dialogs.rs` | Text, confirm, shortcuts and empty-board modals |
 | `src/markdown.rs` | Markdown for descriptions and comments |
 | `src/system.rs` | Opening files, folders and web links |
 | `src/settings.rs` | The settings window |
