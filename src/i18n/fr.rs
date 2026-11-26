@@ -425,4 +425,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Impossible de vérifier les mises à jour.",
     check_for_updates: "Vérifier maintenant",
     open_release_page: "Ouvrir la page de téléchargement",
+
+    // Card templates (1.8)
+    save_as_card_template: "Enregistrer comme modèle de carte",
+    save_card_template_hint: "Conserve le titre, la description, les étiquettes, la checklist et la couverture. Fichiers et commentaires non copiés.",
+    card_template_saved: "Modèle de carte enregistré.",
+    card_templates: "Modèles de carte",
+    new_from_card_template: "Carte depuis un modèle",
+    delete_card_template: "Supprimer le modèle de carte",
+    card_from_template: "Ajoutée depuis un modèle.",
 };

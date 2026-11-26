@@ -2,6 +2,14 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.8.0] - 2026-11-26
+
+### Added
+- **Card templates**: from a card’s side panel, **Save as card template** keeps title, description, labels, checklist and cover. Templates appear in the sidebar and the command palette; a click adds a new card to the open project’s first list (checklist items start unticked; missing labels are created).
+
+### Changed
+- Project and card template sidebar UI lives in `templates.rs`.
+
 ## [1.7.0] - 2026-11-26
 
 ### Added

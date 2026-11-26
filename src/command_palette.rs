@@ -37,6 +37,7 @@ pub(crate) enum Command {
     Language(Lang),
     OpenProject(u64),
     OpenCard(u64, u64),
+    ApplyCardTemplate(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -155,6 +156,14 @@ impl LevhaApp {
                     });
                 }
             }
+        }
+        for (index, template) in self.board.card_templates.iter().enumerate() {
+            entries.push(command(
+                icons::BOOKMARK,
+                &template.name,
+                s.new_from_card_template,
+                Command::ApplyCardTemplate(index),
+            ));
         }
         entries
     }
@@ -367,6 +376,7 @@ impl LevhaApp {
                 self.open_project(project_id);
                 self.open_card(card_id);
             }
+            Command::ApplyCardTemplate(index) => self.apply_card_template(ctx, index),
         }
     }
 }

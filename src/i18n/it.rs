@@ -427,4 +427,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Impossibile controllare gli aggiornamenti.",
     check_for_updates: "Controlla ora",
     open_release_page: "Apri pagina di download",
+
+    // Card templates (1.8)
+    save_as_card_template: "Salva come modello di scheda",
+    save_card_template_hint: "Conserva titolo, descrizione, etichette, checklist e copertina. File e commenti non vengono copiati.",
+    card_template_saved: "Modello di scheda salvato.",
+    card_templates: "Modelli di scheda",
+    new_from_card_template: "Scheda da modello",
+    delete_card_template: "Elimina modello di scheda",
+    card_from_template: "Aggiunta da modello.",
 };

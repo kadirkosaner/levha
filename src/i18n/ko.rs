@@ -375,4 +375,13 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "업데이트를 확인할 수 없습니다.",
     check_for_updates: "지금 확인",
     open_release_page: "다운로드 페이지 열기",
+
+    // Card templates (1.8)
+    save_as_card_template: "카드 템플릿으로 저장",
+    save_card_template_hint: "제목, 설명, 레이블, 체크리스트, 커버를 보관합니다. 파일과 댓글은 복사되지 않습니다.",
+    card_template_saved: "카드 템플릿이 저장되었습니다.",
+    card_templates: "카드 템플릿",
+    new_from_card_template: "템플릿에서 카드",
+    delete_card_template: "카드 템플릿 삭제",
+    card_from_template: "템플릿에서 추가됨.",
 };
