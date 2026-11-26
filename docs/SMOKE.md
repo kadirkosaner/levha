@@ -1,4 +1,4 @@
-# Windows smoke checklist (1.6)
+# Windows smoke checklist (1.7)
 
 Run against a Release build of Levha on Windows. Tick each item once.
 
@@ -25,8 +25,17 @@ Run against a Release build of Levha on Windows. Tick each item once.
 ## Search and bulk
 
 - [ ] Search `label:`, `date:overdue`, Turkish keys if UI is Turkish.
+- [ ] Search `has:attachment` / `has:comment` (or `var:ek` / `var:yorum`); `no:attachment`.
+- [ ] Sidebar: pick two labels — only cards with both stay bright.
 - [ ] Save a search; run it from the sidebar.
 - [ ] Multi-select (Ctrl / Shift): move, label, due date, archive; Ctrl+Z undoes.
+
+## Templates and portable
+
+- [ ] Project menu → **Save as template**; template appears in the sidebar.
+- [ ] Click the template; name a new project; lists and labels match, no cards.
+- [ ] (Optional) Put an empty `portable` file next to `Levha.exe`, restart; data under `Levha.data`.
+- [ ] Settings → About: with update check on, status or newer version link shows.
 
 ## Reminders and tray
 

@@ -385,6 +385,9 @@ pub struct Board {
     /// Searches kept in the sidebar, for every project.
     #[serde(default)]
     pub saved_searches: Vec<SavedSearch>,
+    /// Project shapes (lists + labels) kept for "New from template".
+    #[serde(default)]
+    pub templates: Vec<ProjectTemplate>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -394,7 +397,17 @@ pub struct SavedSearch {
     pub query: String,
 }
 
+/// Lists and labels from a project, without cards.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ProjectTemplate {
+    pub name: String,
+    pub columns: Vec<String>,
+    /// Label name and color index.
+    pub labels: Vec<(String, u8)>,
+}
+
 pub const MAX_SAVED_SEARCHES: usize = 20;
+pub const MAX_TEMPLATES: usize = 20;
 
 impl Board {
     pub fn empty() -> Self {
@@ -404,6 +417,7 @@ impl Board {
             project_order: Vec::new(),
             projects: BTreeMap::new(),
             saved_searches: Vec::new(),
+            templates: Vec::new(),
         }
     }
 
@@ -608,6 +622,73 @@ impl Board {
         }
         self.saved_searches.remove(index);
         true
+    }
+
+    /// Saves the project's lists and labels as a reusable template.
+    pub fn save_project_as_template(&mut self, project_id: u64, name: &str) -> bool {
+        let Some(project) = self.projects.get(&project_id) else {
+            return false;
+        };
+        if self.templates.len() >= MAX_TEMPLATES {
+            return false;
+        }
+        let name = clean_title(name, &project.name);
+        if name.is_empty() {
+            return false;
+        }
+        let columns: Vec<String> = project
+            .column_order
+            .iter()
+            .filter_map(|id| project.columns.get(id).map(|c| c.title.clone()))
+            .take(MAX_COLUMNS)
+            .collect();
+        if columns.is_empty() {
+            return false;
+        }
+        let labels: Vec<(String, u8)> = project
+            .labels
+            .iter()
+            .take(MAX_LABELS)
+            .map(|label| {
+                (
+                    trim_chars(label.name.trim(), MAX_LABEL_NAME),
+                    label.color.min(COLOR_COUNT - 1),
+                )
+            })
+            .filter(|(name, _)| !name.is_empty())
+            .collect();
+        if let Some(existing) = self.templates.iter_mut().find(|t| t.name == name) {
+            existing.columns = columns;
+            existing.labels = labels;
+            return true;
+        }
+        self.templates.push(ProjectTemplate {
+            name,
+            columns,
+            labels,
+        });
+        true
+    }
+
+    pub fn remove_template(&mut self, index: usize) -> bool {
+        if index >= self.templates.len() {
+            return false;
+        }
+        self.templates.remove(index);
+        true
+    }
+
+    /// Creates a project from a saved template (lists + labels, no cards).
+    pub fn add_project_from_template(&mut self, index: usize, name: &str) -> Option<u64> {
+        let template = self.templates.get(index)?.clone();
+        let labels: Vec<(String, u8)> = template.labels.clone();
+        let lists: Vec<(String, Vec<Card>)> = template
+            .columns
+            .into_iter()
+            .map(|title| (title, Vec::new()))
+            .collect();
+        let id = self.import_project(name, labels, lists, Vec::new());
+        Some(id)
     }
 
     pub fn rename_project(&mut self, project_id: u64, name: &str) -> bool {
@@ -1526,6 +1607,23 @@ pub fn normalize(mut board: Board) -> Board {
     if board.next_id <= max_id {
         board.next_id = max_id + 1;
     }
+    board.templates.truncate(MAX_TEMPLATES);
+    for template in &mut board.templates {
+        template.name = clean_title(&template.name, "");
+        template.columns.truncate(MAX_COLUMNS);
+        for title in &mut template.columns {
+            *title = clean_title(title, crate::i18n::t().list_fallback);
+        }
+        template.labels.truncate(MAX_LABELS);
+        for (name, color) in &mut template.labels {
+            *name = trim_chars(name.trim(), MAX_LABEL_NAME);
+            *color = (*color).min(COLOR_COUNT - 1);
+        }
+        template.labels.retain(|(name, _)| !name.is_empty());
+    }
+    board
+        .templates
+        .retain(|t| !t.name.is_empty() && !t.columns.is_empty());
     board
 }
 
@@ -2135,5 +2233,21 @@ mod tests {
         assert!(board.toggle_label_on(id, &[a, b], label));
         assert!(board.card(id, a).unwrap().labels.is_empty());
         assert!(!board.toggle_label_on(id, &[a], 999));
+    }
+
+    #[test]
+    fn project_template_copies_lists_and_labels_without_cards() {
+        let mut board = Board::empty();
+        let id = board.add_project("Kitchen");
+        assert!(board.save_project_as_template(id, "Kitchen shape"));
+        assert_eq!(board.templates.len(), 1);
+        assert_eq!(board.templates[0].columns.len(), 3);
+        let fresh = board.add_project_from_template(0, "New kitchen").unwrap();
+        let project = &board.projects[&fresh];
+        assert_eq!(project.column_order.len(), 3);
+        assert!(project.cards.is_empty());
+        assert!(!project.labels.is_empty());
+        assert!(board.remove_template(0));
+        assert!(board.templates.is_empty());
     }
 }

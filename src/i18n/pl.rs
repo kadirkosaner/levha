@@ -382,7 +382,8 @@ pub const PL: Strings = Strings {
     save_search_hint: "Pojawi się na pasku bocznym; kliknij je, aby wyszukać ponownie.",
     search_name: "Nazwa",
     remove_saved: "Usuń",
-    search_help: "Przeszukuje tytuły, opisy, listy kontrolne i komentarze.\nlabel:pilne   list:toku   date:overdue · today · tomorrow · week · done\nno:date   no:label   -słowo je wyklucza   label:\"dwa słowa\"",
+    search_help: "Przeszukuje tytuły, opisy, listy kontrolne i komentarze.\nlabel:pilne   list:toku   date:overdue · today · tomorrow · week · done\nno:date   no:label   -słowo je wyklucza   label:\"dwa słowa\"
+has:attachment · has:comment   no:attachment   no:comment",
     selected_count: "Zaznaczone: {}",
     move_to: "Przenieś do",
     clear_selection: "Wyczyść zaznaczenie",
@@ -396,4 +397,21 @@ pub const PL: Strings = Strings {
     cards_per_list: "Karty według list",
     most_overdue: "Najbardziej opóźnione",
     summary_empty: "Na razie nic.",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "Zapisz jako szablon",
+    save_template_hint: "Zachowuje listy i etykiety tego projektu. Karty nie są kopiowane.",
+    template_saved: "Szablon zapisany.",
+    new_from_template: "Nowy z szablonu",
+    delete_template: "Usuń szablon",
+    templates: "Szablony",
+    portable_mode: "Tryb przenośny",
+    portable_desc: "Dane są w Levha.data obok aplikacji. Utwórz pusty plik portable obok Levha.exe, aby go włączyć.",
+    update_check_title: "Sprawdź aktualizacje",
+    update_check_desc: "Sprawdź najnowszą wersję na GitHubie przy otwarciu Informacje.",
+    update_available: "Wersja {} jest dostępna.",
+    update_up_to_date: "Masz najnowszą wersję.",
+    update_failed: "Nie udało się sprawdzić aktualizacji.",
+    check_for_updates: "Sprawdź teraz",
+    open_release_page: "Otwórz stronę pobierania",
 };

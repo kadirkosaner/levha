@@ -352,7 +352,8 @@ pub const ZH: Strings = Strings {
     save_search_hint: "它会显示在侧边栏中，点击即可再次搜索。",
     search_name: "名称",
     remove_saved: "移除",
-    search_help: "搜索标题、描述、检查清单和评论。\nlabel:紧急   list:进行中   date:overdue · today · tomorrow · week · done\nno:date   no:label   -词语 排除该词   label:\"两个词\"",
+    search_help: "搜索标题、描述、检查清单和评论。\nlabel:紧急   list:进行中   date:overdue · today · tomorrow · week · done\nno:date   no:label   -词语 排除该词   label:\"两个词\"
+has:attachment · has:comment   no:attachment   no:comment",
     selected_count: "已选择：{}",
     move_to: "移动到",
     clear_selection: "取消选择",
@@ -366,4 +367,21 @@ pub const ZH: Strings = Strings {
     cards_per_list: "各列表卡片数",
     most_overdue: "逾期最久",
     summary_empty: "暂无内容。",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "另存为模板",
+    save_template_hint: "保存此项目的列表和标签。不会复制卡片。",
+    template_saved: "模板已保存。",
+    new_from_template: "从模板新建",
+    delete_template: "删除模板",
+    templates: "模板",
+    portable_mode: "便携模式",
+    portable_desc: "数据保存在程序旁的 Levha.data。在 Levha.exe 旁创建名为 portable 的空文件即可启用。",
+    update_check_title: "检查更新",
+    update_check_desc: "打开“关于”时在 GitHub 上查看最新版本。",
+    update_available: "版本 {} 可用。",
+    update_up_to_date: "已是最新版本。",
+    update_failed: "无法检查更新。",
+    check_for_updates: "立即检查",
+    open_release_page: "打开下载页",
 };

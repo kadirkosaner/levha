@@ -343,7 +343,8 @@ pub const KO: Strings = Strings {
     save_search_hint: "사이드바에 표시됩니다. 클릭하면 다시 검색합니다.",
     search_name: "이름",
     remove_saved: "제거",
-    search_help: "제목, 설명, 체크리스트, 댓글을 검색합니다.\nlabel:긴급   list:진행   date:overdue · today · tomorrow · week · done\nno:date   no:label   -단어 제외   label:\"두 단어\"",
+    search_help: "제목, 설명, 체크리스트, 댓글을 검색합니다.\nlabel:긴급   list:진행   date:overdue · today · tomorrow · week · done\nno:date   no:label   -단어 제외   label:\"두 단어\"
+has:attachment · has:comment   no:attachment   no:comment",
     selected_count: "선택됨: {}",
     move_to: "이동",
     clear_selection: "선택 해제",
@@ -357,4 +358,21 @@ pub const KO: Strings = Strings {
     cards_per_list: "목록별 카드",
     most_overdue: "가장 오래 지연",
     summary_empty: "아직 없습니다.",
+
+    // Templates, portable mode, update check (1.7)
+    save_as_template: "템플릿으로 저장",
+    save_template_hint: "이 프로젝트의 목록과 레이블을 보관합니다. 카드는 복사되지 않습니다.",
+    template_saved: "템플릿이 저장되었습니다.",
+    new_from_template: "템플릿에서 새로 만들기",
+    delete_template: "템플릿 삭제",
+    templates: "템플릿",
+    portable_mode: "포터블 모드",
+    portable_desc: "데이터는 앱 옆 Levha.data에 있습니다. 켜려면 Levha.exe 옆에 portable이라는 빈 파일을 만드세요.",
+    update_check_title: "업데이트 확인",
+    update_check_desc: "정보 화면을 열 때 GitHub에서 최신 릴리스를 확인합니다.",
+    update_available: "{} 버전을 사용할 수 있습니다.",
+    update_up_to_date: "최신 버전입니다.",
+    update_failed: "업데이트를 확인할 수 없습니다.",
+    check_for_updates: "지금 확인",
+    open_release_page: "다운로드 페이지 열기",
 };
