@@ -148,6 +148,9 @@ pub struct Loaded {
     pub prefs: Prefs,
     /// False when the board is the sample and still needs to be written.
     pub from_disk: bool,
+    /// The save file exists but could be neither read nor moved aside, e.g.
+    /// another program has it locked. Nothing may be written over it then.
+    pub blocked: bool,
     /// Where an unreadable file was moved before the sample replaced it.
     pub backup: Option<PathBuf>,
 }
@@ -157,26 +160,34 @@ pub struct Loaded {
 /// An unreadable file is first moved aside, so the sample never overwrites it.
 /// Older files without a theme open on Light; old theme names map to the new four (see ThemeId).
 pub fn load(path: &Path) -> Loaded {
-    let fresh = |backup| Loaded {
+    let fresh = |backup, blocked| Loaded {
         board: Board::sample(now_unix()),
         prefs: Prefs::default(),
         from_disk: false,
+        blocked,
         backup,
+    };
+    // Moves an unreadable file aside; if even that fails, the file stays and
+    // the session must not save over it.
+    let aside = |path: &Path| match set_aside(path) {
+        Some(backup) => fresh(Some(backup), false),
+        None => fresh(None, true),
     };
     let Ok(text) = fs::read_to_string(path) else {
         if path.exists() {
-            return fresh(set_aside(path));
+            return aside(path);
         }
-        return fresh(None);
+        return fresh(None, false);
     };
     match parse(&text) {
         Some((board, prefs)) => Loaded {
             board,
             prefs,
             from_disk: true,
+            blocked: false,
             backup: None,
         },
-        None => fresh(set_aside(path)),
+        None => aside(path),
     }
 }
 
@@ -214,7 +225,13 @@ pub fn save(path: &Path, board: &Board, prefs: Prefs) -> std::io::Result<()> {
     }
     let text = serde_json::to_string_pretty(&value).expect("board serializes");
     let temporary = path.with_extension("json.tmp");
-    fs::write(&temporary, text)?;
+    {
+        use std::io::Write;
+        let mut file = fs::File::create(&temporary)?;
+        file.write_all(text.as_bytes())?;
+        // On disk before the rename, so a power cut can't leave an empty file.
+        file.sync_all()?;
+    }
     fs::rename(temporary, path)?;
     Ok(())
 }
@@ -281,6 +298,31 @@ pub fn copy_attachment(
     }
     fs::copy(source, dir.join(&stored)).map_err(|_| AttachError::Io)?;
     Ok((name, format!("{card_id}/{stored}"), size))
+}
+
+/// Every attachment file the current board or any backup copy refers to.
+/// `None` when it isn't safe to tell, because a save file was set aside as
+/// unreadable and may still name files that its owner wants back.
+pub fn attachments_in_use(path: &Path, board: &Board) -> Option<std::collections::HashSet<String>> {
+    let set_aside = fs::read_dir(path.parent()?)
+        .ok()?
+        .filter_map(Result::ok)
+        .any(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("levha-corrupt-")
+        });
+    if set_aside {
+        return None;
+    }
+    let mut files = board.attachment_files();
+    for copy in backup_files(&backup_dir(path)) {
+        if let Some(backup) = read_backup(&copy) {
+            files.extend(backup.attachment_files());
+        }
+    }
+    Some(files)
 }
 
 /// Deletes copied files that no card refers to any more, e.g. after a card
@@ -451,8 +493,12 @@ fn backup_files(dir: &Path) -> Vec<PathBuf> {
                 .collect()
         })
         .unwrap_or_default();
-    // Dates in the names sort the same way as the days themselves.
-    copies.sort();
+    // Oldest first, by when each copy was made. Names alone don't sort
+    // right: "levha-2026-11-24.json" comes after "levha-2026-11-24-1830.json".
+    copies.sort_by_key(|path| {
+        let made = fs::metadata(path).and_then(|m| m.modified()).ok();
+        (made, path.clone())
+    });
     copies
 }
 
@@ -693,6 +739,29 @@ mod tests {
             "empty folders go too"
         );
         assert!(attachment_path(&path, "../levha.json").is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn attachments_named_by_a_backup_are_kept_and_set_aside_files_stop_cleanup() {
+        let dir = std::env::temp_dir().join(format!("levha-inuse-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("levha.json");
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let card = board.add_card(id, todo, "Tap", "", 0).unwrap();
+        board.add_attachment(id, card, "a.jpg", "9/a.jpg", 1);
+        save(&path, &board, Prefs::default()).unwrap();
+        backup_now(&path).unwrap();
+        // The card goes; the backup still names its file.
+        let empty = Board::empty();
+        let in_use = attachments_in_use(&path, &empty).unwrap();
+        assert!(in_use.contains("9/a.jpg"));
+        // A set-aside save file means nothing is safe to clean.
+        fs::write(dir.join("levha-corrupt-1.json"), "{").unwrap();
+        assert!(attachments_in_use(&path, &empty).is_none());
         let _ = fs::remove_dir_all(&dir);
     }
 

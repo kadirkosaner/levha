@@ -403,6 +403,7 @@ has:attachment · has:comment   no:attachment   no:comment",
     cards_per_list: "Карточки по спискам",
     most_overdue: "Самые просроченные",
     summary_empty: "Пока ничего нет.",
+    save_file_locked: "Не удаётся открыть файл сохранения — возможно, его использует другая программа. Изменения в этот раз не сохранятся; закройте ту программу и запустите Levha снова.",
 
     // Templates, portable mode, update check (1.7)
     save_as_template: "Сохранить как шаблон",

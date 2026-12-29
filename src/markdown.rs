@@ -187,17 +187,21 @@ pub fn inlines(text: &str) -> Vec<Inline> {
                 .filter(|(inner, _)| !inner.starts_with(' '))
                 .map(|(inner, after)| (Inline::Italic(inner.to_owned()), after))
         } else if c == '[' {
-            closing(&rest[1..], "](").and_then(|(label, after)| {
-                closing(after, ")").map(|(url, after)| {
-                    (
-                        Inline::Link {
-                            text: label.to_owned(),
-                            url: url.trim().to_owned(),
-                        },
-                        after,
-                    )
+            // A link's text has no "]" in it; "[draft] see [docs](…)" links
+            // only "docs".
+            closing(&rest[1..], "](")
+                .filter(|(label, _)| !label.contains(']'))
+                .and_then(|(label, after)| {
+                    closing(after, ")").map(|(url, after)| {
+                        (
+                            Inline::Link {
+                                text: label.to_owned(),
+                                url: url.trim().to_owned(),
+                            },
+                            after,
+                        )
+                    })
                 })
-            })
         } else if (rest.starts_with("https://") || rest.starts_with("http://"))
             && plain
                 .chars()
@@ -243,10 +247,20 @@ fn closing<'a>(text: &'a str, marker: &str) -> Option<(&'a str, &'a str)> {
 pub fn toggle_task(source: &str, line: usize) -> String {
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
     if let Some(text) = lines.get_mut(line) {
-        for (from, to) in [("[ ]", "[x]"), ("[x]", "[ ]"), ("[X]", "[ ]")] {
-            if let Some(at) = text.find(from) {
-                text.replace_range(at..at + 3, to);
-                break;
+        // Only the box right after the list marker, never a "[ ]" later in
+        // the text of the item.
+        let indent = text.len() - text.trim_start().len();
+        let at = indent + 2;
+        let marker = text.get(indent..at);
+        let task = matches!(marker, Some("- " | "* " | "+ "));
+        if task {
+            let next = match text.get(at..at + 3) {
+                Some("[ ]") => Some("[x]"),
+                Some("[x]" | "[X]") => Some("[ ]"),
+                _ => None,
+            };
+            if let Some(next) = next {
+                text.replace_range(at..at + 3, next);
             }
         }
     }
@@ -579,6 +593,27 @@ mod tests {
             [Inline::Text("2 * 3 = 6, a_b, [x".into())]
         );
         assert_eq!(inlines("[[]]"), [Inline::Text("[[]]".into())]);
+    }
+
+    #[test]
+    fn only_the_box_after_the_marker_toggles() {
+        assert_eq!(toggle_task("- [x] fill form [ ]", 0), "- [ ] fill form [ ]");
+        assert_eq!(toggle_task("  * [ ] şey [x]", 0), "  * [x] şey [x]");
+        assert_eq!(toggle_task("plain [ ] text", 0), "plain [ ] text");
+    }
+
+    #[test]
+    fn an_earlier_bracket_does_not_swallow_a_link() {
+        assert_eq!(
+            inlines("[draft] see [docs](https://x.y)"),
+            [
+                Inline::Text("[draft] see ".into()),
+                Inline::Link {
+                    text: "docs".into(),
+                    url: "https://x.y".into()
+                },
+            ]
+        );
     }
 
     #[test]

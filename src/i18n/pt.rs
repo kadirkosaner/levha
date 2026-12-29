@@ -402,6 +402,7 @@ has:attachment · has:comment   no:attachment   no:comment",
     cards_per_list: "Cartões por lista",
     most_overdue: "Mais atrasados",
     summary_empty: "Ainda não há nada.",
+    save_file_locked: "Não foi possível abrir o arquivo salvo; talvez outro programa o esteja usando. Desta vez as alterações não serão salvas; feche esse programa e abra o Levha de novo.",
 
     // Templates, portable mode, update check (1.7)
     save_as_template: "Guardar como modelo",

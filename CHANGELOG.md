@@ -2,6 +2,34 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.9.0] - Unreleased
+
+### Changed
+- Built on egui and eframe 0.38, tray-icon 0.29 and the latest versions of the other libraries.
+- On Windows, files and links open through Windows itself rather than a command line, so names with spaces or commas open and show in their folder correctly.
+
+### Fixed
+- Attachments are no longer deleted after a damaged save file was set aside, and files that a backup still refers to are kept, so restoring a backup brings its attachments back.
+- A save file that can't be read or moved aside, e.g. because another program holds it, is no longer replaced by the sample board; Levha says so and doesn't save that session.
+- A save that fails is tried again every few seconds instead of being dropped, and every save is written to disk before the old file is replaced.
+- Backups are listed and pruned by the time they were made; a manual backup no longer counts as older than that morning's daily copy.
+- On Windows, starting Levha while it is already running, e.g. in the tray, brings the open window forward instead of starting a second copy that would save over the first.
+- On Windows, the tray menu kept working only in the language Levha started in; after switching the language its items could stop responding.
+- Typing into an empty description stopped after the first letter.
+- Ticking a repeating card done in the card window, then unticking and ticking it again, made a second copy.
+- A reminder marked done from the banner while its card was open could be undone by the card window; the banner now waits until the window is closed.
+- Clicking a task box toggled the first "[ ]" on the line, which could be in the item's text instead of its box.
+- A bracket earlier on a line swallowed a later Markdown link.
+- Label, due date and cover popups opened from "Add to card" closed after the first choice.
+- Delete and the card keys acted in the calendar, table and summary on cards that weren't shown; picks are cleared when switching views.
+- Shift and a click picked cards in folded lists and cards faded out by a search.
+- Ctrl and a click left the already highlighted card out of the pick.
+- Undo and redo jumped back to the project open at the time; the open project now stays, and switching projects is remembered without becoming an undo step.
+- A label deleted while a filter used it left every card faded.
+- New card (N or the palette) did nothing in the calendar, table or summary, or when the selected card's list was folded.
+- The command palette mixed project and card results under repeated headings, and many cards could push matching projects out.
+- Trello import: titles over 80 characters are kept whole at the top of the description, and checklist items over 50 follow there as task boxes.
+
 ## [1.8.0] - 2026-11-26
 
 ### Added

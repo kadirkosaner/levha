@@ -141,6 +141,11 @@ pub(crate) fn description(
             response.request_focus();
             ed.focus_note = false;
         }
+        // Typing into an empty description keeps the field open; without
+        // this it would turn into the preview after the first letter.
+        if response.has_focus() {
+            ed.editing_note = true;
+        }
         // Leaving the field shows the result, as in Trello.
         if response.lost_focus() && !ed.draft.note.trim().is_empty() {
             ed.editing_note = false;

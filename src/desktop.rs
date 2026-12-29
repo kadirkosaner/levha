@@ -51,6 +51,20 @@ fn take_due(
         .collect()
 }
 
+/// Whether Levha is already running for this user. If it is, its window is
+/// brought forward, and this start should end: two copies would each keep
+/// their own board and save over each other. Windows only; elsewhere always
+/// false.
+pub fn already_running(data_dir: &std::path::Path) -> bool {
+    #[cfg(windows)]
+    return windows::already_running(data_dir);
+    #[cfg(not(windows))]
+    {
+        let _ = data_dir;
+        false
+    }
+}
+
 pub struct Desktop {
     pending: Arc<Mutex<Vec<Pending>>>,
     notifications: Arc<AtomicBool>,
@@ -138,6 +152,40 @@ mod windows {
     /// The id Windows shows notifications under, registered for this user.
     const APP_ID: &str = "Levha.Levha";
 
+    /// Where the running copy notes its window, for a second start to find.
+    fn window_file(data_dir: &Path) -> std::path::PathBuf {
+        data_dir.join("levha.window")
+    }
+
+    pub fn already_running(data_dir: &Path) -> bool {
+        use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+        use windows_sys::Win32::System::Threading::CreateMutexW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::IsWindow;
+        let name: Vec<u16> = "Local\\Levha.SingleInstance"
+            .encode_utf16()
+            .chain(Some(0))
+            .collect();
+        // SAFETY: the name is NUL-terminated. The handle is kept open for the
+        // life of the process on purpose: Windows frees it when Levha exits,
+        // even after a crash.
+        let exists = unsafe {
+            let handle = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+            !handle.is_null() && GetLastError() == ERROR_ALREADY_EXISTS
+        };
+        if !exists {
+            return false;
+        }
+        if let Some(hwnd) = std::fs::read_to_string(window_file(data_dir))
+            .ok()
+            .and_then(|text| text.trim().parse::<isize>().ok())
+            // SAFETY: IsWindow only checks the handle.
+            .filter(|hwnd| unsafe { IsWindow(*hwnd as _) } != 0)
+        {
+            show_window(hwnd);
+        }
+        true
+    }
+
     pub struct State {
         hwnd: Option<isize>,
         tray: Option<TrayIcon>,
@@ -203,7 +251,9 @@ mod windows {
 
             let (show_id, exit_id) = (show.id().clone(), exit.id().clone());
             let menu_ctx = ctx.clone();
-            MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+            // Replaces the handler of the menu built before, whose items had
+            // other ids.
+            let _ = MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
                 if event.id == exit_id {
                     quit.store(true, Ordering::Relaxed);
                 }
@@ -211,7 +261,7 @@ mod windows {
                     show_window(hwnd);
                     menu_ctx.request_repaint();
                 }
-            }));
+            })));
             let click_ctx = ctx.clone();
             TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
                 let open = matches!(

@@ -198,8 +198,12 @@ impl LevhaApp {
                 let haystack = fold(&format!("{} {}", entry.title, entry.detail));
                 needles.iter().all(|needle| haystack.contains(needle))
             })
-            .take(MAX_RESULTS)
             .collect();
+        // Commands, then projects, then cards, each under one heading, before
+        // the cut-off, so a long list of cards can't push projects out.
+        let mut results = results;
+        results.sort_by_key(|entry| entry.group as u8);
+        results.truncate(MAX_RESULTS);
         if state.selected >= results.len() {
             state.selected = results.len().saturating_sub(1);
         }
