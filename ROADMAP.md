@@ -1,7 +1,7 @@
 # Levha roadmap
 
 Source of truth: [github.com/kadirkosaner/levha](https://github.com/kadirkosaner/levha).  
-Latest published release: **1.8.0** (26 Kas 2026, Europe/Istanbul).
+Latest published release: **2.0.0** (29 Ara 2026, Europe/Istanbul).
 
 ## Where we are
 
@@ -11,17 +11,20 @@ Latest published release: **1.8.0** (26 Kas 2026, Europe/Istanbul).
 | **1.6** | Export / restore JSON, attachment-aware backups, SHA-256 on release, SmartScreen notes, smoke checklist, `dialogs.rs` split |
 | **1.7** | Project templates, has-attachment/comment filters, multi-label AND, portable mode, optional GitHub update check |
 | **1.8** | Card templates; template sidebar UI in `templates.rs` |
+| **1.9** | egui 0.38, review fixes (data safety, single instance), 6× faster big boards, `app.rs` split, drag edge-scroll |
+| **2.0** | Due time and start date, sync folder (OneDrive/Dropbox/Google Drive) with three-way merge, one-click update on Windows |
 
-## Next after 1.8
+## Next after 2.0
 
 ### Still useful polish
 
-1. **Run `docs/SMOKE.md` on a real Windows box** against the latest build (includes card templates).
+1. **Run `docs/SMOKE.md` on a real Windows box** against the latest build, plus sync between two computers and the first one-click update.
 2. **Further `app.rs` splits** — board columns / card chrome into their own modules.
 3. **Code signing** when a certificate is available (checksum is the interim check).
 
 ### Later / only if needed
 
+- Quick add from a global shortcut, custom fields on cards
 - First-class Linux or macOS packaging
 - CSV export
 - Extra import sources beyond Trello
