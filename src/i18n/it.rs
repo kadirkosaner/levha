@@ -379,6 +379,10 @@ pub const IT: Strings = Strings {
     csv_button: "Esporta CSV",
     archive_search: "Cerca nell’Archivio",
     archive_no_match: "Nessuna scheda archiviata corrisponde.",
+    project_settings: "Impostazioni del progetto",
+    project_color: "Colore",
+    archived_count: "Schede archiviate: {}",
+    open_archive: "Apri archivio",
     notifications_title: "Notifiche dei promemoria",
     notifications_desc: "Mostra una notifica di sistema quando scatta un promemoria.",
     reminder_options: [

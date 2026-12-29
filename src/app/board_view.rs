@@ -139,6 +139,10 @@ impl LevhaApp {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(24.0);
                 overflow_menu(ui, p, |ui| {
+                    if ui.button(t().project_settings).clicked() {
+                        self.open_project_settings(project_id);
+                        ui.close();
+                    }
                     if ui.button(t().rename).clicked() {
                         self.dialog = Dialog::RenameProject {
                             id: project_id,

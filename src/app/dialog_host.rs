@@ -17,6 +17,7 @@ impl LevhaApp {
             Dialog::Import(state) => self.import_modal(ctx, state),
             Dialog::Welcome(choice) => self.welcome_modal(ctx, choice),
             Dialog::QuickAdd(state) => self.quick_add_modal(ctx, state),
+            Dialog::ProjectSettings(state) => self.project_settings_modal(ctx, state),
             Dialog::SaveSearch { name, query } => match text_modal(
                 ctx,
                 p,

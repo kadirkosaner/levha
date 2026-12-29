@@ -1121,7 +1121,12 @@ fn cover_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette) {
 }
 
 /// Five-by-two grid of the label colors.
-fn color_grid(ui: &mut egui::Ui, selected: Option<u8>, p: Palette, mut pick: impl FnMut(u8)) {
+pub(crate) fn color_grid(
+    ui: &mut egui::Ui,
+    selected: Option<u8>,
+    p: Palette,
+    mut pick: impl FnMut(u8),
+) {
     egui::Grid::new(ui.next_auto_id())
         .spacing(vec2(6.0, 6.0))
         .show(ui, |ui| {

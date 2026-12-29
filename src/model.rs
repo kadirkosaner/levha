@@ -487,6 +487,17 @@ pub struct Project {
     /// Custom fields every card of the project can fill in.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<Field>,
+    /// The project's colour in the sidebar; picked from its id until set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<u8>,
+}
+
+impl Project {
+    pub fn color_index(&self) -> u8 {
+        self.color
+            .filter(|color| *color < COLOR_COUNT)
+            .unwrap_or((self.id % u64::from(COLOR_COUNT)) as u8)
+    }
 }
 
 impl Project {
@@ -669,6 +680,7 @@ impl Board {
                 ground: 0,
                 archived: Vec::new(),
                 fields: Vec::new(),
+                color: None,
             },
         );
         self.project_order.push(id);
@@ -718,6 +730,7 @@ impl Board {
             ground: 0,
             archived: Vec::new(),
             fields: Vec::new(),
+            color: None,
         };
         let mut column_ids = Vec::new();
         for (title, cards) in lists {
@@ -1440,6 +1453,16 @@ impl Board {
             card.labels.retain(|id| *id != label_id);
         }
         true
+    }
+
+    pub fn set_project_color(&mut self, project_id: u64, color: u8) -> bool {
+        match self.projects.get_mut(&project_id) {
+            Some(project) if color < COLOR_COUNT && project.color != Some(color) => {
+                project.color = Some(color);
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn set_ground(&mut self, project_id: u64, ground: u8) -> bool {
