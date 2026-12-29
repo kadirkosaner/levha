@@ -1,13 +1,11 @@
-//! Small modal windows: text entry, confirm, shortcuts and the empty board.
+//! Small modal windows: text entry, confirm and the empty board.
 
-use eframe::egui::{self, Align, Frame, Id, Key, Layout, Margin, RichText, Stroke, TextEdit, vec2};
+use eframe::egui::{self, Align, Id, Key, Layout, Margin, RichText, TextEdit};
 
 use crate::app::Dialog;
 use crate::i18n::t;
 use crate::theme::Palette;
-use crate::widgets::{
-    accent_button, danger_button, medium, modal_frame, overline, quiet_button, semibold,
-};
+use crate::widgets::{accent_button, danger_button, modal_frame, overline, quiet_button, semibold};
 
 pub(crate) enum Outcome {
     Open,
@@ -31,7 +29,7 @@ pub(crate) fn text_modal(
         .frame(modal_frame(p, 24))
         .show(ctx, |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new(title).font(semibold(17.0)).color(p.ink));
+            ui.label(RichText::new(title).font(semibold(18.0)).color(p.ink));
             if !description.is_empty() {
                 ui.label(
                     RichText::new(description)
@@ -49,11 +47,23 @@ pub(crate) fn text_modal(
             );
             if ui.memory(|memory| memory.focused().is_none()) {
                 response.request_focus();
+                // What is there already is selected, ready to be typed over.
+                let mut state = TextEdit::load_state(ui.ctx(), response.id).unwrap_or_default();
+                let all = egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(0),
+                    egui::text::CCursor::new(value.chars().count()),
+                );
+                state.cursor.set_char_range(Some(all));
+                state.store(ui.ctx(), response.id);
             }
             let submit = ui.input(|input| input.key_pressed(Key::Enter));
             ui.add_space(8.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if (accent_button(ui, confirm, p).clicked() || submit) && !value.trim().is_empty() {
+                let ready = !value.trim().is_empty();
+                let button = ui
+                    .add_enabled_ui(ready, |ui| accent_button(ui, confirm, p))
+                    .inner;
+                if ready && (button.clicked() || submit) {
                     outcome = Outcome::Confirm;
                 }
                 if quiet_button(ui, t().cancel, p.text_secondary).clicked() {
@@ -75,7 +85,7 @@ pub(crate) fn limit_modal(ctx: &egui::Context, p: Palette, value: &mut String) -
             ui.set_width(360.0);
             ui.label(
                 RichText::new(t().card_limit)
-                    .font(semibold(17.0))
+                    .font(semibold(18.0))
                     .color(p.ink),
             );
             ui.label(
@@ -122,7 +132,7 @@ pub(crate) fn confirm_modal(
         .frame(modal_frame(p, 24))
         .show(ctx, |ui| {
             ui.set_width(360.0);
-            ui.label(RichText::new(title).font(semibold(17.0)).color(p.ink));
+            ui.label(RichText::new(title).font(semibold(18.0)).color(p.ink));
             ui.label(
                 RichText::new(description)
                     .size(13.0)
@@ -144,56 +154,6 @@ pub(crate) fn confirm_modal(
     outcome
 }
 
-/// Returns false once the window should close.
-pub(crate) fn shortcuts_modal(ctx: &egui::Context, p: Palette) -> bool {
-    let mut keep = true;
-    let rows = t().shortcuts;
-    let response = egui::Modal::new(Id::unique("shortcuts"))
-        .frame(modal_frame(p, 24))
-        .show(ctx, |ui| {
-            ui.set_width(460.0);
-            ui.label(
-                RichText::new(t().shortcuts_title)
-                    .font(semibold(18.0))
-                    .color(p.ink),
-            );
-            ui.add_space(10.0);
-            egui::Grid::new("shortcut-grid")
-                .num_columns(2)
-                .spacing(vec2(18.0, 8.0))
-                .show(ui, |ui| {
-                    for (keys, what) in rows {
-                        Frame::new()
-                            .fill(p.chip)
-                            .stroke(Stroke::new(1.0, p.line))
-                            .corner_radius(4)
-                            .inner_margin(Margin::symmetric(6, 1))
-                            .show(ui, |ui| {
-                                ui.label(RichText::new(keys).font(medium(12.0)).color(p.ink));
-                            });
-                        ui.label(RichText::new(what).size(13.0).color(p.text_secondary));
-                        ui.end_row();
-                    }
-                });
-            ui.add_space(8.0);
-            ui.label(
-                RichText::new(t().shortcuts_note)
-                    .size(12.0)
-                    .color(p.text_tertiary),
-            );
-            ui.add_space(6.0);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if accent_button(ui, t().close, p).clicked() {
-                    keep = false;
-                }
-            });
-        });
-    if response.should_close() {
-        keep = false;
-    }
-    keep
-}
-
 pub(crate) fn empty_state(ui: &mut egui::Ui, dialog: &mut Dialog, p: Palette) {
     ui.vertical_centered(|ui| {
         ui.add_space(120.0);
@@ -208,6 +168,7 @@ pub(crate) fn empty_state(ui: &mut egui::Ui, dialog: &mut Dialog, p: Palette) {
         if accent_button(ui, t().create_project, p).clicked() {
             *dialog = Dialog::NewProject {
                 name: String::new(),
+                template: None,
             };
         }
     });

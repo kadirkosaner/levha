@@ -11,10 +11,21 @@ pub(crate) struct QuickAdd {
     column: u64,
     /// Back to the tray afterwards, because that's where it came from.
     rehide: bool,
+    /// The new card's date, when it is added from a day of the calendar.
+    due: Option<NaiveDate>,
 }
 
 impl LevhaApp {
-    /// Opens quick add on the open project's first list that isn't folded.
+    /// Quick add for a day picked on the calendar.
+    pub(crate) fn open_quick_add_on(&mut self, day: NaiveDate) {
+        self.open_quick_add(false);
+        if let Dialog::QuickAdd(state) = &mut self.dialog {
+            state.due = Some(day);
+        }
+    }
+
+    /// Opens quick add on the open project, at the list a card last went to
+    /// from here, or the first one that isn't folded.
     pub(crate) fn open_quick_add(&mut self, rehide: bool) {
         let Some(project) = self.board.active().or_else(|| {
             self.board
@@ -24,13 +35,17 @@ impl LevhaApp {
         }) else {
             return;
         };
-        let column = project
+        let last = self
+            .quick_add_last
+            .filter(|(id, column)| *id == project.id && project.columns.contains_key(column))
+            .map(|(_, column)| column);
+        let first = project
             .column_order
             .iter()
             .copied()
             .find(|id| project.columns.get(id).is_some_and(|c| !c.collapsed))
             .or_else(|| project.column_order.first().copied());
-        let Some(column) = column else {
+        let Some(column) = last.or(first) else {
             return;
         };
         self.dialog = Dialog::QuickAdd(QuickAdd {
@@ -38,6 +53,7 @@ impl LevhaApp {
             project: project.id,
             column,
             rehide,
+            due: None,
         });
     }
 
@@ -78,14 +94,13 @@ impl LevhaApp {
                 ui.set_width(400.0);
                 ui.label(
                     RichText::new(t().quick_add)
-                        .font(semibold(17.0))
+                        .font(semibold(18.0))
                         .color(p.ink),
                 );
-                ui.label(
-                    RichText::new(t().quick_add_hint)
-                        .size(13.0)
-                        .color(p.text_secondary),
-                );
+                if let Some(due) = state.due {
+                    let text = format!("{}: {}", t().due_date, format_long(due));
+                    ui.label(RichText::new(text).size(13.0).color(p.text_secondary));
+                }
                 ui.add_space(8.0);
                 let field = ui.add(
                     TextEdit::singleline(&mut state.title)
@@ -97,7 +112,10 @@ impl LevhaApp {
                     field.request_focus();
                 }
                 ui.add_space(6.0);
+                // The project and the list share the width.
+                let half = (ui.available_width() - 8.0) / 2.0;
                 ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
                     let name = |list: &[(u64, String)], id: u64| {
                         list.iter()
                             .find(|(other, _)| *other == id)
@@ -107,7 +125,8 @@ impl LevhaApp {
                     let mut project_choice = state.project;
                     egui::ComboBox::from_id_salt("quick-add-project")
                         .selected_text(name(&projects, state.project))
-                        .width(180.0)
+                        .width(half)
+                        .truncate()
                         .show_ui(ui, |ui| {
                             for (id, title) in &projects {
                                 ui.selectable_value(&mut project_choice, *id, title);
@@ -115,7 +134,8 @@ impl LevhaApp {
                         });
                     egui::ComboBox::from_id_salt("quick-add-list")
                         .selected_text(name(&lists, state.column))
-                        .width(150.0)
+                        .width(half)
+                        .truncate()
                         .show_ui(ui, |ui| {
                             for (id, title) in &lists {
                                 ui.selectable_value(&mut state.column, *id, title);
@@ -137,9 +157,11 @@ impl LevhaApp {
                 ui.add_space(10.0);
                 let enter = ui.input(|input| input.key_pressed(Key::Enter));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if (accent_button(ui, t().add_card, p).clicked() || enter)
-                        && !state.title.trim().is_empty()
-                    {
+                    let ready = !state.title.trim().is_empty();
+                    let button = ui
+                        .add_enabled_ui(ready, |ui| accent_button(ui, t().add_card, p))
+                        .inner;
+                    if ready && (button.clicked() || enter) {
                         add = true;
                     }
                     if quiet_button(ui, t().cancel, p.text_secondary).clicked() {
@@ -158,11 +180,12 @@ impl LevhaApp {
                 .and_then(|project| project.columns.get(&state.column))
                 .map(|column| column.title.clone())
                 .unwrap_or_default();
-            if self
-                .board
-                .add_card(state.project, state.column, &state.title, "", now_unix())
-                .is_some()
-            {
+            let added =
+                self.board
+                    .add_card(state.project, state.column, &state.title, "", now_unix());
+            if let Some(card) = added {
+                self.board.set_due(state.project, card, state.due);
+                self.quick_add_last = Some((state.project, state.column));
                 self.touch();
                 self.note(ctx, fill(t().quick_added, &[&list]));
             }

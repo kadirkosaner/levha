@@ -8,20 +8,22 @@ use eframe::egui::{
     Sense, Stroke, StrokeKind, UiBuilder, pos2, vec2,
 };
 
-use crate::app::{CardDrag, LevhaApp};
+use crate::app::{CardCommand, CardDrag, LevhaApp, card_menu};
 use crate::i18n::{self, fill, t};
 use crate::icons;
-use crate::model::{Card, DueState};
+use crate::model::{Card, DueState, Project};
 use crate::theme::{Palette, label_color};
-use crate::widgets::{outline_icon_button, quiet_icon, semibold};
+use crate::widgets::{quiet_icon, semibold};
 
 const UNDATED_WIDTH: f32 = 230.0;
 const CHIP_HEIGHT: f32 = 22.0;
 
 enum CalendarAction {
-    Open(u64),
     SetDue(u64, Option<NaiveDate>),
     Month(NaiveDate),
+    Card(u64, CardCommand),
+    /// Add a card due on this day.
+    Add(NaiveDate),
 }
 
 /// One card as the calendar needs it.
@@ -34,7 +36,6 @@ struct Entry {
     time: Option<String>,
     state: Option<DueState>,
     color: Option<Color32>,
-    matches: bool,
 }
 
 impl Entry {
@@ -50,11 +51,11 @@ impl Entry {
 impl LevhaApp {
     pub(crate) fn calendar(&mut self, ui: &mut egui::Ui, project_id: u64) {
         let p = self.palette;
+        let ctx = ui.ctx().clone();
         let today = self.today;
         let Some(project) = self.board.projects.get(&project_id) else {
             return;
         };
-        let filter_on = self.filter.is_active();
         let entries: Vec<Entry> = project
             .column_order
             .iter()
@@ -66,7 +67,15 @@ impl LevhaApp {
                     .filter_map(|id| project.cards.get(id))
                     .map(move |card| (column.title.as_str(), card))
             })
-            .map(|(list, card): (&str, &Card)| Entry {
+            // Cards the search leaves out aren't shown, as on the board.
+            .filter(|(list, card): &(&str, &Card)| {
+                let context = crate::filter::Context {
+                    labels: &project.labels,
+                    list,
+                };
+                self.filter.matches(card, today, context)
+            })
+            .map(|(_, card)| Entry {
                 id: card.id,
                 title: card.title.clone(),
                 due: card.due,
@@ -78,15 +87,6 @@ impl LevhaApp {
                     .first()
                     .and_then(|id| project.labels.iter().find(|label| label.id == *id))
                     .map(|label| label_color(label.color)),
-                matches: !filter_on
-                    || self.filter.matches(
-                        card,
-                        today,
-                        crate::filter::Context {
-                            labels: &project.labels,
-                            list,
-                        },
-                    ),
             })
             .collect();
 
@@ -96,34 +96,45 @@ impl LevhaApp {
         // Month title and navigation.
         ui.horizontal(|ui| {
             ui.set_height(34.0);
+            // The month's name comes last: its width changes, and the buttons
+            // should stay under the pointer.
+            let now = today.with_day(1).unwrap_or(today);
+            let button = egui::Button::new(RichText::new(t().today).color(p.ink))
+                .fill(Color32::TRANSPARENT)
+                .stroke(Stroke::new(1.0, p.line))
+                .corner_radius(6)
+                .min_size(vec2(32.0, 28.0));
+            if ui.add(button).clicked() {
+                actions.push(CalendarAction::Month(now));
+            }
+            ui.spacing_mut().item_spacing.x = 2.0;
             if quiet_icon(ui, icons::CHEVRON_LEFT, p)
                 .on_hover_text(t().prev_month)
                 .clicked()
             {
                 actions.push(CalendarAction::Month(month - Months::new(1)));
             }
-            ui.label(
-                RichText::new(i18n::format_month_in(i18n::current(), month))
-                    .font(semibold(16.0))
-                    .color(p.ink),
-            );
             if quiet_icon(ui, icons::CHEVRON_RIGHT, p)
                 .on_hover_text(t().next_month)
                 .clicked()
             {
                 actions.push(CalendarAction::Month(month + Months::new(1)));
             }
-            ui.add_space(6.0);
-            if outline_icon_button(ui, icons::TODAY, t().today, p).clicked() {
-                actions.push(CalendarAction::Month(today.with_day(1).unwrap_or(today)));
-            }
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new(i18n::format_month_in(i18n::current(), month))
+                    .font(semibold(16.0))
+                    .color(p.ink),
+            );
         });
         ui.add_space(6.0);
 
         let full = ui.available_rect_before_wrap();
+        // Narrower where the days would get too thin.
+        let side = UNDATED_WIDTH.min(full.width() * 0.24);
         let grid = Rect::from_min_max(
             full.min,
-            pos2(full.right() - UNDATED_WIDTH - 40.0, full.bottom() - 4.0),
+            pos2(full.right() - side - 40.0, full.bottom() - 4.0),
         );
         let undated = Rect::from_min_max(
             pos2(grid.right() + 16.0, full.top()),
@@ -131,12 +142,15 @@ impl LevhaApp {
         );
         ui.allocate_rect(full, Sense::hover());
 
-        self.month_grid(ui, grid, month, &entries, &mut actions);
-        undated_column(ui, undated, &entries, p, &mut actions);
+        self.month_grid(ui, grid, month, project, &entries, &mut actions);
+        undated_column(ui, undated, project, &entries, today, p, &mut actions);
 
         for action in actions {
             match action {
-                CalendarAction::Open(id) => self.open_card(id),
+                CalendarAction::Card(id, command) => {
+                    self.run_card_command(&ctx, project_id, id, command);
+                }
+                CalendarAction::Add(day) => self.open_quick_add_on(day),
                 CalendarAction::SetDue(id, due) => {
                     if self.board.set_due(project_id, id, due) {
                         self.touch();
@@ -152,6 +166,7 @@ impl LevhaApp {
         ui: &mut egui::Ui,
         grid: Rect,
         month: NaiveDate,
+        project: &Project,
         entries: &[Entry],
         actions: &mut Vec<CalendarAction>,
     ) {
@@ -159,7 +174,12 @@ impl LevhaApp {
         let today = self.today;
         let header = 26.0;
         let cell_w = grid.width() / 7.0;
-        let cell_h = ((grid.height() - header) / 6.0).max(60.0);
+        // Monday on or before the 1st, and as many weeks as the month takes.
+        let before = i64::from(month.weekday().num_days_from_monday());
+        let first = month - Duration::days(before);
+        let next = month + Months::new(1);
+        let weeks = ((next - first).num_days() + 6) / 7;
+        let cell_h = (grid.height() - header) / weeks as f32;
         let painter = ui.painter_at(grid.expand(1.0));
         painter.rect_filled(grid, 10, p.card);
         painter.rect_stroke(grid, 10, Stroke::new(1.0, p.line), StrokeKind::Inside);
@@ -177,9 +197,7 @@ impl LevhaApp {
             );
         }
 
-        // Monday on or before the 1st.
-        let first = month - Duration::days(i64::from(month.weekday().num_days_from_monday()));
-        for index in 0..42 {
+        for index in 0..weeks * 7 {
             let day = first + Duration::days(index);
             let (row, col) = (index / 7, index % 7);
             let cell = Rect::from_min_size(
@@ -189,19 +207,24 @@ impl LevhaApp {
                 ),
                 vec2(cell_w, cell_h),
             );
-            if cell.top() >= grid.bottom() {
-                break;
-            }
             let in_month = day.month() == month.month();
             if !in_month {
-                painter.rect_filled(cell.intersect(grid), 0, p.hover);
+                // The grid's own corners stay round.
+                let mut corners = egui::CornerRadius::ZERO;
+                if row == weeks - 1 && col == 6 {
+                    corners.se = 10;
+                }
+                if row == weeks - 1 && col == 0 {
+                    corners.sw = 10;
+                }
+                painter.rect_filled(cell.shrink(0.5), corners, p.board);
             }
             painter.hline(cell.x_range(), cell.top(), Stroke::new(1.0, p.line));
             if col > 0 {
                 painter.vline(cell.left(), cell.y_range(), Stroke::new(1.0, p.line));
             }
 
-            let drop = ui.interact(cell, Id::unique(("calendar-day", day)), Sense::hover());
+            let drop = ui.interact(cell, Id::unique(("calendar-day", day)), Sense::click());
             if drop.dnd_hover_payload::<CardDrag>().is_some() {
                 painter.rect_stroke(
                     cell.shrink(2.0),
@@ -211,7 +234,18 @@ impl LevhaApp {
                 );
             }
             if let Some(payload) = drop.dnd_release_payload::<CardDrag>() {
-                actions.push(CalendarAction::SetDue(payload.card_id, Some(day)));
+                // A card over several days moves by as much as the day it was
+                // held by.
+                let due = entries
+                    .iter()
+                    .find(|entry| entry.id == payload.card_id)
+                    .and_then(|entry| entry.due)
+                    .zip(payload.day)
+                    .map_or(day, |(due, held)| due + (day - held));
+                actions.push(CalendarAction::SetDue(payload.card_id, Some(due)));
+            }
+            if drop.clicked() {
+                actions.push(CalendarAction::Add(day));
             }
 
             // Day number, with today in a filled circle.
@@ -241,7 +275,22 @@ impl LevhaApp {
             // timed cards come first, in order.
             let mut cards: Vec<&Entry> = entries.iter().filter(|e| e.spans(day)).collect();
             cards.sort_by_key(|e| (e.due != Some(day), e.time.is_none(), e.time.clone()));
+            let corner = Rect::from_min_size(
+                pos2(cell.right() - 34.0, cell.top() + 3.0),
+                vec2(30.0, 22.0),
+            );
             if cards.is_empty() {
+                if drop.hovered() && !egui::DragAndDrop::has_any_payload(ui.ctx()) {
+                    painter.text(
+                        corner.center() + vec2(4.0, 0.0),
+                        Align2::CENTER_CENTER,
+                        icons::PLUS,
+                        icons::font(13.0),
+                        p.text_secondary,
+                    );
+                    let day = crate::model::format_long(day);
+                    drop.on_hover_text(fill(t().add_on_day, &[&day]));
+                }
                 continue;
             }
             let room = cell.shrink2(vec2(5.0, 4.0));
@@ -249,11 +298,7 @@ impl LevhaApp {
             let fits = ((list.height() + 3.0) / (CHIP_HEIGHT + 3.0))
                 .floor()
                 .max(1.0) as usize;
-            let shown = if cards.len() > fits {
-                fits - 1
-            } else {
-                cards.len()
-            };
+            let shown = cards.len().min(fits);
             let mut child = ui.new_child(
                 UiBuilder::new()
                     .max_rect(list)
@@ -262,20 +307,35 @@ impl LevhaApp {
             child.set_clip_rect(list.intersect(grid));
             child.spacing_mut().item_spacing.y = 3.0;
             for entry in &cards[..shown] {
-                if let Some(action) = chip(&mut child, entry, Some(day), p, list.width()) {
+                if let Some(action) = chip(
+                    &mut child,
+                    "day",
+                    project,
+                    entry,
+                    Some(day),
+                    today,
+                    p,
+                    list.width(),
+                ) {
                     actions.push(action);
                 }
             }
             if shown < cards.len() {
-                let more = child.add(
-                    egui::Label::new(
-                        RichText::new(fill(t().more_cards, &[&(cards.len() - shown)]))
-                            .size(11.5)
-                            .color(p.text_secondary),
-                    )
-                    .sense(Sense::click()),
+                // At the top of the day, so it takes no card's place.
+                let count = cards.len() - shown;
+                let more = ui
+                    .interact(corner, Id::unique(("calendar-more", day)), Sense::click())
+                    .on_hover_cursor(CursorIcon::PointingHand)
+                    .on_hover_text(fill(t().cards_hidden, &[&count]));
+                let ground = if more.hovered() { p.hover } else { p.chip };
+                painter.rect_filled(corner.shrink2(vec2(0.0, 2.0)), 9, ground);
+                painter.text(
+                    corner.center(),
+                    Align2::CENTER_CENTER,
+                    format!("+{count}"),
+                    semibold(11.0),
+                    p.text_secondary,
                 );
-                let more = more.on_hover_cursor(CursorIcon::PointingHand);
                 egui::Popup::from_toggle_button_response(&more).show(|ui| {
                     ui.set_min_width(220.0);
                     ui.label(
@@ -284,7 +344,9 @@ impl LevhaApp {
                             .color(p.ink),
                     );
                     for entry in &cards {
-                        if let Some(action) = chip(ui, entry, Some(day), p, 220.0) {
+                        if let Some(action) =
+                            chip(ui, "more", project, entry, Some(day), today, p, 220.0)
+                        {
                             actions.push(action);
                         }
                     }
@@ -298,80 +360,96 @@ impl LevhaApp {
 /// a tint. Drag it to another day, or click to open it.
 /// `on` is the day the chip is drawn on: on the days before its due date a
 /// card that spans several days is drawn lighter.
+/// `place` tells apart the same card in a day and in the list of all its cards.
+#[allow(clippy::too_many_arguments)]
 fn chip(
     ui: &mut egui::Ui,
+    place: &str,
+    project: &Project,
     entry: &Entry,
     on: Option<NaiveDate>,
+    today: NaiveDate,
     p: Palette,
     width: f32,
 ) -> Option<CalendarAction> {
     let mut action = None;
-    let id = Id::unique(("calendar-card", entry.id, on));
-    let response = crate::widgets::drag_source(ui, id, CardDrag { card_id: entry.id }, |ui| {
-        let (rect, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), Sense::click());
-        let (fill, text) = match entry.state {
-            Some(DueState::Overdue) => (p.danger_bg, p.danger),
-            Some(DueState::Done) => (p.hover, p.text_tertiary),
-            _ => (p.chip, p.ink),
-        };
-        let before_due = on.is_some() && on != entry.due;
-        let fill = if response.hovered() {
-            p.hover
-        } else if before_due {
-            fill.gamma_multiply(0.5)
-        } else {
-            fill
-        };
-        let painter = ui.painter();
-        painter.rect_filled(rect, 5, fill);
-        let mut x = rect.left() + 8.0;
-        if let Some(color) = entry.color {
-            painter.circle_filled(pos2(x + 3.0, rect.center().y), 3.0, color);
-            x += 11.0;
-        }
-        let title = match (&entry.time, before_due) {
-            (Some(time), false) => format!("{time} {}", entry.title),
-            _ => entry.title.clone(),
-        };
-        let mut job = egui::text::LayoutJob::single_section(
-            title,
-            egui::TextFormat {
-                font_id: FontId::proportional(12.0),
-                color: text,
-                strikethrough: if entry.state == Some(DueState::Done) {
-                    Stroke::new(1.0, text)
-                } else {
-                    Stroke::NONE
+    let id = Id::unique(("calendar-card", place, entry.id, on));
+    let response = crate::widgets::drag_source(
+        ui,
+        id,
+        CardDrag {
+            card_id: entry.id,
+            day: on,
+        },
+        |ui| {
+            let (rect, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), Sense::click());
+            let (fill, text) = match entry.state {
+                Some(DueState::Overdue) => (p.danger_bg, p.danger),
+                Some(DueState::Done) => (p.hover, p.text_tertiary),
+                _ => (p.chip, p.ink),
+            };
+            let before_due = on.is_some() && on != entry.due;
+            let fill = if response.hovered() {
+                p.hover
+            } else if before_due {
+                fill.gamma_multiply(0.5)
+            } else {
+                fill
+            };
+            let painter = ui.painter();
+            painter.rect_filled(rect, 5, fill);
+            let mut x = rect.left() + 8.0;
+            if let Some(color) = entry.color {
+                painter.circle_filled(pos2(x + 3.0, rect.center().y), 3.0, color);
+                x += 11.0;
+            }
+            let title = match (&entry.time, before_due) {
+                (Some(time), false) => format!("{time} {}", entry.title),
+                _ => entry.title.clone(),
+            };
+            let mut job = egui::text::LayoutJob::single_section(
+                title,
+                egui::TextFormat {
+                    font_id: FontId::proportional(12.0),
+                    color: text,
+                    strikethrough: if entry.state == Some(DueState::Done) {
+                        Stroke::new(1.0, text)
+                    } else {
+                        Stroke::NONE
+                    },
+                    ..Default::default()
                 },
-                ..Default::default()
-            },
-        );
-        job.wrap.max_width = rect.right() - x - 6.0;
-        job.wrap.max_rows = 1;
-        job.wrap.break_anywhere = true;
-        let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
-        ui.painter().galley(
-            pos2(x, rect.center().y - galley.size().y / 2.0),
-            galley,
-            text,
-        );
-        if response.clicked() {
-            action = Some(CalendarAction::Open(entry.id));
-        }
-        response.on_hover_text(&entry.title)
-    })
+            );
+            job.wrap.max_width = rect.right() - x - 6.0;
+            job.wrap.max_rows = 1;
+            job.wrap.break_anywhere = true;
+            let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
+            ui.painter().galley(
+                pos2(x, rect.center().y - galley.size().y / 2.0),
+                galley,
+                text,
+            );
+            if response.clicked() {
+                action = Some(CalendarAction::Card(entry.id, CardCommand::Open));
+            }
+            response.on_hover_text(&entry.title)
+        },
+    )
     .response;
-    if !entry.matches {
-        ui.painter()
-            .rect_filled(response.rect, 5, p.board.gamma_multiply(0.65));
-    }
+    response.context_menu(|ui| {
+        if let Some(command) = card_menu(ui, project, entry.id, today, p) {
+            action = Some(CalendarAction::Card(entry.id, command));
+        }
+    });
     action
 }
 
 fn undated_column(
     ui: &mut egui::Ui,
     rect: Rect,
+    project: &Project,
     entries: &[Entry],
+    today: NaiveDate,
     p: Palette,
     actions: &mut Vec<CalendarAction>,
 ) {
@@ -417,7 +495,8 @@ fn undated_column(
             ui.spacing_mut().item_spacing.y = 4.0;
             for entry in undated {
                 Frame::new().inner_margin(Margin::ZERO).show(ui, |ui| {
-                    if let Some(action) = chip(ui, entry, None, p, width) {
+                    if let Some(action) = chip(ui, "undated", project, entry, None, today, p, width)
+                    {
                         actions.push(action);
                     }
                 });

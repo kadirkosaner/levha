@@ -1,5 +1,4 @@
-//! Search and filter for the open board. Cards that don't match are dimmed,
-//! not hidden, so the layout stays put.
+//! Search and filter for the open project. Only matching cards are shown.
 
 use chrono::NaiveDate;
 
@@ -10,6 +9,10 @@ pub struct Filter {
     pub text: String,
     pub labels: Vec<u64>,
     pub due: Option<DueState>,
+    /// Only cards without a due date; takes the place of `due`.
+    pub undated: bool,
+    /// Only cards without a label; takes the place of `labels`.
+    pub unlabelled: bool,
 }
 
 /// Lower case for matching, with the dotted and dotless i treated as one
@@ -55,6 +58,8 @@ enum DateWord {
     /// Today and the six days after it.
     Week,
     Done,
+    /// Today or tomorrow, like the filter's choice.
+    Soon,
 }
 
 /// The search box text split into terms; every term has to match. A term
@@ -97,6 +102,7 @@ fn date_word(value: &str) -> Option<DateWord> {
         "today" | "bugün" | "bugun" => DateWord::Today,
         "tomorrow" | "yarın" | "yarin" => DateWord::Tomorrow,
         "week" | "this-week" | "hafta" | "bu-hafta" => DateWord::Week,
+        "soon" | "yakında" | "yakinda" | "yakin" => DateWord::Soon,
         "done" | "bitti" | "tamam" | "tamamlandı" | "tamamlandi" => DateWord::Done,
         _ => return None,
     })
@@ -151,7 +157,14 @@ impl Query {
     pub fn matches(&self, card: &Card, today: NaiveDate, context: Context) -> bool {
         self.terms.iter().all(|(negated, term)| {
             let hit = match term {
-                Term::Text(needle) => text_contains(card, needle),
+                Term::Text(needle) => {
+                    text_contains(card, needle)
+                        || card.labels.iter().any(|id| {
+                            context.labels.iter().any(|label| {
+                                label.id == *id && fold(&label.name).contains(needle.as_str())
+                            })
+                        })
+                }
                 Term::Label(name) => card.labels.iter().any(|id| {
                     context
                         .labels
@@ -202,6 +215,7 @@ fn date_matches(card: &Card, word: DateWord, today: NaiveDate) -> bool {
         _ if card.due_done => false,
         DateWord::Overdue => due < today,
         DateWord::Today => due == today,
+        DateWord::Soon => due == today || due == today + chrono::Duration::days(1),
         DateWord::Tomorrow => due == today + chrono::Duration::days(1),
         DateWord::Week => due >= today && due <= today + chrono::Duration::days(6),
     }
@@ -219,12 +233,40 @@ pub fn recognised_spans(text: &str) -> Vec<std::ops::Range<usize>> {
 
 impl Filter {
     pub fn is_active(&self) -> bool {
-        !self.text.trim().is_empty() || !self.labels.is_empty() || self.due.is_some()
+        !self.text.trim().is_empty() || self.choice_count() > 0
     }
 
     /// How many filter choices (not counting the search text) are on.
     pub fn choice_count(&self) -> usize {
-        self.labels.len() + usize::from(self.due.is_some())
+        self.labels.len()
+            + usize::from(self.due.is_some())
+            + usize::from(self.undated)
+            + usize::from(self.unlabelled)
+    }
+
+    /// The search text and the choices as one search, e.g. to save it.
+    pub fn as_query(&self, labels: &[Label]) -> String {
+        let mut parts = vec![self.text.trim().to_owned()];
+        for label in labels.iter().filter(|l| self.labels.contains(&l.id)) {
+            parts.push(format!("label:\"{}\"", label.name));
+        }
+        parts.push(
+            match self.due {
+                Some(DueState::Overdue) => "date:overdue",
+                Some(DueState::Soon) => "date:soon",
+                Some(DueState::Done) => "date:done",
+                _ => "",
+            }
+            .to_owned(),
+        );
+        if self.undated {
+            parts.push("no:date".to_owned());
+        }
+        if self.unlabelled {
+            parts.push("no:label".to_owned());
+        }
+        parts.retain(|part| !part.is_empty());
+        parts.join(" ")
     }
 
     pub fn clear(&mut self) {
@@ -238,7 +280,9 @@ impl Filter {
         let due_ok = self
             .due
             .is_none_or(|want| card.due_state(today) == Some(want));
-        label_ok && due_ok && Query::parse(&self.text).matches(card, today, context)
+        let none_ok =
+            !(self.undated && card.due.is_some() || self.unlabelled && !card.labels.is_empty());
+        label_ok && due_ok && none_ok && Query::parse(&self.text).matches(card, today, context)
     }
 }
 
@@ -397,5 +441,59 @@ mod tests {
             .map(|r| &text[r])
             .collect();
         assert_eq!(spans, ["label:acil", "-date:today"]);
+    }
+
+    #[test]
+    fn a_filter_reads_the_same_as_a_saved_search() {
+        let today = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
+        let labels = [Label {
+            id: 4,
+            name: "Çok acil".into(),
+            color: 0,
+        }];
+        let context = Context {
+            labels: &labels,
+            list: "",
+        };
+        let mut late = card("late");
+        late.labels = vec![4];
+        late.due = today.pred_opt();
+        let mut soon = card("soon");
+        soon.due = Some(today);
+        let plain = card("plain");
+        for (filter, hits) in [
+            (
+                Filter {
+                    labels: vec![4],
+                    due: Some(DueState::Overdue),
+                    ..Filter::default()
+                },
+                [true, false, false],
+            ),
+            (
+                Filter {
+                    due: Some(DueState::Soon),
+                    unlabelled: true,
+                    ..Filter::default()
+                },
+                [false, true, false],
+            ),
+            (
+                Filter {
+                    undated: true,
+                    ..Filter::default()
+                },
+                [false, false, true],
+            ),
+        ] {
+            let query = filter.as_query(&labels);
+            let saved = Filter {
+                text: query.clone(),
+                ..Filter::default()
+            };
+            let found = |f: &Filter| [&late, &soon, &plain].map(|c| f.matches(c, today, context));
+            assert_eq!(found(&filter), hits, "{query}");
+            assert_eq!(found(&saved), hits, "{query}");
+        }
     }
 }

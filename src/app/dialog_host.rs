@@ -1,5 +1,4 @@
-//! Shows whichever window is open (settings, a card, a confirmation…) and
-//! the archive.
+//! Shows whichever window is open: settings, a card, a confirmation…
 
 use super::*;
 
@@ -12,8 +11,6 @@ impl LevhaApp {
             Dialog::None => false,
             Dialog::Settings(section) => self.settings_modal(ctx, section),
             Dialog::Palette(state) => self.palette_modal(ctx, state),
-            Dialog::Shortcuts => shortcuts_modal(ctx, p),
-            Dialog::Archive => self.archive_modal(ctx),
             Dialog::Import(state) => self.import_modal(ctx, state),
             Dialog::Welcome(choice) => self.welcome_modal(ctx, choice),
             Dialog::QuickAdd(state) => self.quick_add_modal(ctx, state),
@@ -57,30 +54,6 @@ impl LevhaApp {
                     false
                 }
             },
-            Dialog::NewFromTemplate { index, name } => match text_modal(
-                ctx,
-                p,
-                t().new_from_template,
-                t().new_project_hint,
-                t().project_name,
-                t().project_name_example,
-                name,
-                t().create,
-            ) {
-                Outcome::Open => true,
-                Outcome::Close => false,
-                Outcome::Confirm => {
-                    if let Some(id) = self.board.add_project_from_template(*index, name) {
-                        self.composer = None;
-                        self.list_composer = None;
-                        self.filter.clear();
-                        self.selected = None;
-                        self.show_new_project(id);
-                        self.touch();
-                    }
-                    false
-                }
-            },
             Dialog::SaveCardTemplate {
                 project_id,
                 card_id,
@@ -109,29 +82,7 @@ impl LevhaApp {
                 }
             },
             Dialog::Card(editor) => self.card_modal(ctx, editor),
-            Dialog::NewProject { name } => match text_modal(
-                ctx,
-                p,
-                t().new_project,
-                t().new_project_hint,
-                t().project_name,
-                t().project_name_example,
-                name,
-                t().create,
-            ) {
-                Outcome::Open => true,
-                Outcome::Close => false,
-                Outcome::Confirm => {
-                    self.board.add_project(name);
-                    self.composer = None;
-                    self.list_composer = None;
-                    self.filter.clear();
-                    self.selected = None;
-                    self.view = View::Board;
-                    self.touch();
-                    false
-                }
-            },
+            Dialog::NewProject { name, template } => self.new_project_modal(ctx, name, template),
             Dialog::RenameProject { id, name } => {
                 match text_modal(
                     ctx,
@@ -271,139 +222,5 @@ impl LevhaApp {
         if keep && matches!(self.dialog, Dialog::None) {
             self.dialog = dialog;
         }
-    }
-
-    pub(super) fn archive_modal(&mut self, ctx: &egui::Context) -> bool {
-        let p = self.palette;
-        let Some(project_id) = self.board.active_project_id else {
-            return false;
-        };
-        let Some(project) = self.board.projects.get(&project_id) else {
-            return false;
-        };
-        let query_id = Id::unique("archive-query");
-        let mut query: String = ctx.data_mut(|data| data.get_temp(query_id).unwrap_or_default());
-        let needle = crate::filter::fold(query.trim());
-        let total = project.archived.len();
-        let rows: Vec<(u64, String, String)> = project
-            .archived
-            .iter()
-            .filter_map(|id| project.cards.get(id))
-            .filter(|card| {
-                needle.is_empty()
-                    || crate::filter::fold(&card.title).contains(&needle)
-                    || crate::filter::fold(&card.note).contains(&needle)
-            })
-            .map(|card| {
-                let from = card
-                    .archived_from
-                    .and_then(|id| project.columns.get(&id))
-                    .map(|column| fill(t().archived_from, &[&column.title]))
-                    .unwrap_or_else(|| t().archived_from_deleted.to_owned());
-                (card.id, card.title.clone(), from)
-            })
-            .collect();
-        let mut keep = true;
-        let mut restore = None;
-        let mut delete = None;
-        let response = egui::Modal::new(Id::unique("archive"))
-            .frame(modal_frame(p, 24))
-            .show(ctx, |ui| {
-                ui.set_width(480.0);
-                ui.label(RichText::new(t().archive).font(semibold(18.0)).color(p.ink));
-                ui.label(
-                    RichText::new(t().archive_hint)
-                        .size(12.0)
-                        .color(p.text_secondary),
-                );
-                ui.add_space(10.0);
-                if total > 0 {
-                    let field = ui.add(
-                        TextEdit::singleline(&mut query)
-                            .hint_text(t().archive_search)
-                            .desired_width(f32::INFINITY)
-                            .margin(Margin::symmetric(10, 6)),
-                    );
-                    if ui.memory(|memory| memory.focused().is_none()) {
-                        field.request_focus();
-                    }
-                    ui.add_space(8.0);
-                }
-                if total == 0 {
-                    ui.label(RichText::new(t().archive_empty).color(p.text_secondary));
-                } else if rows.is_empty() {
-                    ui.label(RichText::new(t().archive_no_match).color(p.text_secondary));
-                } else {
-                    ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-                        for (id, title, from) in &rows {
-                            Frame::new()
-                                .fill(p.chip)
-                                .corner_radius(8)
-                                .inner_margin(Margin::symmetric(12, 8))
-                                .show(ui, |ui| {
-                                    ui.set_width(ui.available_width());
-                                    ui.horizontal(|ui| {
-                                        ui.vertical(|ui| {
-                                            ui.label(RichText::new(title).color(p.ink));
-                                            ui.label(
-                                                RichText::new(from)
-                                                    .size(12.0)
-                                                    .color(p.text_secondary),
-                                            );
-                                        });
-                                        ui.with_layout(
-                                            Layout::right_to_left(Align::Center),
-                                            |ui| {
-                                                if quiet_button(ui, t().delete, p.danger).clicked()
-                                                {
-                                                    delete = Some(*id);
-                                                }
-                                                if outline_icon_button(
-                                                    ui,
-                                                    icons::RESTORE,
-                                                    t().restore,
-                                                    p,
-                                                )
-                                                .clicked()
-                                                {
-                                                    restore = Some(*id);
-                                                }
-                                            },
-                                        );
-                                    });
-                                });
-                            ui.add_space(4.0);
-                        }
-                    });
-                }
-                ui.add_space(8.0);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if accent_button(ui, t().close, p).clicked() {
-                        keep = false;
-                    }
-                });
-            });
-        if response.should_close() {
-            keep = false;
-        }
-        if let Some(id) = restore
-            && self.board.restore_card(project_id, id)
-        {
-            self.touch();
-        }
-        if let Some(id) = delete
-            && self.board.delete_card(project_id, id)
-        {
-            self.touch();
-        }
-        // The search starts empty the next time the archive opens.
-        ctx.data_mut(|data| {
-            if keep {
-                data.insert_temp(query_id, query);
-            } else {
-                data.remove::<String>(query_id);
-            }
-        });
-        keep
     }
 }

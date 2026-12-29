@@ -71,7 +71,9 @@ pub fn label_chip(
     };
     let pad_left = if large { 10.0 } else { 7.0 };
     let gap = if large { 7.0 } else { 5.0 };
-    let galley = ui.painter().layout_no_wrap(label.name.clone(), font, ink);
+    // Never wider than the space there is.
+    let room = width.unwrap_or(ui.max_rect().width()) - pad_left * 2.0 - dot * 2.0 - gap;
+    let galley = one_line(ui.painter(), &label.name, font, ink, room.max(24.0));
     let text_width = if label.name.is_empty() {
         0.0
     } else {
@@ -135,19 +137,39 @@ pub fn badge(
     color: Color32,
     fill: Color32,
 ) -> egui::Response {
-    let margin = if fill == Color32::TRANSPARENT { 0 } else { 6 };
-    Frame::new()
-        .fill(fill)
-        .corner_radius(4)
-        .inner_margin(Margin::symmetric(margin, 1))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                ui.label(icon(glyph, 12.0, color));
-                ui.label(text);
-            });
-        })
-        .response
+    // Measured first and painted in one piece, so a wrapping row knows its
+    // width and can move it to the next line.
+    let pad = if fill == Color32::TRANSPARENT {
+        0.0
+    } else {
+        6.0
+    };
+    let mark = ui
+        .painter()
+        .layout_no_wrap(glyph.to_owned(), icons::font(12.0), color);
+    let words = egui::WidgetText::from(text).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Body,
+    );
+    let width = pad * 2.0 + mark.size().x + 4.0 + words.size().x;
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 18.0), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, 4, fill);
+    let left = rect.left() + pad;
+    let gap = mark.size().x + 4.0;
+    painter.galley(
+        pos2(left, rect.center().y - mark.size().y / 2.0),
+        mark,
+        color,
+    );
+    painter.galley(
+        pos2(left + gap, rect.center().y - words.size().y / 2.0),
+        words,
+        color,
+    );
+    response
 }
 
 /// The line under a card title: due date, description and checklist.
@@ -396,33 +418,6 @@ pub fn caption(ui: &mut egui::Ui, text: &str, p: Palette) {
     ui.label(RichText::new(text).size(12.0).color(p.text_secondary));
 }
 
-/// A full-width, left-aligned button for the card window's side column.
-pub fn side_button(ui: &mut egui::Ui, glyph: &str, text: &str, p: Palette) -> egui::Response {
-    ui.add(
-        Button::new((
-            icon(glyph, 14.0, p.text_secondary),
-            RichText::new(text).color(p.ink),
-        ))
-        .fill(p.chip)
-        .stroke(Stroke::NONE)
-        .corner_radius(6)
-        .min_size(vec2(ui.available_width(), 32.0)),
-    )
-}
-
-pub fn danger_side_button(ui: &mut egui::Ui, text: &str, p: Palette) -> egui::Response {
-    ui.add(
-        Button::new((
-            icon(icons::TRASH, 14.0, p.danger),
-            RichText::new(text).color(p.danger),
-        ))
-        .fill(Color32::TRANSPARENT)
-        .stroke(Stroke::NONE)
-        .corner_radius(6)
-        .min_size(vec2(ui.available_width(), 32.0)),
-    )
-}
-
 /// The one strong button in a view. Ink on the board: black on light themes, white on dark.
 pub fn accent_button(ui: &mut egui::Ui, text: &str, p: Palette) -> egui::Response {
     ui.add(
@@ -486,18 +481,53 @@ pub fn quiet_icon(ui: &mut egui::Ui, glyph: &str, p: Palette) -> egui::Response 
     )
 }
 
-pub fn overflow_menu(ui: &mut egui::Ui, p: Palette, add_contents: impl FnOnce(&mut egui::Ui)) {
+/// A small frameless icon button, for inside a text box or a row.
+pub fn small_icon(ui: &mut egui::Ui, glyph: &str, p: Palette) -> egui::Response {
+    ui.add(
+        Button::new(icon(glyph, 13.0, p.text_secondary))
+            .frame_when_inactive(false)
+            .stroke(Stroke::NONE)
+            .corner_radius(4)
+            .min_size(vec2(22.0, 22.0)),
+    )
+}
+
+/// One line of text, ended with "…" where it runs out of room.
+pub fn one_line(
+    painter: &egui::Painter,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    width: f32,
+) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
+    painter.layout_job(job)
+}
+
+/// The ⋯ button and its menu. Returns whether the menu is open.
+pub fn overflow_menu(
+    ui: &mut egui::Ui,
+    p: Palette,
+    tooltip: &str,
+    add_contents: impl FnOnce(&mut egui::Ui),
+) -> bool {
     let button = Button::new("")
         .frame_when_inactive(false)
         .stroke(Stroke::NONE)
         .corner_radius(6)
         .min_size(vec2(26.0, 24.0));
-    let (response, _) = egui::menu::MenuButton::from_button(button).ui(ui, |ui| {
+    let (response, inner) = egui::menu::MenuButton::from_button(button).ui(ui, |ui| {
         ui.visuals_mut().override_text_color = Some(p.ink);
         ui.set_min_width(180.0);
         add_contents(ui);
     });
     more_dots(ui.painter(), response.rect.center(), p.text_secondary);
+    let open = inner.is_some();
+    if !open {
+        response.on_hover_text(tooltip);
+    }
+    open
 }
 
 /// Three dots for a "more" button. Drawn rather than taken from the icon
@@ -695,7 +725,8 @@ pub fn setting_row(
 
 /// Like `Ui::dnd_drag_source`, but a press alone doesn't lift the card:
 /// it starts moving only once the pointer has really moved (or is held), and
-/// then stays where it was grabbed instead of jumping to its centre.
+/// then stays where it was grabbed instead of jumping to its centre. The
+/// response also reports right-clicks.
 pub fn drag_source<Payload, R>(
     ui: &mut egui::Ui,
     id: egui::Id,
@@ -725,7 +756,7 @@ where
     } else {
         let egui::InnerResponse { inner, response } = ui.scope(add_contents);
         let drag = ui
-            .interact(response.rect, id, egui::Sense::drag())
+            .interact(response.rect, id, egui::Sense::click_and_drag())
             .on_hover_cursor(egui::CursorIcon::Grab);
         egui::InnerResponse::new(inner, drag | response)
     }

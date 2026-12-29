@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
-use eframe::egui::{
-    self, Button, Color32, CornerRadius, Id, Rect, RichText, ScrollArea, Sense, Stroke, pos2, vec2,
-};
+use eframe::egui::{self, CornerRadius, Rect, RichText, Sense, Stroke, pos2, vec2};
+
+use chrono::NaiveDate;
 
 use crate::app::LevhaApp;
 use crate::i18n::{self, Lang, fill, t};
@@ -13,22 +13,18 @@ use crate::icons::{self, icon};
 use crate::store;
 use crate::theme::{Palette, ThemeId};
 use crate::widgets::{
-    medium, modal_frame, outline_icon_button, overline, quiet_icon, segmented, semibold,
-    setting_row, toggle, top_rounded,
+    medium, outline_icon_button, overline, segmented, semibold, setting_row, toggle, top_rounded,
 };
-
-const WIDTH: f32 = 880.0;
-const HEIGHT: f32 = 580.0;
-const NAV: f32 = 200.0;
+use crate::window::{Section, SectionedWindow};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum SettingsSection {
     #[default]
     General,
     Appearance,
-    Board,
     Hotkeys,
     Data,
+    Transfer,
     About,
 }
 
@@ -36,9 +32,9 @@ impl SettingsSection {
     const ALL: [Self; 6] = [
         Self::General,
         Self::Appearance,
-        Self::Board,
         Self::Hotkeys,
         Self::Data,
+        Self::Transfer,
         Self::About,
     ];
 
@@ -46,9 +42,9 @@ impl SettingsSection {
         match self {
             Self::General => t().section_general,
             Self::Appearance => t().appearance,
-            Self::Board => t().section_board,
             Self::Hotkeys => t().section_hotkeys,
             Self::Data => t().section_data,
+            Self::Transfer => t().section_transfer,
             Self::About => t().section_about,
         }
     }
@@ -57,18 +53,15 @@ impl SettingsSection {
         match self {
             Self::General => icons::SLIDERS,
             Self::Appearance => icons::APPEARANCE,
-            Self::Board => icons::COLUMNS,
             Self::Hotkeys => icons::KEYBOARD,
             Self::Data => icons::DATABASE,
+            Self::Transfer => icons::DOWNLOAD,
             Self::About => icons::INFO,
         }
     }
 }
 
 /// What the person asked for in this frame; applied after the window is drawn.
-/// Room kept free on the right of the settings content for the scroll bar.
-const SCROLL_GUTTER: f32 = 16.0;
-
 #[derive(Default)]
 struct Requests {
     theme: Option<ThemeId>,
@@ -82,7 +75,6 @@ struct Requests {
     restore_file: bool,
     sync_choose: bool,
     sync_stop: bool,
-    close: bool,
 }
 
 impl LevhaApp {
@@ -111,110 +103,30 @@ impl LevhaApp {
             .map(|path| path.to_path_buf())
             .unwrap_or_default();
 
-        let response = egui::Modal::new(Id::unique("settings"))
-            .frame(modal_frame(p, 0))
-            .show(ctx, |ui| {
-                ui.set_width(WIDTH);
-                ui.set_height(HEIGHT);
-                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                ui.horizontal_top(|ui| {
-                    // Category list
-                    let (nav_rect, _) = ui.allocate_exact_size(vec2(NAV, HEIGHT), Sense::hover());
-                    ui.painter().rect_filled(
-                        nav_rect,
-                        CornerRadius {
-                            nw: 12,
-                            sw: 12,
-                            ne: 0,
-                            se: 0,
-                        },
-                        p.sidebar,
-                    );
-                    ui.painter().vline(
-                        nav_rect.right(),
-                        nav_rect.y_range(),
-                        Stroke::new(1.0, p.line),
-                    );
-                    let mut nav = ui.new_child(
-                        egui::UiBuilder::new()
-                            .max_rect(nav_rect.shrink2(vec2(10.0, 16.0)))
-                            .layout(egui::Layout::top_down(egui::Align::Min)),
-                    );
-                    nav.spacing_mut().item_spacing.y = 2.0;
-                    nav.horizontal(|ui| {
-                        ui.add_space(8.0);
-                        overline(ui, t().settings, p);
-                    });
-                    nav.add_space(8.0);
-                    for item in SettingsSection::ALL {
-                        if nav_item(&mut nav, item.icon(), item.title(), *section == item, p)
-                            .clicked()
-                        {
-                            *section = item;
-                        }
-                    }
-
-                    // The chosen category
-                    let content_rect = Rect::from_min_max(
-                        pos2(nav_rect.right() + 28.0, nav_rect.top() + 20.0),
-                        pos2(
-                            nav_rect.right() + (WIDTH - NAV) - 28.0,
-                            nav_rect.bottom() - 20.0,
-                        ),
-                    );
-                    let mut content = ui.new_child(
-                        egui::UiBuilder::new()
-                            .max_rect(content_rect)
-                            .layout(egui::Layout::top_down(egui::Align::Min)),
-                    );
-                    content.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                    content.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(section.title())
-                                .font(semibold(18.0))
-                                .color(p.ink),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if quiet_icon(ui, icons::CLOSE, p)
-                                .on_hover_text(t().close_esc)
-                                .clicked()
-                            {
-                                asked.close = true;
-                            }
-                        });
-                    });
-                    content.add_space(6.0);
-                    let line_y = content.cursor().top();
-                    content.painter().hline(
-                        content_rect.x_range(),
-                        line_y,
-                        Stroke::new(1.0, p.line),
-                    );
-                    content.add_space(10.0);
-                    ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(&mut content, |ui| {
-                            // Leave a gutter for the scroll bar, so nothing on
-                            // the right edge slides under it.
-                            ui.set_width(ui.available_width() - SCROLL_GUTTER);
-                            match *section {
-                                SettingsSection::General => general(ui, p, &mut prefs, &mut asked),
-                                SettingsSection::Appearance => {
-                                    appearance(ui, p, &mut prefs, &mut asked)
-                                }
-                                SettingsSection::Board => board(ui, p, &mut prefs),
-                                SettingsSection::Hotkeys => hotkeys(ui, p),
-                                SettingsSection::Data => {
-                                    data(ui, p, &folder, sync, &backups, &mut asked)
-                                }
-                                SettingsSection::About => {
-                                    about(ui, p, &mut prefs, &mut self.update_check)
-                                }
-                            }
-                        });
-                });
-            });
-        let mut keep = !asked.close && !response.should_close();
+        let sections = SettingsSection::ALL.map(|id| Section {
+            id,
+            glyph: id.icon(),
+            title: id.title().to_owned(),
+        });
+        let window = SectionedWindow {
+            name: "settings",
+            sections: &sections,
+            palette: p,
+        };
+        let (response, close) = window.show(
+            ctx,
+            section,
+            |ui| overline(ui, t().settings, p),
+            |ui, section| match section {
+                SettingsSection::General => general(ui, p, &mut prefs, &mut asked),
+                SettingsSection::Appearance => appearance(ui, p, &mut prefs, &mut asked),
+                SettingsSection::Hotkeys => hotkeys(ui, p),
+                SettingsSection::Data => data(ui, p, &folder, sync, &backups, &mut asked),
+                SettingsSection::Transfer => transfer(ui, p, &mut asked),
+                SettingsSection::About => about(ui, p, &mut prefs, &mut self.update_check),
+            },
+        );
+        let mut keep = !close && !self.modal_closes(&response);
 
         // Theme and language have their own setters; the rest is copied over.
         prefs.theme = self.prefs.theme;
@@ -276,7 +188,7 @@ impl LevhaApp {
                 Some(board) => {
                     self.replace_board(board);
                     let _ = store::restore_attachments(&self.path, &path);
-                    self.note(ctx, t().restored_backup);
+                    self.note_undo(ctx, t().restored_backup);
                     keep = false;
                 }
                 None => self.note(ctx, t().backup_unreadable),
@@ -284,36 +196,6 @@ impl LevhaApp {
         }
         keep
     }
-}
-
-fn nav_item(
-    ui: &mut egui::Ui,
-    glyph: &str,
-    title: &str,
-    selected: bool,
-    p: Palette,
-) -> egui::Response {
-    let color = if selected { p.ink } else { p.text_secondary };
-    let text = if selected {
-        RichText::new(title).font(medium(13.0)).color(color)
-    } else {
-        RichText::new(title).size(13.0).color(color)
-    };
-    let button = Button::new((icon(glyph, 15.0, color), text))
-        .fill(if selected {
-            p.sidebar_active
-        } else {
-            Color32::TRANSPARENT
-        })
-        .stroke(if selected && !p.dark {
-            Stroke::new(1.0, p.line)
-        } else {
-            Stroke::NONE
-        })
-        .frame_when_inactive(selected)
-        .corner_radius(6)
-        .min_size(vec2(ui.available_width(), 32.0));
-    ui.add(button)
 }
 
 fn general(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &mut Requests) {
@@ -335,9 +217,6 @@ fn general(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &mut 
     });
     setting_row(ui, p, t().start_today, t().start_today_desc, |ui| {
         toggle(ui, &mut prefs.start_on_today, p);
-    });
-    setting_row(ui, p, t().update_check_title, t().update_check_desc, |ui| {
-        toggle(ui, &mut prefs.update_check, p);
     });
     // The tray and system notifications are Windows features for now.
     if cfg!(windows) {
@@ -382,6 +261,9 @@ fn appearance(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &m
     setting_row(ui, p, t().zoom, t().zoom_desc, |ui| {
         segmented(ui, &t().zoom_options, &mut prefs.zoom, p);
     });
+    setting_row(ui, p, t().list_width_title, t().list_width_desc, |ui| {
+        segmented(ui, &t().list_width_options, &mut prefs.list_width, p);
+    });
     setting_row(ui, p, t().compact_title, t().compact_desc, |ui| {
         toggle(ui, &mut prefs.compact, p);
     });
@@ -393,22 +275,16 @@ fn appearance(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &m
     });
 }
 
-fn board(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs) {
-    setting_row(ui, p, t().list_width_title, t().list_width_desc, |ui| {
-        segmented(ui, &t().list_width_options, &mut prefs.list_width, p);
-    });
-}
-
 fn hotkeys(ui: &mut egui::Ui, p: Palette) {
     let width = ui.available_width();
     for (keys, what) in t().shortcuts {
         // One line per shortcut: the action on the left, its keys on the right,
         // both centered in a fixed-height row.
         ui.allocate_ui_with_layout(
-            vec2(width, 40.0),
+            vec2(width, 34.0),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
-                ui.set_height(40.0);
+                ui.set_height(34.0);
                 ui.label(RichText::new(what).font(medium(13.5)).color(p.ink));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
@@ -463,61 +339,6 @@ fn data(
     backups: &[PathBuf],
     asked: &mut Requests,
 ) {
-    setting_row(ui, p, t().data_folder, t().data_folder_desc, |ui| {
-        if outline_icon_button(ui, icons::FOLDER_OPEN, t().open_folder, p).clicked() {
-            asked.open_folder = true;
-        }
-    });
-    ui.label(
-        RichText::new(folder.display().to_string())
-            .size(12.0)
-            .color(p.text_tertiary),
-    );
-    ui.add_space(14.0);
-    // The buttons go on their own row: two of them beside this longer
-    // description would run into it.
-    setting_row(ui, p, t().sync_title, t().sync_desc, |_| {});
-    let status = match sync {
-        Some((folder, true)) => fill(t().sync_on, &[&folder.display()]),
-        Some((folder, false)) => fill(t().sync_missing, &[&folder.display()]),
-        None => t().sync_off.to_owned(),
-    };
-    ui.label(RichText::new(status).size(12.0).color(p.text_tertiary));
-    ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        let choose = if sync.is_some() {
-            t().sync_change
-        } else {
-            t().sync_choose
-        };
-        if outline_icon_button(ui, icons::FOLDER_OPEN, choose, p).clicked() {
-            asked.sync_choose = true;
-        }
-        if sync.is_some() && outline_icon_button(ui, icons::CLOSE, t().sync_stop, p).clicked() {
-            asked.sync_stop = true;
-        }
-    });
-    ui.add_space(14.0);
-    setting_row(ui, p, t().import_title, t().import_desc, |ui| {
-        if outline_icon_button(ui, icons::DOWNLOAD, t().import_trello, p).clicked() {
-            asked.import = true;
-        }
-    });
-    setting_row(ui, p, t().export_title, t().export_desc, |ui| {
-        if outline_icon_button(ui, icons::FILE, t().export_button, p).clicked() {
-            asked.export = true;
-        }
-    });
-    setting_row(ui, p, t().csv_title, t().csv_desc, |ui| {
-        if outline_icon_button(ui, icons::TABLE, t().csv_button, p).clicked() {
-            asked.csv = true;
-        }
-    });
-    setting_row(ui, p, t().restore_file, t().restore_file_desc, |ui| {
-        if outline_icon_button(ui, icons::RESTORE, t().restore_file, p).clicked() {
-            asked.restore_file = true;
-        }
-    });
     setting_row(
         ui,
         p,
@@ -535,7 +356,6 @@ fn data(
                 .size(12.5)
                 .color(p.text_secondary),
         );
-        return;
     }
     for path in backups {
         let name = path
@@ -544,6 +364,10 @@ fn data(
             .unwrap_or_default()
             .trim_start_matches("levha-")
             .to_owned();
+        // A day's copy reads as a date; one made by hand keeps its name.
+        let name = NaiveDate::parse_from_str(&name, "%Y-%m-%d")
+            .map(crate::model::format_long)
+            .unwrap_or(name);
         ui.horizontal(|ui| {
             ui.set_min_height(30.0);
             ui.label(icon(icons::HISTORY, 14.0, p.text_tertiary));
@@ -556,6 +380,79 @@ fn data(
             });
         });
     }
+    ui.add_space(20.0);
+    // The buttons go below: two of them beside this longer description would
+    // run into it.
+    section_text(ui, p, t().sync_title, t().sync_desc);
+    let status = match sync {
+        Some((folder, true)) => fill(t().sync_on, &[&folder.display()]),
+        Some((folder, false)) => fill(t().sync_missing, &[&folder.display()]),
+        None => t().sync_off.to_owned(),
+    };
+    ui.label(RichText::new(status).size(12.0).color(p.text_secondary));
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let choose = if sync.is_some() {
+            t().sync_change
+        } else {
+            t().sync_choose
+        };
+        if outline_icon_button(ui, icons::FOLDER_OPEN, choose, p).clicked() {
+            asked.sync_choose = true;
+        }
+        if sync.is_some() && outline_icon_button(ui, icons::CLOSE, t().sync_stop, p).clicked() {
+            asked.sync_stop = true;
+        }
+    });
+    ui.add_space(10.0);
+    ui.separator();
+    ui.add_space(6.0);
+    section_text(ui, p, t().data_folder, t().data_folder_desc);
+    ui.label(
+        RichText::new(folder.display().to_string())
+            .size(12.0)
+            .color(p.text_secondary),
+    );
+    ui.add_space(4.0);
+    if outline_icon_button(ui, icons::FOLDER_OPEN, t().open_folder, p).clicked() {
+        asked.open_folder = true;
+    }
+    ui.add_space(8.0);
+}
+
+/// A setting's name and explanation over the full width.
+fn section_text(ui: &mut egui::Ui, p: Palette, title: &str, description: &str) {
+    ui.spacing_mut().item_spacing.y = 4.0;
+    ui.label(RichText::new(title).font(medium(13.5)).color(p.ink));
+    ui.label(
+        RichText::new(description)
+            .size(12.0)
+            .color(p.text_secondary),
+    );
+}
+
+/// Bringing data in and taking it out.
+fn transfer(ui: &mut egui::Ui, p: Palette, asked: &mut Requests) {
+    setting_row(ui, p, t().import_title, t().import_desc, |ui| {
+        if outline_icon_button(ui, icons::FOLDER_OPEN, t().choose_file, p).clicked() {
+            asked.import = true;
+        }
+    });
+    setting_row(ui, p, t().restore_file, t().restore_file_desc, |ui| {
+        if outline_icon_button(ui, icons::FOLDER_OPEN, t().choose_file, p).clicked() {
+            asked.restore_file = true;
+        }
+    });
+    setting_row(ui, p, t().export_title, t().export_desc, |ui| {
+        if outline_icon_button(ui, icons::FILE, t().export_short, p).clicked() {
+            asked.export = true;
+        }
+    });
+    setting_row(ui, p, t().csv_title, t().csv_desc, |ui| {
+        if outline_icon_button(ui, icons::TABLE, t().export_short, p).clicked() {
+            asked.csv = true;
+        }
+    });
 }
 
 fn about(
@@ -587,34 +484,6 @@ fn about(
         });
     });
     ui.add_space(14.0);
-    ui.label(RichText::new(t().about_body).size(13.5).color(p.ink));
-    ui.add_space(6.0);
-    ui.label(
-        RichText::new(t().credits)
-            .size(12.0)
-            .color(p.text_secondary),
-    );
-    ui.add_space(16.0);
-    if store::is_portable() {
-        ui.label(
-            RichText::new(t().portable_mode)
-                .font(semibold(13.0))
-                .color(p.ink),
-        );
-        ui.label(
-            RichText::new(t().portable_desc)
-                .size(12.5)
-                .color(p.text_secondary),
-        );
-        ui.add_space(12.0);
-    } else {
-        ui.label(
-            RichText::new(t().portable_desc)
-                .size(12.5)
-                .color(p.text_secondary),
-        );
-        ui.add_space(12.0);
-    }
     if prefs.update_check {
         update.poll();
         if matches!(update.status(), crate::update::UpdateStatus::Idle) {
@@ -670,6 +539,39 @@ fn about(
             update.start();
         }
         ui.ctx().request_repaint();
+    }
+    ui.add_space(12.0);
+    setting_row(ui, p, t().update_check_title, t().update_check_desc, |ui| {
+        toggle(ui, &mut prefs.update_check, p);
+    });
+    ui.add_space(6.0);
+    ui.label(RichText::new(t().about_body).size(13.5).color(p.ink));
+    ui.add_space(6.0);
+    ui.label(
+        RichText::new(t().credits)
+            .size(12.0)
+            .color(p.text_secondary),
+    );
+    ui.add_space(16.0);
+    if store::is_portable() {
+        ui.label(
+            RichText::new(t().portable_mode)
+                .font(semibold(13.0))
+                .color(p.ink),
+        );
+        ui.label(
+            RichText::new(t().portable_desc)
+                .size(12.5)
+                .color(p.text_secondary),
+        );
+        ui.add_space(12.0);
+    } else {
+        ui.label(
+            RichText::new(t().portable_how)
+                .size(12.5)
+                .color(p.text_secondary),
+        );
+        ui.add_space(12.0);
     }
 }
 
