@@ -55,6 +55,7 @@ pub const KO: Strings = Strings {
     show_sidebar: "사이드바 표시 (Ctrl+B)",
 
     rename: "이름 바꾸기",
+    item_deleted: "항목을 삭제했습니다.",
     cards_hidden: "카드 {}개 더",
     add_on_day: "{}에 카드 추가",
     table_no_cards: "이 프로젝트에는 아직 카드가 없습니다.",

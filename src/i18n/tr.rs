@@ -66,6 +66,7 @@ pub const TR: Strings = Strings {
     show_sidebar: "Kenar çubuğunu göster (Ctrl+B)",
 
     rename: "Yeniden adlandır",
+    item_deleted: "Madde silindi.",
     cards_hidden: "{} kart daha",
     add_on_day: "{} için kart ekle",
     table_no_cards: "Bu projede henüz kart yok.",

@@ -91,6 +91,7 @@ pub const ES: Strings = Strings {
     show_sidebar: "Mostrar barra lateral (Ctrl+B)",
 
     rename: "Cambiar nombre",
+    item_deleted: "Elemento eliminado.",
     cards_hidden: "Más tarjetas: {}",
     add_on_day: "Añadir tarjeta para: {}",
     table_no_cards: "Aún no hay tarjetas en este proyecto.",

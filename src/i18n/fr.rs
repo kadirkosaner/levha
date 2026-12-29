@@ -97,6 +97,7 @@ pub const FR: Strings = Strings {
     show_sidebar: "Afficher la barre latérale (Ctrl+B)",
 
     rename: "Renommer",
+    item_deleted: "Élément supprimé.",
     cards_hidden: "Autres cartes : {}",
     add_on_day: "Ajouter une carte pour le : {}",
     table_no_cards: "Aucune carte dans ce projet pour l’instant.",

@@ -64,6 +64,7 @@ pub const JA: Strings = Strings {
     show_sidebar: "サイドバーを表示 (Ctrl+B)",
 
     rename: "名前を変更",
+    item_deleted: "項目を削除しました。",
     cards_hidden: "他 {} 枚のカード",
     add_on_day: "{}のカードを追加",
     table_no_cards: "このプロジェクトにはまだカードがありません。",

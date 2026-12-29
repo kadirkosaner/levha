@@ -64,6 +64,7 @@ pub const ZH: Strings = Strings {
     show_sidebar: "显示侧边栏 (Ctrl+B)",
 
     rename: "重命名",
+    item_deleted: "条目已删除。",
     cards_hidden: "还有 {} 张卡片",
     add_on_day: "添加 {} 的卡片",
     table_no_cards: "此项目中还没有卡片。",
