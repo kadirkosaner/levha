@@ -8,6 +8,7 @@ use eframe::egui::{
 };
 
 use crate::app::{CardEditor, LabelEdit, LevhaApp};
+use crate::card_fields::{self, FieldOp};
 use crate::card_sections::{self, CardContext, CardOp};
 use crate::filter::fold;
 use crate::i18n::{fill, t};
@@ -50,6 +51,7 @@ impl LevhaApp {
             return false;
         }
         let labels = project.labels.clone();
+        let fields = project.fields.clone();
         let columns: Vec<(u64, String)> = project
             .column_order
             .iter()
@@ -103,6 +105,7 @@ impl LevhaApp {
         let mut archive = false;
         let mut save_template = false;
         let mut ops = Vec::new();
+        let mut field_ops = Vec::new();
 
         let max_height = (ctx.content_rect().height() - 80.0).max(320.0);
         let response = egui::Modal::new(Id::unique("card-modal"))
@@ -177,6 +180,7 @@ impl LevhaApp {
                                         ui,
                                         ed,
                                         &labels,
+                                        &fields,
                                         p,
                                         today,
                                         &mut ops,
@@ -191,6 +195,8 @@ impl LevhaApp {
                                         ui,
                                         ed,
                                         &labels,
+                                        &fields,
+                                        &mut field_ops,
                                         p,
                                         today,
                                         &mut ops,
@@ -279,6 +285,36 @@ impl LevhaApp {
                         self.touch();
                     }
                 }
+            }
+        }
+        for op in field_ops {
+            let changed = match op {
+                FieldOp::Save {
+                    id: Some(id),
+                    name,
+                    options,
+                    ..
+                } => self.board.update_field(project_id, id, &name, &options),
+                FieldOp::Save {
+                    id: None,
+                    name,
+                    kind,
+                    options,
+                } => self
+                    .board
+                    .add_field(project_id, &name, kind, &options)
+                    .is_some(),
+                FieldOp::Delete(id) => {
+                    ed.draft.fields.remove(&id);
+                    self.board.delete_field(project_id, id)
+                }
+            };
+            if changed {
+                // Values that the changed field can no longer hold go.
+                if let Some(card) = self.board.card(project_id, ed.id) {
+                    ed.draft.fields = card.fields.clone();
+                }
+                self.touch();
             }
         }
         if let Some(next) = self.apply_card_ops(ctx, project_id, ed, card_ops) {
@@ -442,6 +478,7 @@ fn main_column(
     ui: &mut egui::Ui,
     ed: &mut CardEditor,
     labels: &[Label],
+    fields: &[crate::model::Field],
     p: Palette,
     today: NaiveDate,
     ops: &mut Vec<LabelOp>,
@@ -525,6 +562,9 @@ fn main_column(
         ui.add_space(14.0);
     }
 
+    if !fields.is_empty() {
+        card_fields::values(ui, ed, fields, p);
+    }
     card_sections::description(ui, ed, cx, p, card_ops);
     ui.add_space(14.0);
 
@@ -638,6 +678,8 @@ fn side_column(
     ui: &mut egui::Ui,
     ed: &mut CardEditor,
     labels: &[Label],
+    fields: &[crate::model::Field],
+    field_ops: &mut Vec<FieldOp>,
     p: Palette,
     today: NaiveDate,
     ops: &mut Vec<LabelOp>,
@@ -658,6 +700,8 @@ fn side_column(
         date_popup(&response, ed, p, today);
         let response = side_button(ui, icons::COVER, t().side_cover, p);
         cover_popup(&response, ed, p);
+        let response = side_button(ui, icons::SLIDERS, t().fields, p);
+        card_fields::manage_popup(&response, ed, fields, p, field_ops);
         if missing_checklist && side_button(ui, icons::CHECKLIST, t().side_checklist, p).clicked() {
             ed.show_checklist = true;
             ed.focus_new_item = true;

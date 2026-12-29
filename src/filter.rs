@@ -187,6 +187,10 @@ fn text_contains(card: &Card, needle: &str) -> bool {
             .attachments
             .iter()
             .any(|attachment| fold(&attachment.name).contains(needle))
+        || card
+            .fields
+            .values()
+            .any(|value| fold(value).contains(needle))
 }
 
 fn date_matches(card: &Card, word: DateWord, today: NaiveDate) -> bool {
