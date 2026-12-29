@@ -437,4 +437,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "Scheda da modello",
     delete_card_template: "Elimina modello di scheda",
     card_from_template: "Aggiunta da modello.",
+    empty_list: "Ancora nessuna scheda. Trascinane una qui o aggiungila sotto.",
 };

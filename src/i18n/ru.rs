@@ -430,4 +430,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "Карточка из шаблона",
     delete_card_template: "Удалить шаблон карточки",
     card_from_template: "Добавлено из шаблона.",
+    empty_list: "Карточек пока нет. Перетащите сюда или добавьте ниже.",
 };

@@ -394,4 +394,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "从模板新建卡片",
     delete_card_template: "删除卡片模板",
     card_from_template: "已从模板添加。",
+    empty_list: "还没有卡片。拖到这里，或在下方添加。",
 };

@@ -424,4 +424,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "Karta z szablonu",
     delete_card_template: "Usuń szablon karty",
     card_from_template: "Dodano z szablonu.",
+    empty_list: "Brak kart. Przeciągnij tu kartę albo dodaj ją poniżej.",
 };
