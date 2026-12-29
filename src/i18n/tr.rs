@@ -163,7 +163,7 @@ pub const TR: Strings = Strings {
     add_list: "Liste ekle",
 
     today_empty: "Bugün için bekleyen bir şey yok.",
-    today_empty_hint: "Geciken ya da bugün veya yarın teslim edilecek kartlar burada toplanır.",
+    today_empty_hint: "Geciken ya da önümüzdeki yedi gün içinde teslim edilecek kartlar burada toplanır.",
 
     new_project_hint: "Üç listeyle başlar: Yapılacak, Sürüyor, Bitti.",
     project_name: "Proje adı",

@@ -1,5 +1,7 @@
 # Changelog
 
+**English** · [Türkçe](CHANGELOG.tr.md)
+
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
 ## [2.2.1] - 2026-12-29
@@ -7,6 +9,10 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 ### Fixed
 - After Ctrl+Z, the notice about the undone change stayed up, and its **Undo** button would have undone the change before it as well. The notice now goes away.
 - Deleting one checklist item shows a notice with an **Undo** button, like other deletions.
+- The empty Today view says it shows the next seven days, not only today and tomorrow.
+
+### Added
+- The README, the changelog and the release notes are in Turkish as well as English.
 
 ## [2.2.0] - 2026-12-29
 

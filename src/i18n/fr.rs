@@ -194,7 +194,7 @@ pub const FR: Strings = Strings {
     add_list: "Ajouter la liste",
 
     today_empty: "Rien à faire aujourd’hui.",
-    today_empty_hint: "Les cartes en retard ou à échéance aujourd’hui ou demain apparaissent ici.",
+    today_empty_hint: "Les cartes en retard ou à échéance dans les sept prochains jours apparaissent ici.",
 
     new_project_hint: "Commence avec trois listes : À faire, En cours, Terminé.",
     project_name: "Nom du projet",

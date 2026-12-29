@@ -161,7 +161,7 @@ pub const ZH: Strings = Strings {
     add_list: "添加列表",
 
     today_empty: "今天没有到期的卡片。",
-    today_empty_hint: "已逾期或今明两天到期的卡片会显示在这里。",
+    today_empty_hint: "已逾期或未来七天内到期的卡片会显示在这里。",
 
     new_project_hint: "初始包含三个列表：待办、进行中、已完成。",
     project_name: "项目名称",

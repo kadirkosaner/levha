@@ -152,7 +152,7 @@ pub const KO: Strings = Strings {
     add_list: "목록 추가",
 
     today_empty: "오늘 기한인 항목이 없습니다.",
-    today_empty_hint: "기한이 지났거나 오늘 또는 내일이 기한인 카드가 여기에 표시됩니다.",
+    today_empty_hint: "기한이 지났거나 앞으로 7일 안에 기한이 되는 카드가 여기에 표시됩니다.",
 
     new_project_hint: "할 일, 진행 중, 완료의 세 목록으로 시작합니다.",
     project_name: "프로젝트 이름",

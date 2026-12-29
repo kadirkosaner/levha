@@ -174,7 +174,7 @@ pub const EN: Strings = Strings {
     add_list: "Add list",
 
     today_empty: "Nothing due today.",
-    today_empty_hint: "Cards that are late or due today or tomorrow show up here.",
+    today_empty_hint: "Cards that are late or due in the next seven days show up here.",
 
     new_project_hint: "Starts with three lists: To do, Doing, Done.",
     project_name: "Project name",

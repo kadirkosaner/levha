@@ -188,7 +188,7 @@ pub const ES: Strings = Strings {
     add_list: "Añadir lista",
 
     today_empty: "No hay nada para hoy.",
-    today_empty_hint: "Aquí aparecen las tarjetas atrasadas o que vencen hoy o mañana.",
+    today_empty_hint: "Aquí aparecen las tarjetas atrasadas o que vencen en los próximos siete días.",
 
     new_project_hint: "Empieza con tres listas: Por hacer, En curso, Hecho.",
     project_name: "Nombre del proyecto",

@@ -1,5 +1,7 @@
 # Levha
 
+**English** · [Türkçe](README.tr.md)
+
 [![CI](https://github.com/kadirkosaner/levha/actions/workflows/ci.yml/badge.svg)](https://github.com/kadirkosaner/levha/actions/workflows/ci.yml)
 
 A project board for Windows, in the spirit of Trello. It runs as one small program: double-click `Levha.exe` and it opens. No browser, no account, no internet. Your cards stay on your computer.
@@ -13,7 +15,7 @@ The interface is available in 12 languages: English, Türkçe, Deutsch, Español
 **Boards and lists**
 
 - Pick a project on the left or create a new one. Each project starts with three lists: To do, Doing, Done.
-- Add lists from the **Add a list** box on the right, or to the left or right of any list from its `···` menu. Click a list's title to rename it; move it from the same menu.
+- Add lists from the **Add a list** box on the right, or to the right of any list from its `···` menu. Click a list's title to rename it; move it from the same menu.
 - Drag cards between lists or within a list. While you drag, a dashed slot opens where the card will land.
 - Type or paste several lines while adding a card and each line becomes its own card (Shift+Enter starts a new line).
 - From a list's `···` menu:
@@ -134,6 +136,8 @@ Compare the hash with the contents of `Levha.exe.sha256`.
 
 Levha is not code-signed yet, so Windows may warn the first time you open it. Choose **More info**, then **Run anyway**. The warning is about the missing publisher signature, not about the file being changed; the checksum above confirms you have the release build.
 
+### Language
+
 On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of the twelve). The sample board is made in the language you pick. Change it any time under **Settings → General**.
 
 Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
@@ -225,10 +229,10 @@ cargo test
 
 To publish a version:
 
-1. Raise `version` in `Cargo.toml` and add a section for it to [`CHANGELOG.md`](CHANGELOG.md), with the date.
+1. Raise `version` in `Cargo.toml` and add a section for it to [`CHANGELOG.md`](CHANGELOG.md) and [`CHANGELOG.tr.md`](CHANGELOG.tr.md), with the date.
 2. On GitHub, open **Releases → Draft a new release**, create a tag such as `1.3.0` on `main`, and publish. Pushing the tag from the command line (`git tag 1.3.0` then `git push origin 1.3.0`) works too.
 
-The [Release workflow](.github/workflows/release.yml) builds `Levha.exe` on Windows and attaches it to the release, with that version's CHANGELOG section as the notes. To add the program to a release that doesn't have it, run the workflow from the **Actions** tab and give it the tag.
+The [Release workflow](.github/workflows/release.yml) builds `Levha.exe` on Windows and attaches it to the release, with that version's section from both changelogs as the notes, English first. To add the program to a release that doesn't have it, run the workflow from the **Actions** tab and give it the tag.
 
 ## Adding a language
 
