@@ -429,4 +429,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "Tarjeta desde plantilla",
     delete_card_template: "Eliminar plantilla de tarjeta",
     card_from_template: "Añadida desde plantilla.",
+    empty_list: "Aún no hay tarjetas. Arrastra una aquí o añade una abajo.",
 };

@@ -365,6 +365,9 @@ impl LevhaApp {
         ScrollArea::horizontal()
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                if dragging.is_some() {
+                    edge_scroll(ui, true);
+                }
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 16.0;
                     for column in &views {
@@ -564,6 +567,9 @@ impl LevhaApp {
                             .max_height(list_max)
                             .auto_shrink([false, true])
                             .show(ui, |ui| {
+                                if drag.dragging.is_some() {
+                                    edge_scroll(ui, false);
+                                }
                                 let spacing = 8.0;
                                 ui.spacing_mut().item_spacing.y = spacing;
                                 ui.add_space(2.0);
@@ -623,6 +629,17 @@ impl LevhaApp {
                                     && slot.index >= visible
                                 {
                                     drop_slot(ui, slot.height, p);
+                                } else if column.cards.is_empty() && drag.dragging.is_none() {
+                                    // An empty list says so, instead of a blank gap.
+                                    ui.add_space(4.0);
+                                    ui.vertical_centered(|ui| {
+                                        ui.label(
+                                            RichText::new(t().empty_list)
+                                                .size(12.0)
+                                                .color(p.text_tertiary),
+                                        );
+                                    });
+                                    ui.add_space(4.0);
                                 }
                             });
                     });
@@ -1148,4 +1165,40 @@ pub(super) fn search_job(text: &str, p: Palette, wrap: f32) -> egui::text::Layou
     }
     job.wrap.max_width = wrap;
     job
+}
+
+/// While a card is dragged near an edge of a scroll area, scrolls that way,
+/// faster the closer it gets, so a card can reach lists or places that are
+/// out of view. `sideways` picks the board's left and right edges; otherwise
+/// a list's top and bottom.
+pub(super) fn edge_scroll(ui: &mut egui::Ui, sideways: bool) {
+    const BAND: f32 = 56.0;
+    const FASTEST: f32 = 18.0;
+    let Some(pointer) = ui.ctx().pointer_hover_pos() else {
+        return;
+    };
+    let view = ui.clip_rect();
+    if !view.contains(pointer) {
+        return;
+    }
+    let (near_start, near_end) = if sideways {
+        (pointer.x - view.left(), view.right() - pointer.x)
+    } else {
+        (pointer.y - view.top(), view.bottom() - pointer.y)
+    };
+    let speed = |distance: f32| FASTEST * (1.0 - distance / BAND).clamp(0.0, 1.0);
+    let step = if near_start < BAND {
+        speed(near_start)
+    } else if near_end < BAND {
+        -speed(near_end)
+    } else {
+        return;
+    };
+    let delta = if sideways {
+        vec2(step, 0.0)
+    } else {
+        vec2(0.0, step)
+    };
+    ui.scroll_with_delta(delta);
+    ui.ctx().request_repaint();
 }

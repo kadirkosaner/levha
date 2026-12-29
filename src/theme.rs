@@ -233,6 +233,13 @@ impl Palette {
             egui::ThemePreference::Light
         };
         ctx.set_theme(preference);
+        // The window's own title bar follows too (dark on Windows 10 and 11
+        // instead of a white strip above a dark board).
+        ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(if self.dark {
+            egui::SystemTheme::Dark
+        } else {
+            egui::SystemTheme::Light
+        }));
         for theme in [egui::Theme::Light, egui::Theme::Dark] {
             ctx.style_mut_of(theme, |style| {
                 let visuals = &mut style.visuals;

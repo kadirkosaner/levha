@@ -435,4 +435,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "Carte depuis un modèle",
     delete_card_template: "Supprimer le modèle de carte",
     card_from_template: "Ajoutée depuis un modèle.",
+    empty_list: "Aucune carte pour l’instant. Glissez-en une ici ou ajoutez-en une ci-dessous.",
 };

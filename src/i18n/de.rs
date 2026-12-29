@@ -416,4 +416,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "Karte aus Vorlage",
     delete_card_template: "Kartenvorlage löschen",
     card_from_template: "Aus Vorlage hinzugefügt.",
+    empty_list: "Noch keine Karten. Ziehen Sie eine hierher oder fügen Sie unten eine hinzu.",
 };
