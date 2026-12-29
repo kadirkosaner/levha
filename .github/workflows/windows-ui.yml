@@ -16,7 +16,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          try { Set-DisplayResolution -Width 1600 -Height 1000 -Force } catch { "resolution: $_" }
           New-Item -ItemType Directory run | Out-Null
           gh release download 2.2.1 -R kadirkosaner/levha -p Levha.exe -D run
           gh release download -R pal1000/mesa-dist-win -p 'mesa3d-*-release-msvc.7z' -O mesa.7z
