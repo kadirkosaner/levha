@@ -180,6 +180,7 @@ pub const DE: Strings = Strings {
         ),
         ("Ctrl + Click", "Karten einzeln auswählen"),
         ("Shift + Click", "Einen Bereich von Karten auswählen"),
+        ("Ctrl + Alt + Space", "Schnell hinzufügen, überall in Windows"),
         ("Esc", "Fenster, Menü oder Auswahl schließen"),
     ],
     shortcuts_note: "Einzeltasten-Kürzel funktionieren nicht, während ein Textfeld aktiv ist.",
@@ -335,6 +336,10 @@ pub const DE: Strings = Strings {
     tray_desc: "Beim Schließen des Fensters bleibt Levha im Infobereich der Taskleiste, damit Erinnerungen weiterhin ankommen. Beenden Sie es über sein Symbol.",
     tray_show: "Levha anzeigen",
     tray_quit: "Levha beenden",
+    quick_add: "Schnell hinzufügen",
+    quick_add_hint: "Strg+Alt+Leertaste öffnet dies überall in Windows, auch wenn Levha im Infobereich wartet.",
+    quick_add_placeholder: "Was ist zu tun?",
+    quick_added: "Zu {} hinzugefügt.",
     notifications_title: "Benachrichtigungen für Erinnerungen",
     notifications_desc: "Zeigt eine Systembenachrichtigung an, wenn eine Erinnerung fällig ist.",
     reminder_options: [

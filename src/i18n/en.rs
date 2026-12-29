@@ -179,6 +179,7 @@ pub const EN: Strings = Strings {
         ),
         ("Ctrl + Click", "Select cards one by one"),
         ("Shift + Click", "Select a range of cards"),
+        ("Ctrl + Alt + Space", "Quick add, from anywhere in Windows"),
         ("Esc", "Close a window, a menu or the selection"),
     ],
     shortcuts_note: "Single-key shortcuts don't work while a text field is active.",
@@ -334,6 +335,10 @@ pub const EN: Strings = Strings {
     tray_desc: "Closing the window keeps Levha in the notification area, so reminders still arrive. Quit from its icon.",
     tray_show: "Show Levha",
     tray_quit: "Quit Levha",
+    quick_add: "Quick add",
+    quick_add_hint: "Ctrl+Alt+Space opens this from anywhere in Windows, even while Levha waits in the tray.",
+    quick_add_placeholder: "What needs doing?",
+    quick_added: "Added to {}.",
     notifications_title: "Reminder notifications",
     notifications_desc: "Show a system notification when a reminder goes off.",
     reminder_options: [

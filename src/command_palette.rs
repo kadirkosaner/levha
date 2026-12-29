@@ -21,6 +21,7 @@ pub(crate) struct PaletteState {
 #[derive(Clone, Copy)]
 pub(crate) enum Command {
     NewProject,
+    QuickAdd,
     NewCard,
     Today,
     Archive,
@@ -70,6 +71,12 @@ impl LevhaApp {
         let mut entries = vec![
             command(icons::PLUS, s.cmd_new_card, "N", Command::NewCard),
             command(icons::PROJECT, s.new_project, "", Command::NewProject),
+            command(
+                icons::PLUS,
+                s.quick_add,
+                "Ctrl+Alt+Space",
+                Command::QuickAdd,
+            ),
             command(icons::TODAY, s.today, "", Command::Today),
             command(icons::ARCHIVE, s.archive, "", Command::Archive),
             command(
@@ -356,6 +363,7 @@ impl LevhaApp {
     pub(crate) fn run_command(&mut self, ctx: &egui::Context, command: Command) {
         match command {
             Command::NewProject => self.open_new_project(),
+            Command::QuickAdd => self.open_quick_add(false),
             Command::NewCard => self.start_new_card(),
             Command::Today => self.show_today(),
             Command::Archive => self.open_archive(),

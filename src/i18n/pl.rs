@@ -188,6 +188,7 @@ pub const PL: Strings = Strings {
         ),
         ("Ctrl + Click", "Zaznaczaj karty pojedynczo"),
         ("Shift + Click", "Zaznacz zakres kart"),
+        ("Ctrl + Alt + Space", "Szybkie dodawanie z dowolnego miejsca w Windows"),
         ("Esc", "Zamknij okno, menu lub zaznaczenie"),
     ],
     shortcuts_note: "Skróty jednoklawiszowe nie działają, gdy aktywne jest pole tekstowe.",
@@ -343,6 +344,10 @@ pub const PL: Strings = Strings {
     tray_desc: "Po zamknięciu okna Levha pozostaje w obszarze powiadomień, więc przypomnienia nadal przychodzą. Zamknij ją z poziomu jej ikony.",
     tray_show: "Pokaż Levha",
     tray_quit: "Zamknij Levha",
+    quick_add: "Szybkie dodawanie",
+    quick_add_hint: "Ctrl+Alt+Spacja otwiera to okno z dowolnego miejsca w Windows, nawet gdy Levha czeka w zasobniku.",
+    quick_add_placeholder: "Co jest do zrobienia?",
+    quick_added: "Dodano do {}.",
     notifications_title: "Powiadomienia o przypomnieniach",
     notifications_desc: "Pokazuj powiadomienie systemowe, gdy nadejdzie czas przypomnienia.",
     reminder_options: [

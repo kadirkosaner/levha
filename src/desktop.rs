@@ -71,6 +71,10 @@ pub struct Desktop {
     notifications: Arc<AtomicBool>,
     /// Set from the tray menu; the interface then closes for real.
     pub quit: Arc<AtomicBool>,
+    /// Set by Ctrl+Alt+Space or the tray menu: show the quick-add window.
+    quick_add: Arc<AtomicBool>,
+    /// The window is hidden in the tray.
+    hidden: Arc<AtomicBool>,
     #[cfg(windows)]
     windows: windows::State,
 }
@@ -84,14 +88,24 @@ impl Desktop {
         let pending = Arc::new(Mutex::new(Vec::new()));
         let notifications = Arc::new(AtomicBool::new(notifications));
         let quit = Arc::new(AtomicBool::new(false));
+        let quick_add = Arc::new(AtomicBool::new(false));
+        let hidden = Arc::new(AtomicBool::new(false));
         #[cfg(windows)]
-        let windows = windows::State::new(cc, data_dir, pending.clone(), notifications.clone());
+        let windows = windows::State::new(
+            cc,
+            data_dir,
+            pending.clone(),
+            notifications.clone(),
+            quick_add.clone(),
+        );
         #[cfg(not(windows))]
         let _ = (cc, data_dir);
         Self {
             pending,
             notifications,
             quit,
+            quick_add,
+            hidden,
             #[cfg(windows)]
             windows,
         }
@@ -113,7 +127,13 @@ impl Desktop {
     /// Shows or removes the tray icon, with its menu in the current language.
     pub fn set_tray(&mut self, ctx: &egui::Context, on: bool) {
         #[cfg(windows)]
-        self.windows.set_tray(ctx, on, self.quit.clone());
+        self.windows.set_tray(
+            ctx,
+            on,
+            self.quit.clone(),
+            self.quick_add.clone(),
+            self.hidden.clone(),
+        );
         #[cfg(not(windows))]
         let _ = (ctx, on);
     }
@@ -128,7 +148,18 @@ impl Desktop {
 
     pub fn hide_window(&self) {
         #[cfg(windows)]
-        self.windows.hide();
+        {
+            self.windows.hide();
+            self.hidden.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Once per press of the quick-add shortcut: `Some(was_hidden)`, so the
+    /// window can go back to the tray after the card is added.
+    pub fn take_quick_add(&self) -> Option<bool> {
+        self.quick_add
+            .swap(false, Ordering::Relaxed)
+            .then(|| self.hidden.swap(false, Ordering::Relaxed))
     }
 }
 
@@ -212,6 +243,7 @@ mod windows {
             data_dir: &Path,
             pending: Arc<Mutex<Vec<Pending>>>,
             enabled: Arc<AtomicBool>,
+            quick_add: Arc<AtomicBool>,
         ) -> Self {
             let hwnd = cc
                 .window_handle()
@@ -229,6 +261,13 @@ mod windows {
                 .name("levha-reminders".into())
                 .spawn(move || notify_loop(app_id, pending, enabled))
                 .ok();
+            if let Some(hwnd) = hwnd {
+                let ctx = cc.egui_ctx.clone();
+                std::thread::Builder::new()
+                    .name("levha-hotkey".into())
+                    .spawn(move || hotkey_loop(hwnd, quick_add, ctx))
+                    .ok();
+            }
             Self { hwnd, tray: None }
         }
 
@@ -236,7 +275,14 @@ mod windows {
             self.tray.is_some() && self.hwnd.is_some()
         }
 
-        pub fn set_tray(&mut self, ctx: &egui::Context, on: bool, quit: Arc<AtomicBool>) {
+        pub fn set_tray(
+            &mut self,
+            ctx: &egui::Context,
+            on: bool,
+            quit: Arc<AtomicBool>,
+            quick_add: Arc<AtomicBool>,
+            hidden: Arc<AtomicBool>,
+        ) {
             // Rebuilt on every call so the menu follows the language.
             self.tray = None;
             if !on {
@@ -246,10 +292,11 @@ mod windows {
                 return;
             };
             let show = MenuItem::new(t().tray_show, true, None);
+            let add = MenuItem::new(t().quick_add, true, None);
             let exit = MenuItem::new(t().tray_quit, true, None);
             let menu = Menu::new();
             if menu
-                .append_items(&[&show, &PredefinedMenuItem::separator(), &exit])
+                .append_items(&[&show, &add, &PredefinedMenuItem::separator(), &exit])
                 .is_err()
             {
                 return;
@@ -264,15 +311,23 @@ mod windows {
                 .build()
                 .ok();
 
-            let (show_id, exit_id) = (show.id().clone(), exit.id().clone());
+            let (show_id, add_id, exit_id) =
+                (show.id().clone(), add.id().clone(), exit.id().clone());
             let menu_ctx = ctx.clone();
+            let menu_hidden = hidden.clone();
             // Replaces the handler of the menu built before, whose items had
             // other ids.
             let _ = MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
                 if event.id == exit_id {
                     quit.store(true, Ordering::Relaxed);
                 }
-                if event.id == show_id || event.id == exit_id {
+                if event.id == add_id {
+                    // Stays marked hidden, so it goes back after adding.
+                    quick_add.store(true, Ordering::Relaxed);
+                } else {
+                    menu_hidden.store(false, Ordering::Relaxed);
+                }
+                if event.id == show_id || event.id == add_id || event.id == exit_id {
                     show_window(hwnd);
                     menu_ctx.request_repaint();
                 }
@@ -288,6 +343,7 @@ mod windows {
                     } | TrayIconEvent::DoubleClick { .. }
                 );
                 if open {
+                    hidden.store(false, Ordering::Relaxed);
                     show_window(hwnd);
                     click_ctx.request_repaint();
                 }
@@ -299,6 +355,31 @@ mod windows {
                 // SAFETY: the handle is this program's own main window.
                 unsafe {
                     ShowWindow(hwnd as _, SW_HIDE);
+                }
+            }
+        }
+    }
+
+    /// Ctrl+Alt+Space from anywhere in Windows opens quick add. If another
+    /// program already owns the shortcut, it simply isn't there.
+    fn hotkey_loop(hwnd: isize, quick_add: Arc<AtomicBool>, ctx: egui::Context) {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey, VK_SPACE,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
+        // SAFETY: a thread-wide hotkey (no window), and this thread's own
+        // message queue, read until Levha exits.
+        unsafe {
+            let modifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
+            if RegisterHotKey(std::ptr::null_mut(), 1, modifiers, u32::from(VK_SPACE)) == 0 {
+                return;
+            }
+            let mut message: MSG = std::mem::zeroed();
+            while GetMessageW(&mut message, std::ptr::null_mut(), 0, 0) > 0 {
+                if message.message == WM_HOTKEY {
+                    quick_add.store(true, Ordering::Relaxed);
+                    show_window(hwnd);
+                    ctx.request_repaint();
                 }
             }
         }
