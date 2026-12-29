@@ -618,6 +618,29 @@ fn about(
                         .size(13.0)
                         .color(p.ink),
                 );
+                ui.horizontal(|ui| {
+                    if update.can_install() && ui.button(t().update_install).clicked() {
+                        update.install();
+                    }
+                    if ui.button(t().open_release_page).clicked() {
+                        crate::system::open_url(
+                            "https://github.com/kadirkosaner/levha/releases/latest",
+                        );
+                    }
+                });
+            }
+            crate::update::UpdateStatus::Installing(_) | crate::update::UpdateStatus::Installed => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new(t().update_installing).size(13.0).color(p.ink));
+                });
+            }
+            crate::update::UpdateStatus::InstallFailed(_) => {
+                ui.label(
+                    RichText::new(t().update_install_failed)
+                        .size(13.0)
+                        .color(p.danger),
+                );
                 if ui.button(t().open_release_page).clicked() {
                     crate::system::open_url(
                         "https://github.com/kadirkosaner/levha/releases/latest",

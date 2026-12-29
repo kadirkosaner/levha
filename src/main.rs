@@ -32,9 +32,13 @@ mod welcome;
 mod widgets;
 
 fn main() -> eframe::Result {
-    if desktop::already_running(&store::data_path()) {
+    // Started by an update: the old version is still closing, so wait
+    // for it rather than hand over to it.
+    let after_update = std::env::args().any(|arg| arg == update::AFTER_UPDATE);
+    if desktop::already_running(&store::data_path(), after_update) {
         return Ok(());
     }
+    update::remove_old_exe();
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([1280.0, 820.0])
         .with_min_inner_size([880.0, 620.0])

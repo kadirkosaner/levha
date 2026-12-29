@@ -93,7 +93,7 @@ The interface is quiet on purpose: color appears only when it means something. S
 - **Board**: list width.
 - **Hotkeys**: every keyboard shortcut.
 - **Files and backups**: the data folder, **Import from Trello…**, **Export board…**, **Restore from file…**, a "Back up now" button and the list of backups, each with **Restore**.
-- **About**: version and credits.
+- **About**: version and credits, and a check for a newer release. On Windows, **Update and restart** downloads it, checks its SHA-256 and restarts into it.
 
 ![Settings](docs/settings.png)
 

@@ -10,6 +10,7 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 - Trello import keeps the due time and the start date.
 - **Sync folder** (Settings → Files and backups): keep the board in a folder that OneDrive, Dropbox or Google Drive syncs, and pick the same folder on your other computers. Levha checks the file every few seconds and merges changes from another computer with this one's: what only one side changed is taken from that side, cards added on both stay, and where both changed the same thing this computer's version wins. "Conflicted copies" that sync apps leave beside the file are merged in and moved to the backups. Choosing a folder that already holds a board merges the two; **Stop syncing** brings the board back to this computer. Attachments move along.
 - A **New project** row at the foot of the project list in the sidebar, beside the small + next to Projects, so adding a project is easy to find.
+- **Update and restart** on Windows: when Settings → About finds a newer release, one click downloads its Levha.exe, checks it against the release's SHA-256, puts it in place of the running copy and restarts into it. The old copy is removed at the next start. If the folder can't be written to, the download page is still there.
 
 ## [1.9.0] - 2026-12-29
 

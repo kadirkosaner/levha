@@ -424,6 +424,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "No se pudo buscar actualizaciones.",
     check_for_updates: "Buscar ahora",
     open_release_page: "Abrir página de descarga",
+    update_install: "Actualizar y reiniciar",
+    update_installing: "Descargando la actualización… Levha se reinicia solo cuando esté lista.",
+    update_install_failed: "No se pudo instalar la actualización. Descárgala desde la página de la versión.",
 
     // Card templates (1.8)
     save_as_card_template: "Guardar como plantilla de tarjeta",

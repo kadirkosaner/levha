@@ -533,6 +533,10 @@ impl eframe::App for LevhaApp {
         self.reminders(&ctx);
 
         self.watch_save_file(&ctx);
+        self.update_check.poll();
+        if self.update_check.take_installed() {
+            self.restart_into_update();
+        }
         let now = ctx.input(|input| input.time);
         if self.dirty {
             // Opening another project is saved, but isn't an undo step.
