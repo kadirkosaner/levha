@@ -97,6 +97,7 @@ pub const FR: Strings = Strings {
     show_sidebar: "Afficher la barre latérale (Ctrl+B)",
 
     rename: "Renommer",
+    cannot_draw: "Levha n’a pas pu ouvrir sa fenêtre. Il lui faut un pilote graphique avec OpenGL 2.0 ou plus récent ; installer le dernier pilote de la carte graphique suffit en général. Tes cartes ne sont pas touchées.\n\nDétails : {}",
     item_deleted: "Élément supprimé.",
     cards_hidden: "Autres cartes : {}",
     add_on_day: "Ajouter une carte pour le : {}",

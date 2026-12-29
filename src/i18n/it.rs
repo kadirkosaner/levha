@@ -99,6 +99,7 @@ pub const IT: Strings = Strings {
     show_sidebar: "Mostra barra laterale (Ctrl+B)",
 
     rename: "Rinomina",
+    cannot_draw: "Levha non è riuscito ad aprire la finestra. Serve un driver grafico con OpenGL 2.0 o successivo; di solito basta installare il driver più recente della scheda grafica. Le tue schede non sono state toccate.\n\nDettagli: {}",
     item_deleted: "Voce eliminata.",
     cards_hidden: "Altre schede: {}",
     add_on_day: "Aggiungi scheda per: {}",

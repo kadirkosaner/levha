@@ -4,6 +4,12 @@
 
 Levha'daki önemli değişiklikler. Türkçe notlar 2.2.0 ile başlar; önceki sürümler [İngilizce listede](CHANGELOG.md).
 
+## [2.2.3] - 2026-12-29
+
+### Düzeltildi
+- Windows'ta arayüz Korece değilken Korece yazılar kutucuk olarak görünüyordu; ilk açılıştaki dil listesinde de öyleydi.
+- Ekran kartı sürücüsü eksik ya da çok eski olan bilgisayarda Levha hiçbir şey söylemeden kapanıyordu. Artık sorunu ve genelde işe yarayan çözümü söylüyor.
+
 ## [2.2.2] - 2026-12-29
 
 ### Düzeltildi

@@ -86,6 +86,7 @@ pub const PL: Strings = Strings {
     show_sidebar: "Pokaż pasek boczny (Ctrl+B)",
 
     rename: "Zmień nazwę",
+    cannot_draw: "Levha nie może otworzyć okna. Potrzebuje sterownika graficznego z OpenGL 2.0 lub nowszym; zwykle pomaga instalacja najnowszego sterownika karty graficznej. Twoje karty są nienaruszone.\n\nSzczegóły: {}",
     item_deleted: "Pozycja usunięta.",
     cards_hidden: "Pozostałe karty: {}",
     add_on_day: "Dodaj kartę na dzień: {}",

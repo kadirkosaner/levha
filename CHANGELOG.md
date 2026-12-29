@@ -4,6 +4,12 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [2.2.3] - 2026-12-29
+
+### Fixed
+- Korean text showed as boxes on Windows unless the interface was in Korean, also in the list of languages at the first start.
+- On a computer whose graphics driver is missing or too old, Levha closed without a word. It now says what is wrong and what usually helps.
+
 ## [2.2.2] - 2026-12-29
 
 ### Fixed

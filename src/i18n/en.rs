@@ -77,6 +77,7 @@ pub const EN: Strings = Strings {
     show_sidebar: "Show sidebar (Ctrl+B)",
 
     rename: "Rename",
+    cannot_draw: "Levha couldn't open its window. It needs a graphics driver with OpenGL 2.0 or later; installing the latest driver for the graphics card usually helps. Your cards are not affected.\n\nDetails: {}",
     item_deleted: "Item deleted.",
     cards_hidden: "{} more cards",
     add_on_day: "Add a card for {}",
