@@ -199,6 +199,7 @@ pub const FR: Strings = Strings {
         ),
         ("Ctrl + Click", "Sélectionner des cartes une par une"),
         ("Shift + Click", "Sélectionner une plage de cartes"),
+        ("Ctrl + Alt + Space", "Ajout rapide, de n’importe où dans Windows"),
         ("Esc", "Fermer une fenêtre, un menu ou la sélection"),
     ],
     shortcuts_note: "Les raccourcis à une touche ne fonctionnent pas quand un champ de texte est actif.",
@@ -354,6 +355,10 @@ pub const FR: Strings = Strings {
     tray_desc: "Quand vous fermez la fenêtre, Levha reste dans la zone de notification pour que les rappels continuent d’arriver. Quittez-le depuis son icône.",
     tray_show: "Afficher Levha",
     tray_quit: "Quitter Levha",
+    quick_add: "Ajout rapide",
+    quick_add_hint: "Ctrl+Alt+Espace ouvre ceci de n’importe où dans Windows, même quand Levha attend dans la zone de notification.",
+    quick_add_placeholder: "Que faut-il faire ?",
+    quick_added: "Ajoutée à {}.",
     notifications_title: "Notifications de rappel",
     notifications_desc: "Affiche une notification système quand un rappel se déclenche.",
     reminder_options: [

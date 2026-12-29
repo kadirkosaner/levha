@@ -201,6 +201,7 @@ pub const IT: Strings = Strings {
         ),
         ("Ctrl + Click", "Seleziona le schede una alla volta"),
         ("Shift + Click", "Seleziona un intervallo di schede"),
+        ("Ctrl + Alt + Space", "Aggiunta rapida, da qualsiasi punto di Windows"),
         ("Esc", "Chiudi una finestra, un menu o la selezione"),
     ],
     shortcuts_note: "Le scorciatoie a tasto singolo non funzionano mentre un campo di testo è attivo.",
@@ -356,6 +357,10 @@ pub const IT: Strings = Strings {
     tray_desc: "Chiudendo la finestra, Levha resta nell'area di notifica e i promemoria continuano ad arrivare. Per uscire, usa la sua icona.",
     tray_show: "Mostra Levha",
     tray_quit: "Esci da Levha",
+    quick_add: "Aggiunta rapida",
+    quick_add_hint: "Ctrl+Alt+Spazio apre questa finestra da qualsiasi punto di Windows, anche con Levha nell’area di notifica.",
+    quick_add_placeholder: "Cosa c’è da fare?",
+    quick_added: "Aggiunta a {}.",
     notifications_title: "Notifiche dei promemoria",
     notifications_desc: "Mostra una notifica di sistema quando scatta un promemoria.",
     reminder_options: [
