@@ -34,6 +34,11 @@ impl History {
         self.redo.clear();
     }
 
+    /// The next change starts a new step, however soon it comes.
+    pub fn split(&mut self) {
+        self.last_record = f64::NEG_INFINITY;
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }

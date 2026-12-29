@@ -56,7 +56,7 @@ impl ThemeId {
                 field: rgb(255, 255, 255),
                 ink: rgb(24, 24, 27),
                 text_secondary: rgb(95, 95, 104),
-                text_tertiary: rgb(154, 154, 162),
+                text_tertiary: rgb(122, 122, 130),
                 line: rgb(228, 228, 231),
                 line_strong: rgb(209, 209, 214),
                 accent: rgb(24, 24, 27),
@@ -88,7 +88,7 @@ impl ThemeId {
                 field: rgb(255, 255, 255),
                 ink: rgb(28, 26, 23),
                 text_secondary: rgb(102, 97, 90),
-                text_tertiary: rgb(156, 151, 143),
+                text_tertiary: rgb(126, 120, 111),
                 line: rgb(230, 226, 218),
                 line_strong: rgb(211, 206, 196),
                 accent: rgb(28, 26, 23),
@@ -120,7 +120,7 @@ impl ThemeId {
                 field: rgb(18, 18, 20),
                 ink: rgb(237, 237, 239),
                 text_secondary: rgb(161, 161, 170),
-                text_tertiary: rgb(107, 107, 116),
+                text_tertiary: rgb(131, 131, 141),
                 line: rgb(42, 42, 46),
                 line_strong: rgb(58, 58, 64),
                 accent: rgb(237, 237, 239),
@@ -152,7 +152,7 @@ impl ThemeId {
                 field: rgb(24, 23, 21),
                 ink: rgb(236, 234, 230),
                 text_secondary: rgb(168, 163, 155),
-                text_tertiary: rgb(119, 114, 107),
+                text_tertiary: rgb(142, 137, 129),
                 line: rgb(48, 46, 42),
                 line_strong: rgb(64, 61, 56),
                 accent: rgb(236, 234, 230),
@@ -253,7 +253,8 @@ impl Palette {
                 visuals.widgets.noninteractive.bg_fill = self.board;
                 visuals.widgets.noninteractive.fg_stroke.color = self.ink;
                 visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, self.line);
-                visuals.widgets.inactive.bg_fill = self.chip;
+                // Unticked boxes and radio buttons.
+                visuals.widgets.inactive.bg_fill = mix(self.chip, self.ink, 0.14);
                 visuals.widgets.inactive.weak_bg_fill = self.chip;
                 visuals.widgets.inactive.fg_stroke.color = self.ink;
                 visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, self.line_strong);
@@ -268,7 +269,7 @@ impl Palette {
                 visuals.widgets.open.weak_bg_fill = mix(self.chip, self.ink, 0.10);
                 visuals.widgets.open.fg_stroke.color = self.ink;
                 visuals.selection.bg_fill = self.focus.gamma_multiply(0.35);
-                visuals.selection.stroke = Stroke::new(1.0, self.focus);
+                visuals.selection.stroke = Stroke::new(1.0, self.ink);
                 visuals.hyperlink_color = self.ink;
                 visuals.window_corner_radius = CornerRadius::same(12);
                 visuals.menu_corner_radius = CornerRadius::same(10);
