@@ -2,9 +2,12 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [1.9.1] - Unreleased
+## [2.0.0] - Unreleased
 
 ### Added
+- **Time on the due date**: tick **Time** in the date popup and pick the hour and minute. It shows beside the date on the card, in the card window, in the table and on the calendar, where timed cards come first on their day. A new reminder starts at that time.
+- **Start date**: the date popup has a **Start date** tab. A card with one shows its span, e.g. "Dec 28 – Dec 30", and appears on every day in between on the calendar, lighter before its due day. Moving the card on the calendar keeps its length, and a repeating card brings its start along.
+- Trello import keeps the due time and the start date.
 - A **New project** row at the foot of the project list in the sidebar, beside the small + next to Projects, so adding a project is easy to find.
 
 ## [1.9.0] - 2026-12-29

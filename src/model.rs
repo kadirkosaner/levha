@@ -33,6 +33,37 @@ pub struct CheckItem {
     pub done: bool,
 }
 
+/// A time of day on a due date, in local time.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TimeOfDay {
+    pub hour: u8,
+    pub minute: u8,
+}
+
+impl Default for TimeOfDay {
+    fn default() -> Self {
+        Self { hour: 9, minute: 0 }
+    }
+}
+
+impl TimeOfDay {
+    pub fn new(hour: u8, minute: u8) -> Self {
+        Self { hour, minute }.clean()
+    }
+
+    fn clean(self) -> Self {
+        Self {
+            hour: self.hour.min(23),
+            minute: self.minute.min(59),
+        }
+    }
+
+    /// "09:05"; Levha shows times on the 24-hour clock in every language.
+    pub fn label(self) -> String {
+        format!("{:02}:{:02}", self.hour, self.minute)
+    }
+}
+
 /// "Remind me N days before the due date, at this time", in local time.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Reminder {
@@ -171,6 +202,13 @@ pub struct Card {
     pub due: Option<NaiveDate>,
     #[serde(default)]
     pub due_done: bool,
+    /// The time on the due date; without one the card is due that whole day.
+    #[serde(default)]
+    pub due_time: Option<TimeOfDay>,
+    /// When work on the card begins: on or before the due date, and only
+    /// with one. The calendar shows the card on every day in between.
+    #[serde(default)]
+    pub start: Option<NaiveDate>,
     #[serde(default)]
     pub checklist: Vec<CheckItem>,
     /// The list an archived card came from, so it can go back there.
@@ -215,6 +253,8 @@ impl Card {
             cover: None,
             due: None,
             due_done: false,
+            due_time: None,
+            start: None,
             checklist: Vec::new(),
             archived_from: None,
             attachments: Vec::new(),
@@ -260,6 +300,36 @@ impl Card {
         }
         let done = self.checklist.iter().filter(|item| item.done).count();
         Some((done, self.checklist.len()))
+    }
+
+    /// Due date and time for sorting: a card without a time sorts after
+    /// the timed cards of its day.
+    pub fn due_key(&self) -> Option<(NaiveDate, TimeOfDay)> {
+        Some((
+            self.due?,
+            self.due_time.unwrap_or(TimeOfDay {
+                hour: 24,
+                minute: 0,
+            }),
+        ))
+    }
+
+    /// Keeps the start, time, reminder and repeat only where they make
+    /// sense: all of them need a due date, and the start can't be after it.
+    fn tidy_schedule(&mut self) {
+        self.due_done &= self.due.is_some();
+        self.due_time = self
+            .due_time
+            .filter(|_| self.due.is_some())
+            .map(TimeOfDay::clean);
+        self.start = self
+            .start
+            .filter(|start| self.due.is_some_and(|due| *start <= due));
+        self.remind = self
+            .remind
+            .filter(|_| self.due.is_some())
+            .map(Reminder::clean);
+        self.repeat = self.repeat.filter(|_| self.due.is_some());
     }
 
     pub fn due_state(&self, today: NaiveDate) -> Option<DueState> {
@@ -622,7 +692,7 @@ impl Board {
             .filter(|id| seen.insert(*id))
             .collect();
         card.cover = card.cover.filter(|color| *color < COLOR_COUNT);
-        card.due_done &= card.due.is_some();
+        card.tidy_schedule();
         card.checklist = clean_checklist(&card.checklist);
         let mut comments = std::mem::take(&mut card.comments);
         comments.retain(|comment| !comment.text.trim().is_empty());
@@ -995,13 +1065,13 @@ impl Board {
         }
         next.cover = draft.cover.filter(|color| *color < COLOR_COUNT);
         next.due = draft.due;
-        next.due_done = draft.due.is_some() && draft.due_done;
+        next.due_done = draft.due_done;
+        next.due_time = draft.due_time;
+        next.start = draft.start;
         next.checklist = clean_checklist(&draft.checklist);
-        next.remind = draft
-            .remind
-            .filter(|_| next.due.is_some())
-            .map(Reminder::clean);
-        next.repeat = draft.repeat.filter(|_| next.due.is_some());
+        next.remind = draft.remind;
+        next.repeat = draft.repeat;
+        next.tidy_schedule();
         if next.due != card.due || next.remind != card.remind {
             next.snoozed_until = None;
         }
@@ -1014,7 +1084,10 @@ impl Board {
         let follow_up = if completed {
             next.repeat.take().zip(next.due).map(|(repeat, due)| {
                 let mut copy = next.clone();
-                copy.due = Some(repeat.next(due));
+                let next_due = repeat.next(due);
+                copy.due = Some(next_due);
+                // The start moves along with the due date.
+                copy.start = next.start.map(|start| start + (next_due - due));
                 copy.due_done = false;
                 copy.repeat = Some(repeat);
                 copy.reminded = None;
@@ -1108,13 +1181,13 @@ impl Board {
         if card.due == due {
             return false;
         }
+        // Moving a card on the calendar keeps how long it runs.
+        if let (Some(old), Some(new), Some(start)) = (card.due, due, card.start) {
+            card.start = Some(start + (new - old));
+        }
         card.due = due;
         card.snoozed_until = None;
-        if due.is_none() {
-            card.due_done = false;
-            card.remind = None;
-            card.repeat = None;
-        }
+        card.tidy_schedule();
         true
     }
 
@@ -1730,7 +1803,6 @@ pub fn normalize(mut board: Board) -> Board {
             card.labels
                 .retain(|id| label_ids.contains(id) && seen.insert(*id));
             card.cover = card.cover.filter(|color| *color < COLOR_COUNT);
-            card.due_done &= card.due.is_some();
             card.checklist = clean_checklist(&card.checklist);
             card.comments
                 .retain(|comment| !comment.text.trim().is_empty());
@@ -1739,11 +1811,7 @@ pub fn normalize(mut board: Board) -> Board {
             if card.cover_attachment().is_none() {
                 card.cover_image = None;
             }
-            card.remind = card
-                .remind
-                .filter(|_| card.due.is_some())
-                .map(Reminder::clean);
-            card.repeat = card.repeat.filter(|_| card.due.is_some());
+            card.tidy_schedule();
         }
     }
     board.projects.retain(|id, project| {
@@ -1886,6 +1954,26 @@ pub fn date_of(unix: i64) -> NaiveDate {
 /// is not this year.
 pub fn format_day(date: NaiveDate, today: NaiveDate) -> String {
     crate::i18n::format_day_in(crate::i18n::current(), date, today)
+}
+
+/// A card's dates in a line: "Dec 28 – Dec 30 14:00", or with `long` the
+/// full due date, "December 30, 2026 14:00". Empty without a due date.
+pub fn schedule_text(card: &Card, today: NaiveDate, long: bool) -> String {
+    let Some(due) = card.due else {
+        return String::new();
+    };
+    let mut text = if long {
+        format_long(due)
+    } else {
+        format_day(due, today)
+    };
+    if let Some(time) = card.due_time {
+        text = format!("{text} {}", time.label());
+    }
+    if let Some(start) = card.start.filter(|start| *start < due) {
+        text = format!("{} – {text}", format_day(start, today));
+    }
+    text
 }
 
 /// "20 Kasım 2026" / "November 20, 2026" in the interface language.
@@ -2489,5 +2577,82 @@ mod tests {
                 .any(|label| label.name == label_name && card.labels.contains(&label.id))
         );
         assert!(board.remove_card_template(0));
+    }
+
+    #[test]
+    fn start_and_time_need_a_due_date_and_follow_it() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let card_id = board.add_card(id, todo, "Launch", "", 0).unwrap();
+        let day = |d| NaiveDate::from_ymd_opt(2026, 12, d).unwrap();
+
+        // Without a due date, a start and a time are dropped.
+        let mut draft = board.card(id, card_id).unwrap().clone();
+        draft.start = Some(day(1));
+        draft.due_time = Some(TimeOfDay::new(14, 30));
+        board.save_card(id, &draft);
+        let card = board.card(id, card_id).unwrap();
+        assert_eq!((card.start, card.due_time), (None, None));
+
+        // A start after the due date is dropped too.
+        draft.due = Some(day(10));
+        draft.start = Some(day(12));
+        board.save_card(id, &draft);
+        assert_eq!(board.card(id, card_id).unwrap().start, None);
+
+        draft.start = Some(day(8));
+        board.save_card(id, &draft);
+        let card = board.card(id, card_id).unwrap();
+        assert_eq!(
+            (card.start, card.due_time),
+            (Some(day(8)), Some(TimeOfDay::new(14, 30)))
+        );
+
+        // Moving it on the calendar keeps its length.
+        assert!(board.set_due(id, card_id, Some(day(20))));
+        assert_eq!(board.card(id, card_id).unwrap().start, Some(day(18)));
+        // Clearing the date clears the rest.
+        assert!(board.set_due(id, card_id, None));
+        let card = board.card(id, card_id).unwrap();
+        assert_eq!((card.start, card.due_time), (None, None));
+    }
+
+    #[test]
+    fn a_repeating_card_brings_its_start_and_time_along() {
+        let mut board = Board::empty();
+        let id = board.add_project("Home");
+        let todo = board.projects[&id].column_order[0];
+        let card_id = board.add_card(id, todo, "Bins", "", 0).unwrap();
+        let mut draft = board.card(id, card_id).unwrap().clone();
+        draft.due = NaiveDate::from_ymd_opt(2026, 12, 10);
+        draft.start = NaiveDate::from_ymd_opt(2026, 12, 9);
+        draft.due_time = Some(TimeOfDay::new(7, 0));
+        draft.repeat = Some(Repeat::Weekly);
+        board.save_card(id, &draft);
+        draft.due_done = true;
+        board.save_card(id, &draft);
+        let next = board.projects[&id]
+            .cards
+            .values()
+            .find(|card| !card.due_done)
+            .expect("the next one");
+        assert_eq!(next.due, NaiveDate::from_ymd_opt(2026, 12, 17));
+        assert_eq!(next.start, NaiveDate::from_ymd_opt(2026, 12, 16));
+        assert_eq!(next.due_time, Some(TimeOfDay::new(7, 0)));
+    }
+
+    #[test]
+    fn timed_cards_sort_before_untimed_ones_on_their_day() {
+        let mut a = Card::imported("a".into(), String::new(), 0);
+        let mut b = a.clone();
+        a.due = NaiveDate::from_ymd_opt(2026, 12, 10);
+        b.due = a.due;
+        b.due_time = Some(TimeOfDay::new(23, 59));
+        assert!(b.due_key() < a.due_key());
+        let today = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        b.start = NaiveDate::from_ymd_opt(2026, 12, 8);
+        crate::i18n::set(crate::i18n::Lang::En);
+        assert_eq!(schedule_text(&b, today, false), "Dec 8 – Dec 10 23:59");
     }
 }

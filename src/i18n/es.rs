@@ -233,6 +233,10 @@ pub const ES: Strings = Strings {
     label_delete_hint: "La etiqueta se quita de todas las tarjetas",
     one_week: "1 semana",
     remove_date: "Quitar fecha",
+    due_time: "Hora",
+    start_date: "Inicio",
+    due_tab: "Vencimiento",
+    remove_start: "Quitar inicio",
     cover_color: "Color de portada",
     remove_cover: "Quitar portada",
 

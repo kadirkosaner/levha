@@ -239,6 +239,10 @@ pub const RU: Strings = Strings {
     label_delete_hint: "Метка будет снята со всех карточек",
     one_week: "Через неделю",
     remove_date: "Убрать дату",
+    due_time: "Время",
+    start_date: "Начало",
+    due_tab: "Срок",
+    remove_start: "Убрать начало",
     cover_color: "Цвет обложки",
     remove_cover: "Убрать обложку",
 
