@@ -175,7 +175,7 @@ pub const DE: Strings = Strings {
     add_list: "Liste hinzufügen",
 
     today_empty: "Heute ist nichts fällig.",
-    today_empty_hint: "Hier erscheinen Karten, die überfällig sind oder heute bzw. morgen fällig werden.",
+    today_empty_hint: "Hier erscheinen Karten, die überfällig sind oder in den nächsten sieben Tagen fällig werden.",
 
     new_project_hint: "Beginnt mit drei Listen: Zu erledigen, In Arbeit, Erledigt.",
     project_name: "Projektname",

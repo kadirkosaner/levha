@@ -1,6 +1,16 @@
 # Changelog
 
+**English** · [Türkçe](CHANGELOG.tr.md)
+
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
+
+## [2.2.2] - 2026-12-29
+
+### Fixed
+- The empty Today view says it shows the next seven days, not only today and tomorrow.
+
+### Added
+- The README, the changelog and the release notes are in Turkish as well as English.
 
 ## [2.2.1] - 2026-12-29
 

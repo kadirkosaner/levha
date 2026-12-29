@@ -183,7 +183,7 @@ pub const PL: Strings = Strings {
     add_list: "Dodaj listę",
 
     today_empty: "Nic na dziś.",
-    today_empty_hint: "Tutaj pojawiają się karty zaległe oraz z terminem na dziś lub jutro.",
+    today_empty_hint: "Tutaj pojawiają się karty zaległe oraz z terminem w ciągu najbliższych siedmiu dni.",
 
     new_project_hint: "Na start trzy listy: Do zrobienia, W toku, Gotowe.",
     project_name: "Nazwa projektu",
