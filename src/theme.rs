@@ -241,7 +241,7 @@ impl Palette {
                 visuals.extreme_bg_color = self.field;
                 visuals.text_edit_bg_color = Some(self.field);
                 visuals.faint_bg_color = self.column;
-                visuals.code_bg_color = self.column;
+                visuals.code.bg_color = self.column;
                 visuals.override_text_color = None;
                 visuals.widgets.noninteractive.bg_fill = self.board;
                 visuals.widgets.noninteractive.fg_stroke.color = self.ink;
