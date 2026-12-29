@@ -11,45 +11,82 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
+mod az;
+mod bg;
+mod ca;
 mod cs;
+mod da;
 mod de;
+mod el;
 mod en;
 mod es;
+mod et;
+mod fi;
 mod fr;
+mod hr;
+mod hu;
 mod id;
 mod it;
 mod ja;
+mod kk;
 mod ko;
+mod lt;
+mod lv;
+mod nb;
 mod nl;
 mod pl;
 mod pt;
+mod ro;
 mod ru;
+mod sk;
+mod sl;
+mod sr;
 mod sv;
 mod tr;
 mod uk;
 mod vi;
 mod zh;
+mod zh_hant;
 
+pub use az::AZ;
+pub use bg::BG;
+pub use ca::CA;
 pub use cs::CS;
+pub use da::DA;
 pub use de::DE;
+pub use el::EL;
 pub use en::EN;
 pub use es::ES;
+pub use et::ET;
+pub use fi::FI;
 pub use fr::FR;
+pub use hr::HR;
+pub use hu::HU;
 pub use id::ID;
 pub use it::IT;
 pub use ja::JA;
+pub use kk::KK;
 pub use ko::KO;
+pub use lt::LT;
+pub use lv::LV;
+pub use nb::NB;
 pub use nl::NL;
 pub use pl::PL;
 pub use pt::PT;
+pub use ro::RO;
 pub use ru::RU;
+pub use sk::SK;
+pub use sl::SL;
+pub use sr::SR;
 pub use sv::SV;
 pub use tr::TR;
 pub use uk::UK;
 pub use vi::VI;
 pub use zh::ZH;
+pub use zh_hant::ZH_HANT;
 
-/// Interface languages. The order here is the order in the picker, and each
+/// Interface languages, the first two apart from the rest, which go by their own
+/// names. The order here is the order in the picker, and each
 /// variant's position is how it is kept in `CURRENT`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -57,45 +94,83 @@ pub enum Lang {
     #[default]
     Tr,
     En,
+    Az,
+    Id,
+    Ca,
+    Cs,
+    Da,
     De,
+    Et,
     Es,
     Fr,
+    Hr,
     It,
+    Lv,
+    Lt,
+    Hu,
+    Nl,
+    Nb,
+    Pl,
     /// Brazilian Portuguese.
     Pt,
-    Ru,
-    Pl,
-    Uk,
-    Cs,
-    Nl,
+    Ro,
+    Sk,
+    Sl,
+    /// Serbian in Latin letters.
+    Sr,
+    Fi,
     Sv,
-    Id,
     Vi,
+    El,
+    Bg,
+    Kk,
+    Ru,
+    Uk,
     Ja,
     /// Simplified Chinese.
     Zh,
+    /// Traditional Chinese.
+    ZhHant,
     Ko,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 18] = [
+    pub const ALL: [Lang; 36] = [
         Lang::Tr,
         Lang::En,
+        Lang::Az,
+        Lang::Id,
+        Lang::Ca,
+        Lang::Cs,
+        Lang::Da,
         Lang::De,
+        Lang::Et,
         Lang::Es,
         Lang::Fr,
+        Lang::Hr,
         Lang::It,
-        Lang::Pt,
-        Lang::Ru,
-        Lang::Pl,
-        Lang::Uk,
-        Lang::Cs,
+        Lang::Lv,
+        Lang::Lt,
+        Lang::Hu,
         Lang::Nl,
+        Lang::Nb,
+        Lang::Pl,
+        Lang::Pt,
+        Lang::Ro,
+        Lang::Sk,
+        Lang::Sl,
+        Lang::Sr,
+        Lang::Fi,
         Lang::Sv,
-        Lang::Id,
         Lang::Vi,
+        Lang::El,
+        Lang::Bg,
+        Lang::Kk,
+        Lang::Ru,
+        Lang::Uk,
         Lang::Ja,
         Lang::Zh,
+        Lang::ZhHant,
         Lang::Ko,
     ];
 
@@ -104,21 +179,39 @@ impl Lang {
         match self {
             Lang::Tr => "Türkçe",
             Lang::En => "English",
+            Lang::Az => "Azərbaycanca",
+            Lang::Id => "Bahasa Indonesia",
+            Lang::Ca => "Català",
+            Lang::Cs => "Čeština",
+            Lang::Da => "Dansk",
             Lang::De => "Deutsch",
+            Lang::Et => "Eesti",
             Lang::Es => "Español",
             Lang::Fr => "Français",
+            Lang::Hr => "Hrvatski",
             Lang::It => "Italiano",
-            Lang::Pt => "Português (Brasil)",
-            Lang::Ru => "Русский",
-            Lang::Pl => "Polski",
-            Lang::Uk => "Українська",
-            Lang::Cs => "Čeština",
+            Lang::Lv => "Latviešu",
+            Lang::Lt => "Lietuvių",
+            Lang::Hu => "Magyar",
             Lang::Nl => "Nederlands",
+            Lang::Nb => "Norsk (bokmål)",
+            Lang::Pl => "Polski",
+            Lang::Pt => "Português (Brasil)",
+            Lang::Ro => "Română",
+            Lang::Sk => "Slovenčina",
+            Lang::Sl => "Slovenščina",
+            Lang::Sr => "Srpski",
+            Lang::Fi => "Suomi",
             Lang::Sv => "Svenska",
-            Lang::Id => "Bahasa Indonesia",
             Lang::Vi => "Tiếng Việt",
+            Lang::El => "Ελληνικά",
+            Lang::Bg => "Български",
+            Lang::Kk => "Қазақша",
+            Lang::Ru => "Русский",
+            Lang::Uk => "Українська",
             Lang::Ja => "日本語",
             Lang::Zh => "简体中文",
+            Lang::ZhHant => "繁體中文",
             Lang::Ko => "한국어",
         }
     }
@@ -127,28 +220,64 @@ impl Lang {
         match self {
             Lang::Tr => &TR,
             Lang::En => &EN,
+            Lang::Az => &AZ,
+            Lang::Id => &ID,
+            Lang::Ca => &CA,
+            Lang::Cs => &CS,
+            Lang::Da => &DA,
             Lang::De => &DE,
+            Lang::Et => &ET,
             Lang::Es => &ES,
             Lang::Fr => &FR,
+            Lang::Hr => &HR,
             Lang::It => &IT,
-            Lang::Pt => &PT,
-            Lang::Ru => &RU,
-            Lang::Pl => &PL,
-            Lang::Uk => &UK,
-            Lang::Cs => &CS,
+            Lang::Lv => &LV,
+            Lang::Lt => &LT,
+            Lang::Hu => &HU,
             Lang::Nl => &NL,
+            Lang::Nb => &NB,
+            Lang::Pl => &PL,
+            Lang::Pt => &PT,
+            Lang::Ro => &RO,
+            Lang::Sk => &SK,
+            Lang::Sl => &SL,
+            Lang::Sr => &SR,
+            Lang::Fi => &FI,
             Lang::Sv => &SV,
-            Lang::Id => &ID,
             Lang::Vi => &VI,
+            Lang::El => &EL,
+            Lang::Bg => &BG,
+            Lang::Kk => &KK,
+            Lang::Ru => &RU,
+            Lang::Uk => &UK,
             Lang::Ja => &JA,
             Lang::Zh => &ZH,
+            Lang::ZhHant => &ZH_HANT,
             Lang::Ko => &KO,
         }
     }
 
     /// Chinese, Japanese and Korean need a system font; see `app::install_fonts`.
     pub fn is_cjk(self) -> bool {
-        matches!(self, Lang::Ja | Lang::Zh | Lang::Ko)
+        matches!(self, Lang::Ja | Lang::Zh | Lang::ZhHant | Lang::Ko)
+    }
+
+    /// Whether a date puts a full stop after the day, as in "20. November".
+    fn dots_the_day(self) -> bool {
+        matches!(
+            self,
+            Lang::Cs
+                | Lang::Da
+                | Lang::De
+                | Lang::Et
+                | Lang::Fi
+                | Lang::Hr
+                | Lang::Lv
+                | Lang::Nb
+                | Lang::Sk
+                | Lang::Sl
+                | Lang::Sr
+        )
     }
 
     /// The computer's language when Levha speaks it, English otherwise.
@@ -163,22 +292,47 @@ impl Lang {
             .next()
             .unwrap_or_default()
             .to_ascii_lowercase();
+        let traditional = locale.split(['-', '_', '.']).any(|part| {
+            matches!(
+                part.to_ascii_lowercase().as_str(),
+                "hant" | "tw" | "hk" | "mo"
+            )
+        });
         match code.as_str() {
             "tr" => Lang::Tr,
+            "az" => Lang::Az,
+            "id" => Lang::Id,
+            "ca" => Lang::Ca,
+            "cs" => Lang::Cs,
+            "da" => Lang::Da,
             "de" => Lang::De,
+            "et" => Lang::Et,
             "es" => Lang::Es,
             "fr" => Lang::Fr,
+            "hr" => Lang::Hr,
             "it" => Lang::It,
-            "pt" => Lang::Pt,
-            "ru" => Lang::Ru,
-            "pl" => Lang::Pl,
-            "uk" => Lang::Uk,
-            "cs" => Lang::Cs,
+            "lv" => Lang::Lv,
+            "lt" => Lang::Lt,
+            "hu" => Lang::Hu,
             "nl" => Lang::Nl,
+            "nb" | "no" | "nn" => Lang::Nb,
+            "pl" => Lang::Pl,
+            "pt" => Lang::Pt,
+            "ro" => Lang::Ro,
+            "sk" => Lang::Sk,
+            "sl" => Lang::Sl,
+            "sr" => Lang::Sr,
+            "fi" => Lang::Fi,
             "sv" => Lang::Sv,
-            "id" => Lang::Id,
             "vi" => Lang::Vi,
+            "el" => Lang::El,
+            "bg" => Lang::Bg,
+            "kk" => Lang::Kk,
+            "ru" => Lang::Ru,
+            "uk" => Lang::Uk,
             "ja" => Lang::Ja,
+            // Taiwan, Hong Kong and Macau write the traditional characters.
+            "zh" if traditional => Lang::ZhHant,
             "zh" => Lang::Zh,
             "ko" => Lang::Ko,
             _ => Lang::En,
@@ -221,15 +375,30 @@ pub fn fill(template: &str, args: &[&dyn Display]) -> String {
     out
 }
 
-/// Upper case by the language's rules: Turkish turns i into İ, not I.
+/// Upper case by the language's rules: Turkish and Azerbaijani turn i into İ,
+/// not I, and Greek capitals carry no accents.
 pub fn upper(text: &str) -> String {
     match current() {
-        Lang::Tr => text
+        Lang::Tr | Lang::Az => text
             .chars()
             .flat_map(|c| match c {
                 'i' => vec!['İ'],
                 'ı' => vec!['I'],
                 _ => c.to_uppercase().collect(),
+            })
+            .collect(),
+        Lang::El => text
+            .to_uppercase()
+            .chars()
+            .map(|c| match c {
+                'Ά' => 'Α',
+                'Έ' => 'Ε',
+                'Ή' => 'Η',
+                'Ί' => 'Ι',
+                'Ό' => 'Ο',
+                'Ύ' => 'Υ',
+                'Ώ' => 'Ω',
+                _ => c,
             })
             .collect(),
         _ => text.to_uppercase(),
@@ -245,10 +414,14 @@ pub fn format_day_in(lang: Lang, date: NaiveDate, today: NaiveDate) -> String {
     match (lang, same_year) {
         (Lang::En, true) => format!("{month} {day}"),
         (Lang::En, false) => format!("{month} {day}, {year}"),
-        (Lang::De | Lang::Cs, true) => format!("{day}. {month}"),
-        (Lang::De | Lang::Cs, false) => format!("{day}. {month} {year}"),
-        (Lang::Ja | Lang::Zh, true) => format!("{month}{day}日"),
-        (Lang::Ja | Lang::Zh, false) => format!("{year}年{month}{day}日"),
+        (lang, true) if lang.dots_the_day() => format!("{day}. {month}"),
+        (lang, false) if lang.dots_the_day() => format!("{day}. {month} {year}"),
+        (Lang::Hu, true) => format!("{month} {day}."),
+        (Lang::Hu, false) => format!("{year}. {month} {day}."),
+        (Lang::Lt, true) => format!("{month} {day} d."),
+        (Lang::Lt, false) => format!("{year} m. {month} {day} d."),
+        (Lang::Ja | Lang::Zh | Lang::ZhHant, true) => format!("{month}{day}日"),
+        (Lang::Ja | Lang::Zh | Lang::ZhHant, false) => format!("{year}年{month}{day}日"),
         (Lang::Ko, true) => format!("{month} {day}일"),
         (Lang::Ko, false) => format!("{year}년 {month} {day}일"),
         (_, true) => format!("{day} {month}"),
@@ -261,9 +434,11 @@ pub fn format_month_in(lang: Lang, date: NaiveDate) -> String {
     let month = lang.strings().months[date.month0() as usize];
     let year = date.year();
     match lang {
-        Lang::Ja | Lang::Zh => format!("{year}年 {month}"),
+        Lang::Ja | Lang::Zh | Lang::ZhHant => format!("{year}年 {month}"),
         Lang::Ko => format!("{year}년 {month}"),
         Lang::Vi => format!("{month}, {year}"),
+        Lang::Hu => format!("{year}. {month}"),
+        Lang::Lt => format!("{year} m. {month}"),
         _ => format!("{month} {year}"),
     }
 }
@@ -274,20 +449,20 @@ pub fn format_long_in(lang: Lang, date: NaiveDate) -> String {
     let (day, year) = (date.day(), date.year());
     match lang {
         Lang::En => format!("{month} {day}, {year}"),
-        Lang::De | Lang::Cs => format!("{day}. {month} {year}"),
+        Lang::Hr | Lang::Sr => format!("{day}. {month} {year}."),
+        Lang::Lv => format!("{year}. gada {day}. {month}"),
+        lang if lang.dots_the_day() => format!("{day}. {month} {year}"),
         Lang::Es | Lang::Pt => format!("{day} de {month} de {year}"),
-        Lang::Ja | Lang::Zh => format!("{year}年{month}{day}日"),
-        Lang::Ko => format!("{year}년 {month} {day}일"),
+        // The month brings its own "de" or "d’".
+        Lang::Ca => format!("{day} {month} de {year}"),
+        Lang::Bg => format!("{day} {month} {year} г."),
+        Lang::Kk => format!("{year} ж. {day} {month}"),
+        Lang::Hu => format!("{year}. {month} {day}."),
+        Lang::Lt => format!("{year} m. {month} {day} d."),
         Lang::Vi => format!("{day} {month}, {year}"),
-        Lang::Tr
-        | Lang::Fr
-        | Lang::It
-        | Lang::Ru
-        | Lang::Pl
-        | Lang::Uk
-        | Lang::Nl
-        | Lang::Sv
-        | Lang::Id => format!("{day} {month} {year}"),
+        Lang::Ja | Lang::Zh | Lang::ZhHant => format!("{year}年{month}{day}日"),
+        Lang::Ko => format!("{year}년 {month} {day}일"),
+        _ => format!("{day} {month} {year}"),
     }
 }
 
@@ -794,6 +969,9 @@ mod tests {
         assert_eq!(Lang::from_locale("ja-JP"), Lang::Ja);
         assert_eq!(Lang::from_locale("ko-KR"), Lang::Ko);
         assert_eq!(Lang::from_locale("uk-UA"), Lang::Uk);
+        assert_eq!(Lang::from_locale("zh-TW"), Lang::ZhHant);
+        assert_eq!(Lang::from_locale("zh-Hant-HK"), Lang::ZhHant);
+        assert_eq!(Lang::from_locale("no"), Lang::Nb);
         assert_eq!(Lang::from_locale("ar-SA"), Lang::En);
         assert_eq!(Lang::from_locale(""), Lang::En);
     }
@@ -816,6 +994,12 @@ mod tests {
         assert_eq!(format_long_in(Lang::Pl, day), "20 listopada 2026");
         assert_eq!(format_long_in(Lang::Es, day), "20 de noviembre de 2026");
         assert!(format_day_in(Lang::De, day, day).starts_with("20. "));
+        assert_eq!(format_long_in(Lang::Hu, day), "2026. november 20.");
+        assert_eq!(format_long_in(Lang::Lt, day), "2026 m. lapkričio 20 d.");
+        assert_eq!(format_long_in(Lang::Lv, day), "2026. gada 20. novembris");
+        assert_eq!(format_long_in(Lang::Ca, day), "20 de novembre de 2026");
+        assert_eq!(format_long_in(Lang::Sk, day), "20. novembra 2026");
+        assert_eq!(format_long_in(Lang::El, day), "20 Νοεμβρίου 2026");
         assert_eq!(format_long_in(Lang::Uk, day), "20 листопада 2026");
         assert_eq!(format_long_in(Lang::Cs, day), "20. listopadu 2026");
         assert_eq!(format_long_in(Lang::Vi, day), "20 tháng 11, 2026");

@@ -6,7 +6,7 @@
 
 A project board for Windows, in the spirit of Trello. It runs as one small program: double-click `Levha.exe` and it opens. No browser, no account, no internet. Your cards stay on your computer.
 
-The interface is available in 18 languages: English, Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, Polski, Українська, Čeština, Nederlands, Svenska, Bahasa Indonesia, Tiếng Việt, 日本語, 简体中文 and 한국어.
+The interface is available in 36 languages: English, Türkçe, Azərbaycanca, Bahasa Indonesia, Català, Čeština, Dansk, Deutsch, Eesti, Español, Français, Hrvatski, Italiano, Latviešu, Lietuvių, Magyar, Nederlands, Norsk (bokmål), Polski, Português (Brasil), Română, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Tiếng Việt, Ελληνικά, Български, Қазақша, Русский, Українська, 日本語, 简体中文, 繁體中文 and 한국어.
 
 ![Levha board in the Light theme](docs/board-light.png)
 
@@ -138,9 +138,9 @@ Levha is not code-signed yet, so Windows may warn the first time you open it. Ch
 
 ### Language
 
-On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of the eighteen). The sample board is made in the language you pick. Change it any time under **Settings → General**.
+On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of them). The sample board is made in the language you pick. Change it any time under **Settings → General**.
 
-Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
+Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Microsoft JhengHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
 
 ## Moving from Trello
 
@@ -240,7 +240,7 @@ Interface text lives in `src/i18n/`, one file per language. Each fills in the sa
 
 1. Copy `src/i18n/en.rs` to a new file such as `src/i18n/nl.rs`, rename the constant, and translate every string. Keep each `{}` placeholder and the key names on the left of `shortcuts`; the tests check both.
 2. In `src/i18n/mod.rs`, add the module, a `Lang` variant (at the end of `Lang::ALL`), its name in `native_name`, its constant in `strings` and its locale code in `from_locale`.
-3. If dates are written in a different order, add a case to `format_day_in` and `format_long_in`. `months_in_date` holds the month as it appears inside a full date, for languages that decline it.
+3. If dates are written in a different order, add a case to `format_day_in`, `format_month_in` and `format_long_in`. `months_in_date` holds the month as it appears inside a full date, for languages that decline it.
 4. For a script Inter doesn't cover, point `src/fonts.rs` at a system font that does.
 
 Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex shaping such as Hindi, aren't supported yet: egui, the interface library, doesn't lay them out correctly.

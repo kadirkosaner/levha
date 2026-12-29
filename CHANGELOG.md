@@ -7,7 +7,7 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 ## [2.2.3] - 2026-12-29
 
 ### Added
-- Six more interface languages: Ukrainian, Czech, Dutch, Swedish, Indonesian and Vietnamese. Levha now speaks 18.
+- 24 more interface languages; Levha now speaks 36: Azerbaijani, Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, Estonian, Finnish, Greek, Hungarian, Indonesian, Kazakh, Latvian, Lithuanian, Norwegian, Romanian, Serbian, Slovak, Slovenian, Swedish, Traditional Chinese, Ukrainian and Vietnamese. If a wording reads wrong in your language, please open an issue.
 
 ### Fixed
 - Korean text showed as boxes on Windows unless the interface was in Korean, also in the list of languages at the first start.
