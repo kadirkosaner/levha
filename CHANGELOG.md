@@ -2,6 +2,31 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [2.2.0] - 2026-12-29
+
+### Changed
+- **A simpler layout**: the icon ribbon is gone. One sidebar holds search, Today, your projects and settings, and Ctrl+B folds it into a strip of icons. The project's name, its views, and search and filter have a line each above the board.
+- **The card window** is one column: the title and list on top, buttons for labels, date, checklist, files and cover below them, then the card itself. Archive, delete and templates are in the ⋯ menu. Long titles and checklist items wrap instead of running off. The date popup shows the calendar beside the time, reminder and repeat.
+- **Settings** and **Project settings** share one frame that fits small windows. Backup and sync, and import and export, have sections of their own; labels and fields are edited in place, and the archive is a section of Project settings.
+- Deleting a card, label, field, checklist or comment no longer asks: a notice says what happened, with an **Undo** button.
+- Search and filter hide the cards that don't match, on the board and in the calendar, instead of dimming them. New filters: no label, no date.
+- **Today** also lists the next seven days, and a circle on each card marks it done.
+- The first Escape leaves the text box, the second closes the window. A click that closes a menu no longer closes the card behind it.
+- Unticked boxes and secondary text are easier to see in every theme, and scroll bars have a lane of their own instead of covering buttons.
+
+### Added
+- **Right-click menus** on cards (board, calendar, table, Today), lists and projects: label, date, move, copy, archive.
+- Drag projects in the sidebar to put them in order.
+- Click a day on the calendar to add a card due then. A card over several days can be dragged by any of its days.
+- New project opens with a choice of your templates.
+- Overdue and coming cards in the summary open as a list.
+
+### Fixed
+- A comment or checklist item typed but not yet added is kept when the card is closed.
+- Text ran over buttons or out of its place in the Today view, the table, the summary and long translations.
+- Dropping a card while a filter was on could put it in the wrong place.
+- The scroll position of one settings section carried over to the next.
+
 ## [2.1.0] - 2026-12-29
 
 ### Added

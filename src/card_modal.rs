@@ -7,7 +7,7 @@ use eframe::egui::{
     ScrollArea, Sense, Stroke, TextEdit, vec2,
 };
 
-use crate::app::{CardEditor, LabelEdit, LevhaApp, ProjectSection};
+use crate::app::{CardEditor, LabelEdit, LevhaApp, ProjectSection, label_row};
 use crate::card_fields;
 use crate::card_sections::{self, CardContext, CardOp};
 use crate::filter::fold;
@@ -809,21 +809,14 @@ fn labels_popup(
         match &mut ed.label_edit {
             None => {
                 heading(ui, t().labels, p);
-                ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
                     for label in labels {
-                        ui.horizontal(|ui| {
-                            let was = ed.draft.labels.contains(&label.id);
-                            let mut on = was;
-                            ui.checkbox(&mut on, "");
-                            if label_chip(ui, label, p, true, Some(196.0), Sense::click()).clicked()
-                            {
-                                on = !on;
-                            }
-                            if ui
-                                .add(
-                                    Button::new(icon(icons::PENCIL, 14.0, p.text_secondary))
-                                        .frame(false),
-                                )
+                        let worn = ed.draft.labels.contains(&label.id);
+                        let size = vec2(ui.available_width(), 28.0);
+                        let layout = Layout::right_to_left(Align::Center);
+                        ui.allocate_ui_with_layout(size, layout, |ui| {
+                            ui.spacing_mut().item_spacing.x = 2.0;
+                            if small_icon(ui, icons::PENCIL, p)
                                 .on_hover_text(t().edit_label)
                                 .clicked()
                             {
@@ -834,11 +827,11 @@ fn labels_popup(
                                     color: label.color,
                                 });
                             }
-                            if on != was {
-                                if on {
-                                    ed.draft.labels.push(label.id);
-                                } else {
+                            if label_row(ui, label, Some(worn), p).clicked() {
+                                if worn {
                                     ed.draft.labels.retain(|id| *id != label.id);
+                                } else {
+                                    ed.draft.labels.push(label.id);
                                 }
                             }
                         });
