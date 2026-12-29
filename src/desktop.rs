@@ -203,7 +203,9 @@ mod windows {
 
             let (show_id, exit_id) = (show.id().clone(), exit.id().clone());
             let menu_ctx = ctx.clone();
-            MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+            // Replaces the handler of the menu built before, whose items had
+            // other ids.
+            let _ = MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
                 if event.id == exit_id {
                     quit.store(true, Ordering::Relaxed);
                 }
@@ -211,7 +213,7 @@ mod windows {
                     show_window(hwnd);
                     menu_ctx.request_repaint();
                 }
-            }));
+            })));
             let click_ctx = ctx.clone();
             TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
                 let open = matches!(

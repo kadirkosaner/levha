@@ -13,7 +13,11 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 - Multi-select: Ctrl and a click picks cards one by one, Shift and a click picks a range. A bar along the bottom moves the picked cards to another list, puts a label on or takes it off, sets or clears their due date, or archives them. Dragging one picked card brings the others along, Delete archives them, and Ctrl+Z undoes each of these in one step.
 - A welcome window on first start asks for the interface language, with the computer's language already chosen. Choosing another one shows the window in it right away and remakes the sample board in that language.
 
+### Changed
+- Built on egui and eframe 0.38, tray-icon 0.29 and the latest versions of the other libraries.
+
 ### Fixed
+- On Windows, the tray menu kept working only in the language Levha started in; after switching the language its items could stop responding.
 - Cards imported from Trello get their real creation date, read from the Trello card id.
 - Settings: theme tiles and keyboard keys on the right edge were cut off under the scroll bar, especially with a larger interface size. Shortcut rows are now compact, with the keys lined up with their names.
 - Publishing a release on GitHub no longer starts two builds of the same version.
