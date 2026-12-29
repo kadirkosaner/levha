@@ -361,4 +361,5 @@ pub const JA: Strings = Strings {
     cards_per_list: "リスト別のカード数",
     most_overdue: "最も遅れているカード",
     summary_empty: "まだありません。",
+    save_file_locked: "保存ファイルを開けません。別のプログラムが使用している可能性があります。今回の変更は保存されません。そのプログラムを閉じてから Levha を再起動してください。",
 };

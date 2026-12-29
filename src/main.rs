@@ -27,6 +27,9 @@ mod welcome;
 mod widgets;
 
 fn main() -> eframe::Result {
+    if desktop::already_running(&store::data_path()) {
+        return Ok(());
+    }
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([1280.0, 820.0])
         .with_min_inner_size([880.0, 620.0])

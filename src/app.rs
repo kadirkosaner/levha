@@ -36,6 +36,9 @@ const PALETTE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key:
 const PALETTE_K: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::K);
 const SETTINGS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Comma);
 
+/// How long to wait before trying a failed save again.
+const SAVE_RETRY_SECONDS: f64 = 5.0;
+
 #[derive(Clone, Copy)]
 pub(crate) struct CardDrag {
     pub card_id: u64,
@@ -218,6 +221,10 @@ pub struct LevhaApp {
     pub(crate) sample_language: Lang,
     /// Set once the window has been asked to close for real.
     pub(crate) closing: bool,
+    /// The save file couldn't be read or moved aside; nothing is written.
+    save_blocked: bool,
+    /// After a failed save: when to try again, in egui time.
+    retry_save_at: Option<f64>,
 }
 
 impl LevhaApp {
@@ -231,9 +238,12 @@ impl LevhaApp {
         // so a first-run sample board is written in it.
         i18n::set(Lang::from_system());
         let loaded = store::load(&path);
-        if loaded.from_disk {
-            // Copies left behind by removed attachments or deleted cards.
-            store::remove_unused_attachments(&path, &loaded.board.attachment_files());
+        // Copies left behind by removed attachments or deleted cards. Only
+        // for a board read from disk, and keeping whatever a backup names.
+        if loaded.from_disk
+            && let Some(in_use) = store::attachments_in_use(&path, &loaded.board)
+        {
+            store::remove_unused_attachments(&path, &in_use);
         }
         if let Some(language) = loaded.prefs.language {
             i18n::set(language);
@@ -250,16 +260,20 @@ impl LevhaApp {
         );
         desktop.set_tray(&cc.egui_ctx, loaded.prefs.tray);
         // The notice stays up for the first minute when the save file had to be set aside.
-        let notice = loaded
-            .backup
-            .map(|backup| (fill(t().save_file_unreadable, &[&backup.display()]), 60.0));
+        let notice = if loaded.blocked {
+            Some((t().save_file_locked.to_owned(), 600.0))
+        } else {
+            loaded
+                .backup
+                .map(|backup| (fill(t().save_file_unreadable, &[&backup.display()]), 60.0))
+        };
         Self {
             saved_board: loaded.board.clone(),
             board: loaded.board,
             path,
             prefs: loaded.prefs,
             palette,
-            dirty: !loaded.from_disk,
+            dirty: !loaded.from_disk && !loaded.blocked,
             history: History::new(),
             // Until a language has been chosen, ask, with the computer's
             // language already picked.
@@ -280,6 +294,8 @@ impl LevhaApp {
             untouched_sample: !loaded.from_disk,
             sample_language: i18n::current(),
             closing: false,
+            save_blocked: loaded.blocked,
+            retry_save_at: None,
             picked: Default::default(),
             board_mode: BoardMode::Lists,
             table_sort: Default::default(),
@@ -343,11 +359,16 @@ impl LevhaApp {
 
     /// Opens the card composer in the selected card's list, or the first list.
     pub(crate) fn start_new_card(&mut self) {
+        // The composer lives in a list, so show the lists.
         self.view = View::Board;
+        self.board_mode = BoardMode::Lists;
+        let visible: Vec<u64> = self.visible_columns().iter().map(|(id, _)| *id).collect();
+        // The selected card's list, unless it is folded away.
         let column = self
             .selected
             .and_then(|id| self.board.active().and_then(|p| p.column_of(id)))
-            .or_else(|| self.visible_columns().first().map(|(id, _)| *id));
+            .filter(|id| visible.contains(id))
+            .or_else(|| visible.first().copied());
         if let Some(column_id) = column {
             self.list_composer = None;
             self.composer = Some(Composer {
@@ -394,7 +415,9 @@ impl LevhaApp {
     }
 
     pub(crate) fn undo(&mut self, ctx: &egui::Context) {
+        let open = self.board.active_project_id;
         if self.history.undo(&mut self.board) {
+            self.keep_open_project(open);
             self.after_history_step();
         } else {
             self.note(ctx, t().nothing_to_undo);
@@ -402,10 +425,22 @@ impl LevhaApp {
     }
 
     pub(crate) fn redo(&mut self, ctx: &egui::Context) {
+        let open = self.board.active_project_id;
         if self.history.redo(&mut self.board) {
+            self.keep_open_project(open);
             self.after_history_step();
         } else {
             self.note(ctx, t().nothing_to_redo);
+        }
+    }
+
+    /// Undo and redo bring back the cards, not where the person was looking:
+    /// the project open now stays open if it still exists.
+    fn keep_open_project(&mut self, open: Option<u64>) {
+        if let Some(id) = open
+            && self.board.projects.contains_key(&id)
+        {
+            self.board.active_project_id = Some(id);
         }
     }
 
@@ -453,18 +488,38 @@ impl eframe::App for LevhaApp {
         }
         self.reminders(&ctx);
 
+        let now = ctx.input(|input| input.time);
         if self.dirty {
+            // Opening another project is saved, but isn't an undo step.
+            self.saved_board.active_project_id = self.board.active_project_id;
             if self.board != self.saved_board {
-                let now = ctx.input(|input| input.time);
                 self.history.record(&self.saved_board, now);
                 self.saved_board = self.board.clone();
             }
+            self.dirty = false;
+            if !self.save_blocked {
+                self.retry_save_at = Some(now);
+            }
+        }
+        // A failed save, e.g. while another program holds the file, is tried
+        // again every few seconds instead of being dropped.
+        if let Some(at) = self.retry_save_at
+            && now >= at
+        {
             if store::save(&self.path, &self.board, self.prefs).is_ok() {
                 self.last_saved = Some(chrono::Local::now().format("%H:%M").to_string());
+                self.retry_save_at = None;
             } else {
-                self.note(&ctx, t().save_failed);
+                if !self
+                    .notice
+                    .as_ref()
+                    .is_some_and(|(text, _)| text == t().save_failed)
+                {
+                    self.note(&ctx, t().save_failed);
+                }
+                self.retry_save_at = Some(now + SAVE_RETRY_SECONDS);
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(SAVE_RETRY_SECONDS));
             }
-            self.dirty = false;
         }
     }
 }
@@ -513,7 +568,7 @@ impl LevhaApp {
                 self.picked.clear();
             }
         }
-        if typing || self.view != View::Board {
+        if typing || self.view != View::Board || self.board_mode != BoardMode::Lists {
             return;
         }
         let help = ctx.input(|input| {
@@ -1144,6 +1199,10 @@ impl LevhaApp {
         self.selected = None;
     }
 
+    pub(crate) fn select_card(&mut self, card_id: u64) {
+        self.selected = Some(card_id);
+    }
+
     /// Whether the open project's lists are on screen, as opposed to Today,
     /// the calendar or the table.
     pub(crate) fn showing_board(&self) -> bool {
@@ -1163,6 +1222,10 @@ impl LevhaApp {
             self.filter.clear();
             self.selected = None;
             self.picked.clear();
+        }
+        if self.board.active_project_id != Some(id) {
+            // Remembered for the next start.
+            self.dirty = true;
         }
         self.board.active_project_id = Some(id);
         self.view = View::Board;
@@ -1296,8 +1359,10 @@ impl LevhaApp {
                     })
                     .frame_when_inactive(on)
                     .fill(if on { p.card } else { Color32::TRANSPARENT });
-                if ui.add(button).on_hover_text(text).clicked() {
+                if ui.add(button).on_hover_text(text).clicked() && self.board_mode != mode {
                     self.board_mode = mode;
+                    // Picks act on the lists; elsewhere they'd be invisible.
+                    self.picked.clear();
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1619,12 +1684,7 @@ impl LevhaApp {
                     self.picked.clear();
                     self.open_card(card_id);
                 }
-                BoardAction::TogglePick(card_id) => {
-                    if !self.picked.remove(&card_id) {
-                        self.picked.insert(card_id);
-                    }
-                    self.selected = Some(card_id);
-                }
+                BoardAction::TogglePick(card_id) => self.toggle_pick(card_id),
                 BoardAction::PickRange(card_id) => self.pick_range(project_id, card_id),
             }
         }

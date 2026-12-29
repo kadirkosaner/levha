@@ -36,7 +36,10 @@ impl LevhaApp {
 
         let now = Local::now();
         let due = self.board.due_reminders(now.naive_local(), now.timestamp());
-        if let Some(&(project_id, card_id)) = due.first()
+        // Not over an open window: a card window would write its own copy of
+        // the card back over what the banner changes.
+        if matches!(self.dialog, crate::app::Dialog::None)
+            && let Some(&(project_id, card_id)) = due.first()
             && let Some(action) = self.reminder_banner(ctx, project_id, card_id, due.len() - 1)
         {
             self.apply_reminder(ctx, action, now.timestamp());

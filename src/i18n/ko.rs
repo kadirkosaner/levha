@@ -349,4 +349,5 @@ pub const KO: Strings = Strings {
     cards_per_list: "목록별 카드",
     most_overdue: "가장 오래 지연",
     summary_empty: "아직 없습니다.",
+    save_file_locked: "저장 파일을 열 수 없습니다. 다른 프로그램이 사용 중일 수 있습니다. 이번에는 변경 사항이 저장되지 않습니다. 해당 프로그램을 닫고 Levha를 다시 시작하세요.",
 };

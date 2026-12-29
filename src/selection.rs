@@ -38,10 +38,54 @@ impl LevhaApp {
             .unwrap_or_default()
     }
 
+    fn visible_order(&self, project_id: u64) -> Vec<u64> {
+        let Some(project) = self.board.projects.get(&project_id) else {
+            return Vec::new();
+        };
+        let filtering = self.filter.is_active();
+        project
+            .column_order
+            .iter()
+            .filter_map(|id| project.columns.get(id))
+            .filter(|column| !column.collapsed)
+            .flat_map(|column| {
+                column.card_ids.iter().filter_map(move |id| {
+                    let card = project.cards.get(id)?;
+                    let context = crate::filter::Context {
+                        labels: &project.labels,
+                        list: &column.title,
+                    };
+                    (!filtering || self.filter.matches(card, self.today, context)).then_some(*id)
+                })
+            })
+            .collect()
+    }
+
+    /// Ctrl and a click. A card already highlighted (by the arrows or by
+    /// opening it) joins the pick, so what is outlined is what is picked.
+    pub(crate) fn toggle_pick(&mut self, card_id: u64) {
+        if self.picked.is_empty()
+            && let Some(current) = self.selected_card()
+            && current != card_id
+        {
+            self.picked.insert(current);
+        }
+        if self.picked.remove(&card_id) {
+            if self.selected_card() == Some(card_id) {
+                self.clear_selected_card();
+            }
+        } else {
+            self.picked.insert(card_id);
+            self.select_card(card_id);
+        }
+    }
+
     /// Shift and a click: picks every card between the last one chosen and
     /// this one, in board order.
     pub(crate) fn pick_range(&mut self, project_id: u64, card_id: u64) {
-        let order = self.board_order(project_id);
+        // Only what can be seen: not folded lists, not cards the search or
+        // filter has faded out.
+        let order = self.visible_order(project_id);
         let anchor = self
             .selected_card()
             .or_else(|| self.picked.iter().next_back().copied())
@@ -79,9 +123,22 @@ impl LevhaApp {
             self.picked.clear();
             return;
         };
-        // Drop picks that are no longer on the board, e.g. after an undo.
+        // Drop picks, the highlighted card and filter labels that are no
+        // longer there, e.g. after an archive, a deleted label or an undo.
         let on_board = self.board_order(project_id);
         self.picked.retain(|id| on_board.contains(id));
+        if self
+            .selected_card()
+            .is_some_and(|id| !on_board.contains(&id))
+        {
+            self.clear_selected_card();
+        }
+        let labels: Vec<u64> = self.board.projects[&project_id]
+            .labels
+            .iter()
+            .map(|l| l.id)
+            .collect();
+        self.filter.labels.retain(|id| labels.contains(id));
         if self.picked.is_empty() || !self.showing_board() {
             return;
         }
