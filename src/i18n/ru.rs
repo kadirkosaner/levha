@@ -425,6 +425,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Не удалось проверить обновления.",
     check_for_updates: "Проверить сейчас",
     open_release_page: "Открыть страницу загрузки",
+    update_install: "Обновить и перезапустить",
+    update_installing: "Загрузка обновления… Levha перезапустится сам, когда всё будет готово.",
+    update_install_failed: "Не удалось установить обновление. Скачайте его со страницы выпуска.",
 
     // Card templates (1.8)
     save_as_card_template: "Сохранить как шаблон карточки",

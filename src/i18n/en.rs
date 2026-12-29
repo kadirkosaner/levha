@@ -410,6 +410,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Could not check for updates.",
     check_for_updates: "Check now",
     open_release_page: "Open download page",
+    update_install: "Update and restart",
+    update_installing: "Downloading the update… Levha restarts by itself when it is ready.",
+    update_install_failed: "The update couldn't be installed. Download it from the release page instead.",
 
     // Card templates (1.8)
     save_as_card_template: "Save as card template",

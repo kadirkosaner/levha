@@ -389,6 +389,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "无法检查更新。",
     check_for_updates: "立即检查",
     open_release_page: "打开下载页",
+    update_install: "更新并重启",
+    update_installing: "正在下载更新… 准备就绪后 Levha 会自动重启。",
+    update_install_failed: "无法安装更新。请改为从发布页面下载。",
 
     // Card templates (1.8)
     save_as_card_template: "另存为卡片模板",

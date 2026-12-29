@@ -636,6 +636,9 @@ pub struct Strings {
     pub update_failed: &'static str,
     pub check_for_updates: &'static str,
     pub open_release_page: &'static str,
+    pub update_install: &'static str,
+    pub update_installing: &'static str,
+    pub update_install_failed: &'static str,
 
     // Card templates (1.8)
     pub save_as_card_template: &'static str,
