@@ -1,7 +1,7 @@
 # Levha roadmap
 
 Source of truth: [github.com/kadirkosaner/levha](https://github.com/kadirkosaner/levha).  
-Latest published release: **2.0.0** (29 Ara 2026, Europe/Istanbul).
+Latest published release: **2.1.0** (29 Ara 2026, Europe/Istanbul).
 
 ## Where we are
 
@@ -13,8 +13,9 @@ Latest published release: **2.0.0** (29 Ara 2026, Europe/Istanbul).
 | **1.8** | Card templates; template sidebar UI in `templates.rs` |
 | **1.9** | egui 0.38, review fixes (data safety, single instance), 6× faster big boards, `app.rs` split, drag edge-scroll |
 | **2.0** | Due time and start date, sync folder (OneDrive/Dropbox/Google Drive) with three-way merge, one-click update on Windows |
+| **2.1** | Quick add (Ctrl+Alt+Space), custom fields, CSV export, archive search, project settings, click-without-lift drag fix |
 
-## Next after 2.0
+## Next after 2.1
 
 ### Still useful polish
 
@@ -24,7 +25,8 @@ Latest published release: **2.0.0** (29 Ara 2026, Europe/Istanbul).
 
 ### Later / only if needed
 
-- Quick add from a global shortcut, custom fields on cards
+- Code signing through SignPath's open-source programme, now that the repository is public
+- Card links and sub-cards ("blocked by"), printing a board
 - First-class Linux or macOS packaging
 - CSV export
 - Extra import sources beyond Trello
