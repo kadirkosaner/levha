@@ -79,6 +79,8 @@ struct Requests {
     import: bool,
     export: bool,
     restore_file: bool,
+    sync_choose: bool,
+    sync_stop: bool,
     close: bool,
 }
 
@@ -92,6 +94,11 @@ impl LevhaApp {
         let p = self.palette;
         let mut prefs = self.prefs;
         let mut asked = Requests::default();
+        // The chosen sync folder, and whether it is the one in use.
+        let sync_choice = store::sync_folder();
+        let sync = sync_choice
+            .as_deref()
+            .map(|folder| (folder, self.syncing()));
         let backups = if *section == SettingsSection::Data {
             store::list_backups(&self.path)
         } else {
@@ -196,7 +203,9 @@ impl LevhaApp {
                                 }
                                 SettingsSection::Board => board(ui, p, &mut prefs),
                                 SettingsSection::Hotkeys => hotkeys(ui, p),
-                                SettingsSection::Data => data(ui, p, &folder, &backups, &mut asked),
+                                SettingsSection::Data => {
+                                    data(ui, p, &folder, sync, &backups, &mut asked)
+                                }
                                 SettingsSection::About => {
                                     about(ui, p, &mut prefs, &mut self.update_check)
                                 }
@@ -242,6 +251,14 @@ impl LevhaApp {
         }
         if asked.restore_file && self.start_restore_file(ctx) {
             keep = false;
+        }
+        if asked.sync_choose
+            && let Some(folder) = rfd::FileDialog::new().pick_folder()
+        {
+            self.start_syncing(ctx, &folder);
+        }
+        if asked.sync_stop {
+            self.stop_syncing(ctx);
         }
         if asked.backup_now {
             let text = match store::backup_now(&self.path) {
@@ -438,6 +455,7 @@ fn data(
     ui: &mut egui::Ui,
     p: Palette,
     folder: &std::path::Path,
+    sync: Option<(&std::path::Path, bool)>,
     backups: &[PathBuf],
     asked: &mut Requests,
 ) {
@@ -451,6 +469,30 @@ fn data(
             .size(12.0)
             .color(p.text_tertiary),
     );
+    ui.add_space(14.0);
+    // The buttons go on their own row: two of them beside this longer
+    // description would run into it.
+    setting_row(ui, p, t().sync_title, t().sync_desc, |_| {});
+    let status = match sync {
+        Some((folder, true)) => fill(t().sync_on, &[&folder.display()]),
+        Some((folder, false)) => fill(t().sync_missing, &[&folder.display()]),
+        None => t().sync_off.to_owned(),
+    };
+    ui.label(RichText::new(status).size(12.0).color(p.text_tertiary));
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        let choose = if sync.is_some() {
+            t().sync_change
+        } else {
+            t().sync_choose
+        };
+        if outline_icon_button(ui, icons::FOLDER_OPEN, choose, p).clicked() {
+            asked.sync_choose = true;
+        }
+        if sync.is_some() && outline_icon_button(ui, icons::CLOSE, t().sync_stop, p).clicked() {
+            asked.sync_stop = true;
+        }
+    });
     ui.add_space(14.0);
     setting_row(ui, p, t().import_title, t().import_desc, |ui| {
         if outline_icon_button(ui, icons::DOWNLOAD, t().import_trello, p).clicked() {
