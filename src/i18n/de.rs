@@ -78,6 +78,7 @@ pub const DE: Strings = Strings {
     show_sidebar: "Seitenleiste einblenden (Ctrl+B)",
 
     rename: "Umbenennen",
+    item_deleted: "Eintrag gelöscht.",
     cards_hidden: "Weitere Karten: {}",
     add_on_day: "Karte hinzufügen für: {}",
     table_no_cards: "In diesem Projekt gibt es noch keine Karten.",

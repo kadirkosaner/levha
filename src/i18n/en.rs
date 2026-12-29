@@ -77,6 +77,7 @@ pub const EN: Strings = Strings {
     show_sidebar: "Show sidebar (Ctrl+B)",
 
     rename: "Rename",
+    item_deleted: "Item deleted.",
     cards_hidden: "{} more cards",
     add_on_day: "Add a card for {}",
     table_no_cards: "No cards in this project yet.",

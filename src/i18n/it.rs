@@ -99,6 +99,7 @@ pub const IT: Strings = Strings {
     show_sidebar: "Mostra barra laterale (Ctrl+B)",
 
     rename: "Rinomina",
+    item_deleted: "Voce eliminata.",
     cards_hidden: "Altre schede: {}",
     add_on_day: "Aggiungi scheda per: {}",
     table_no_cards: "Ancora nessuna scheda in questo progetto.",
