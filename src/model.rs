@@ -1741,10 +1741,39 @@ impl Board {
     }
 
     fn alloc(&mut self) -> u64 {
-        let id = self.next_id;
-        self.next_id += 1;
+        let mut id = self.next_id;
+        if SPREAD_IDS.with(std::cell::Cell::get) {
+            // Two computers sharing a synced board would otherwise both hand
+            // out the next number. The time in seconds and 20 random bits
+            // keep their new ids apart, and stay well under 2^53.
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default();
+            let random = std::collections::hash_map::RandomState::new();
+            let noise = std::hash::BuildHasher::hash_one(&random, (id, now.subsec_nanos()));
+            let from_clock = (now.as_secs() << 20) + noise % (1 << 20);
+            // Already past the clock (many ids this second): a small random
+            // step, so the counter doesn't run far ahead.
+            id = if from_clock > id {
+                from_clock
+            } else {
+                id + 1 + noise % (1 << 12)
+            };
+        }
+        self.next_id = id + 1;
         id
     }
+}
+
+thread_local! {
+    // Per thread: the app runs on one, and tests in parallel don't meet.
+    static SPREAD_IDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// While the board is in a synced folder, new ids are spread out so that
+/// two computers adding cards at the same time don't pick the same one.
+pub fn set_spread_ids(on: bool) {
+    SPREAD_IDS.with(|spread| spread.set(on));
 }
 
 pub fn normalize(mut board: Board) -> Board {

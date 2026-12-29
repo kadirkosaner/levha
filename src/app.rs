@@ -43,6 +43,7 @@ mod board_view;
 mod chrome;
 mod dialog_host;
 mod keys;
+mod sync_host;
 mod today_view;
 
 /// How far beyond a list's visible part cards are still drawn, so they are
@@ -249,11 +250,21 @@ pub struct LevhaApp {
     /// After a failed save: when to try again, in egui time.
     retry_save_at: Option<f64>,
     pub(crate) update_check: crate::update::UpdateCheck,
+    /// The board as last read from or written to the save file.
+    disk_base: Board,
+    /// The save file's time and size then, to notice another computer's write.
+    disk_stamp: Option<crate::sync::Stamp>,
+    next_disk_check: f64,
+    /// The sync folder chosen but not found at start.
+    pub(crate) sync_missing: Option<std::path::PathBuf>,
 }
 
 impl LevhaApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let path = store::data_path().join("levha.json");
+        // In the sync folder if one is chosen and reachable.
+        let (path, sync_missing) = store::board_path();
+        let syncing = sync_missing.is_none() && store::sync_folder().is_some();
+        crate::model::set_spread_ids(syncing);
         let today = chrono::Local::now().date_naive();
         // A copy a day, before anything is written.
         store::migrate_backup_dir(&path);
@@ -264,7 +275,10 @@ impl LevhaApp {
         let loaded = store::load(&path);
         // Copies left behind by removed attachments or deleted cards. Only
         // for a board read from disk, and keeping whatever a backup names.
+        // Not in a sync folder: another computer's new attachment can arrive
+        // before the board that names it.
         if loaded.from_disk
+            && !syncing
             && let Some(in_use) = store::attachments_in_use(&path, &loaded.board)
         {
             store::remove_unused_attachments(&path, &in_use);
@@ -279,12 +293,15 @@ impl LevhaApp {
         cc.egui_ctx.set_zoom_factor(loaded.prefs.zoom_factor());
         let mut desktop = crate::desktop::Desktop::new(
             cc,
-            path.parent().unwrap_or(&path),
+            // The window and single-copy files are this computer's own.
+            &store::data_path(),
             loaded.prefs.notifications,
         );
         desktop.set_tray(&cc.egui_ctx, loaded.prefs.tray);
         // The notice stays up for the first minute when the save file had to be set aside.
-        let notice = if loaded.blocked {
+        let notice = if let Some(folder) = &sync_missing {
+            Some((fill(t().sync_missing, &[&folder.display()]), 600.0))
+        } else if loaded.blocked {
             Some((t().save_file_locked.to_owned(), 600.0))
         } else {
             loaded
@@ -293,6 +310,10 @@ impl LevhaApp {
         };
         Self {
             saved_board: loaded.board.clone(),
+            disk_base: loaded.board.clone(),
+            disk_stamp: crate::sync::stamp(&path),
+            next_disk_check: 0.0,
+            sync_missing,
             board: loaded.board,
             path,
             prefs: loaded.prefs,
@@ -511,6 +532,7 @@ impl eframe::App for LevhaApp {
         }
         self.reminders(&ctx);
 
+        self.watch_save_file(&ctx);
         let now = ctx.input(|input| input.time);
         if self.dirty {
             // Opening another project is saved, but isn't an undo step.
@@ -530,6 +552,7 @@ impl eframe::App for LevhaApp {
             && now >= at
         {
             if store::save(&self.path, &self.board, self.prefs).is_ok() {
+                self.note_written();
                 self.last_saved = Some(chrono::Local::now().format("%H:%M").to_string());
                 self.retry_save_at = None;
             } else {
