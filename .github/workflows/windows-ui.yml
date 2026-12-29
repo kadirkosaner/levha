@@ -9,6 +9,14 @@ jobs:
   look:
     runs-on: windows-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { script: tour, version: 2.2.2 }
+          - { script: update, version: 2.2.1 }
+    env:
+      GALLIUM_DRIVER: llvmpipe
     steps:
       - uses: actions/checkout@v4
       - name: Get Levha and a software OpenGL driver
@@ -17,15 +25,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory run | Out-Null
-          gh release download 2.2.1 -R kadirkosaner/levha -p Levha.exe -D run
+          gh release download ${{ matrix.version }} -R kadirkosaner/levha -p Levha.exe -D run
           gh release download -R pal1000/mesa-dist-win -p 'mesa3d-*-release-msvc.7z' -O mesa.7z
           7z x mesa.7z -omesa | Out-Null
           Copy-Item mesa/x64/opengl32.dll, mesa/x64/libgallium_wgl.dll run
       - name: Drive it
         shell: powershell
-        run: .github/ui/first.ps1
+        run: .github/ui/${{ matrix.script }}.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.script }}
           path: shots
