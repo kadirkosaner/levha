@@ -204,6 +204,7 @@ fn general(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &mut 
         egui::ComboBox::from_id_salt("settings-language")
             .selected_text(current.native_name())
             .width(170.0)
+            .height(380.0)
             .show_ui(ui, |ui| {
                 for language in Lang::ALL {
                     if ui

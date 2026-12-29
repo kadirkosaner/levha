@@ -6,7 +6,7 @@
 
 A project board for Windows, in the spirit of Trello. It runs as one small program: double-click `Levha.exe` and it opens. No browser, no account, no internet. Your cards stay on your computer.
 
-The interface is available in 12 languages: English, Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, Polski, 日本語, 简体中文 and 한국어.
+The interface is available in 18 languages: English, Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, Polski, Українська, Čeština, Nederlands, Svenska, Bahasa Indonesia, Tiếng Việt, 日本語, 简体中文 and 한국어.
 
 ![Levha board in the Light theme](docs/board-light.png)
 
@@ -138,7 +138,7 @@ Levha is not code-signed yet, so Windows may warn the first time you open it. Ch
 
 ### Language
 
-On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of the twelve). The sample board is made in the language you pick. Change it any time under **Settings → General**.
+On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of the eighteen). The sample board is made in the language you pick. Change it any time under **Settings → General**.
 
 Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
 
