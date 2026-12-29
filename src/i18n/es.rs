@@ -371,6 +371,10 @@ pub const ES: Strings = Strings {
     csv_button: "Exportar CSV",
     archive_search: "Buscar en el Archivo",
     archive_no_match: "Ninguna tarjeta archivada coincide.",
+    project_settings: "Ajustes del proyecto",
+    project_color: "Color",
+    archived_count: "Tarjetas archivadas: {}",
+    open_archive: "Abrir archivo",
     notifications_title: "Notificaciones de recordatorios",
     notifications_desc: "Muestra una notificación del sistema cuando salta un recordatorio.",
     reminder_options: [

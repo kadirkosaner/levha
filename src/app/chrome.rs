@@ -396,6 +396,12 @@ impl LevhaApp {
         active: bool,
     ) {
         let p = self.palette;
+        let color = self
+            .board
+            .projects
+            .get(&id)
+            .map(project_color)
+            .unwrap_or(p.text_tertiary);
         let hover_id = Id::unique(("project-row-hover", id));
         let hovered = ui
             .ctx()
@@ -420,7 +426,7 @@ impl LevhaApp {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.set_width(ui.available_width());
-                    crate::widgets::project_swatch(ui, project_color(id), 10.0, 26.0);
+                    crate::widgets::project_swatch(ui, color, 10.0, 26.0);
                     let name_width = (ui.available_width() - 32.0).max(40.0);
                     let text = if active {
                         RichText::new(name).font(medium(13.0)).color(p.ink)
@@ -447,6 +453,10 @@ impl LevhaApp {
                     }
                     if active || hovered {
                         overflow_menu(ui, p, |ui| {
+                            if ui.button(t().project_settings).clicked() {
+                                self.open_project_settings(id);
+                                ui.close();
+                            }
                             if ui.button(t().rename).clicked() {
                                 self.dialog = Dialog::RenameProject {
                                     id,
@@ -538,6 +548,6 @@ pub(super) fn status_item(
 }
 
 /// A steady color per project, used for the small dot in the sidebar.
-pub(super) fn project_color(id: u64) -> Color32 {
-    label_color((id % 10) as u8)
+pub(super) fn project_color(project: &crate::model::Project) -> Color32 {
+    label_color(project.color_index())
 }

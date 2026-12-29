@@ -123,118 +123,132 @@ pub(crate) fn manage_popup(
         .width(280.0)
         .show(|ui| {
             ui.set_width(280.0);
-            match &mut ed.field_edit {
-                None => {
-                    heading(ui, t().fields, p);
-                    if fields.is_empty() {
-                        caption(ui, t().fields_hint, p);
-                    }
-                    for field in fields {
-                        let text = format!("{}  ·  {}", field.name, kind_name(field.kind));
-                        if ui
-                            .add(
-                                Button::new(RichText::new(text).color(p.ink))
-                                    .frame(false)
-                                    .min_size(vec2(ui.available_width(), 26.0)),
-                            )
-                            .on_hover_text(t().edit_field)
-                            .clicked()
-                        {
-                            ed.field_edit = Some(FieldEdit {
-                                id: Some(field.id),
-                                name: field.name.clone(),
-                                kind: field.kind,
-                                options: field.options.join(", "),
-                            });
-                        }
-                    }
-                    ui.add_space(4.0);
-                    if fields.len() < MAX_FIELDS
-                        && ui
-                            .add(
-                                Button::new(RichText::new(t().new_field).color(p.ink))
-                                    .fill(p.chip)
-                                    .stroke(Stroke::NONE)
-                                    .min_size(vec2(ui.available_width(), 30.0)),
-                            )
-                            .clicked()
-                    {
-                        ed.field_edit = Some(FieldEdit {
-                            id: None,
-                            name: String::new(),
-                            kind: FieldKind::Text,
-                            options: String::new(),
-                        });
-                    }
-                }
-                Some(edit) => {
-                    let mut done = false;
-                    heading(
-                        ui,
-                        if edit.id.is_some() {
-                            t().edit_field
-                        } else {
-                            t().new_field
-                        },
-                        p,
-                    );
-                    overline(ui, t().name, p);
-                    ui.add(TextEdit::singleline(&mut edit.name).desired_width(f32::INFINITY));
-                    overline(ui, t().field_type, p);
-                    if edit.id.is_none() {
-                        ui.horizontal(|ui| {
-                            for kind in [FieldKind::Text, FieldKind::Number, FieldKind::Choice] {
-                                ui.selectable_value(&mut edit.kind, kind, kind_name(kind));
-                            }
-                        });
-                    } else {
-                        caption(ui, kind_name(edit.kind), p);
-                    }
-                    if edit.kind == FieldKind::Choice {
-                        overline(ui, t().field_options, p);
-                        ui.add(
-                            TextEdit::singleline(&mut edit.options)
-                                .hint_text(t().field_options_hint)
-                                .desired_width(f32::INFINITY),
-                        );
-                    }
-                    ui.add_space(6.0);
-                    let ready = !edit.name.trim().is_empty()
-                        && (edit.kind != FieldKind::Choice
-                            || edit.options.split(',').any(|o| !o.trim().is_empty()));
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add_enabled_ui(ready, |ui| accent_button(ui, t().save, p))
-                            .inner
-                            .clicked()
-                        {
-                            ops.push(FieldOp::Save {
-                                id: edit.id,
-                                name: edit.name.clone(),
-                                kind: edit.kind,
-                                options: edit.options.clone(),
-                            });
-                            done = true;
-                        }
-                        if quiet_button(ui, t().back, p.text_secondary).clicked() {
-                            done = true;
-                        }
-                        if let Some(id) = edit.id {
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if danger_button(ui, t().delete, p)
-                                    .on_hover_text(t().field_delete_hint)
-                                    .clicked()
-                                {
-                                    ops.push(FieldOp::Delete(id));
-                                    done = true;
-                                }
-                            });
-                        }
+            if ed.field_edit.is_none() {
+                heading(ui, t().fields, p);
+            }
+            editor(ui, &mut ed.field_edit, fields, p, ops);
+        });
+}
+
+/// The list of fields and the form for one, as used in the card window
+/// and in project settings.
+pub(crate) fn editor(
+    ui: &mut egui::Ui,
+    field_edit: &mut Option<FieldEdit>,
+    fields: &[Field],
+    p: Palette,
+    ops: &mut Vec<FieldOp>,
+) {
+    match field_edit {
+        None => {
+            if fields.is_empty() {
+                caption(ui, t().fields_hint, p);
+            }
+            for field in fields {
+                let text = format!("{}  ·  {}", field.name, kind_name(field.kind));
+                if ui
+                    .add(
+                        Button::new(RichText::new(text).color(p.ink))
+                            .frame(false)
+                            .min_size(vec2(ui.available_width(), 26.0)),
+                    )
+                    .on_hover_text(t().edit_field)
+                    .clicked()
+                {
+                    *field_edit = Some(FieldEdit {
+                        id: Some(field.id),
+                        name: field.name.clone(),
+                        kind: field.kind,
+                        options: field.options.join(", "),
                     });
-                    if done {
-                        ed.field_edit = None;
-                    }
                 }
             }
-        });
+            ui.add_space(4.0);
+            if fields.len() < MAX_FIELDS
+                && ui
+                    .add(
+                        Button::new(RichText::new(t().new_field).color(p.ink))
+                            .fill(p.chip)
+                            .stroke(Stroke::NONE)
+                            .min_size(vec2(ui.available_width(), 30.0)),
+                    )
+                    .clicked()
+            {
+                *field_edit = Some(FieldEdit {
+                    id: None,
+                    name: String::new(),
+                    kind: FieldKind::Text,
+                    options: String::new(),
+                });
+            }
+        }
+        Some(edit) => {
+            let mut done = false;
+            heading(
+                ui,
+                if edit.id.is_some() {
+                    t().edit_field
+                } else {
+                    t().new_field
+                },
+                p,
+            );
+            overline(ui, t().name, p);
+            ui.add(TextEdit::singleline(&mut edit.name).desired_width(f32::INFINITY));
+            overline(ui, t().field_type, p);
+            if edit.id.is_none() {
+                ui.horizontal(|ui| {
+                    for kind in [FieldKind::Text, FieldKind::Number, FieldKind::Choice] {
+                        ui.selectable_value(&mut edit.kind, kind, kind_name(kind));
+                    }
+                });
+            } else {
+                caption(ui, kind_name(edit.kind), p);
+            }
+            if edit.kind == FieldKind::Choice {
+                overline(ui, t().field_options, p);
+                ui.add(
+                    TextEdit::singleline(&mut edit.options)
+                        .hint_text(t().field_options_hint)
+                        .desired_width(f32::INFINITY),
+                );
+            }
+            ui.add_space(6.0);
+            let ready = !edit.name.trim().is_empty()
+                && (edit.kind != FieldKind::Choice
+                    || edit.options.split(',').any(|o| !o.trim().is_empty()));
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled_ui(ready, |ui| accent_button(ui, t().save, p))
+                    .inner
+                    .clicked()
+                {
+                    ops.push(FieldOp::Save {
+                        id: edit.id,
+                        name: edit.name.clone(),
+                        kind: edit.kind,
+                        options: edit.options.clone(),
+                    });
+                    done = true;
+                }
+                if quiet_button(ui, t().back, p.text_secondary).clicked() {
+                    done = true;
+                }
+                if let Some(id) = edit.id {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if danger_button(ui, t().delete, p)
+                            .on_hover_text(t().field_delete_hint)
+                            .clicked()
+                        {
+                            ops.push(FieldOp::Delete(id));
+                            done = true;
+                        }
+                    });
+                }
+            });
+            if done {
+                *field_edit = None;
+            }
+        }
+    }
 }
