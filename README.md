@@ -224,7 +224,12 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 
 | File | What it holds |
 |---|---|
-| `src/app.rs` | The window: ribbon, sidebar, board, lists, cards, status bar, dialogs, keyboard |
+| `src/app.rs` | The app's state, startup, saving, undo and the frame loop |
+| `src/app/board_view.rs` | The board: header and tabs, lists, cards, dragging |
+| `src/app/chrome.rs` | The ribbon, the sidebar and the status bar |
+| `src/app/keys.rs` | Keyboard shortcuts and moving the highlighted card |
+| `src/app/today_view.rs` | The Today view |
+| `src/app/dialog_host.rs` | Showing the open window, and the archive |
 | `src/card_modal.rs` | The card window |
 | `src/calendar_view.rs` | The calendar view |
 | `src/table_view.rs` | The table view |

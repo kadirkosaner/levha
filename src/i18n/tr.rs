@@ -399,4 +399,5 @@ var:ek · var:yorum   yok:ek   yok:yorum",
     new_from_card_template: "Şablondan kart",
     delete_card_template: "Kart şablonunu sil",
     card_from_template: "Şablondan eklendi.",
+    empty_list: "Henüz kart yok. Buraya sürükle ya da aşağıdan ekle.",
 };
