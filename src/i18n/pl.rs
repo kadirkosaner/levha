@@ -419,6 +419,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Nie udało się sprawdzić aktualizacji.",
     check_for_updates: "Sprawdź teraz",
     open_release_page: "Otwórz stronę pobierania",
+    update_install: "Zaktualizuj i uruchom ponownie",
+    update_installing: "Pobieranie aktualizacji… Levha uruchomi się ponownie sama, gdy będzie gotowa.",
+    update_install_failed: "Nie udało się zainstalować aktualizacji. Pobierz ją ze strony wydania.",
 
     // Card templates (1.8)
     save_as_card_template: "Zapisz jako szablon karty",

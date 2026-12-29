@@ -394,6 +394,9 @@ var:ek · var:yorum   yok:ek   yok:yorum",
     update_failed: "Güncelleme denetlenemedi.",
     check_for_updates: "Şimdi denetle",
     open_release_page: "İndirme sayfasını aç",
+    update_install: "Güncelle ve yeniden başlat",
+    update_installing: "Güncelleme indiriliyor… Hazır olunca Levha kendiliğinden yeniden başlar.",
+    update_install_failed: "Güncelleme kurulamadı. Sürüm sayfasından indirebilirsin.",
 
     // Card templates (1.8)
     save_as_card_template: "Kart şablonu olarak kaydet",
