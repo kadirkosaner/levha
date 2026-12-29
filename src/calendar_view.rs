@@ -307,61 +307,60 @@ fn chip(
 ) -> Option<CalendarAction> {
     let mut action = None;
     let id = Id::unique(("calendar-card", entry.id, on));
-    let response = ui
-        .dnd_drag_source(id, CardDrag { card_id: entry.id }, |ui| {
-            let (rect, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), Sense::click());
-            let (fill, text) = match entry.state {
-                Some(DueState::Overdue) => (p.danger_bg, p.danger),
-                Some(DueState::Done) => (p.hover, p.text_tertiary),
-                _ => (p.chip, p.ink),
-            };
-            let before_due = on.is_some() && on != entry.due;
-            let fill = if response.hovered() {
-                p.hover
-            } else if before_due {
-                fill.gamma_multiply(0.5)
-            } else {
-                fill
-            };
-            let painter = ui.painter();
-            painter.rect_filled(rect, 5, fill);
-            let mut x = rect.left() + 8.0;
-            if let Some(color) = entry.color {
-                painter.circle_filled(pos2(x + 3.0, rect.center().y), 3.0, color);
-                x += 11.0;
-            }
-            let title = match (&entry.time, before_due) {
-                (Some(time), false) => format!("{time} {}", entry.title),
-                _ => entry.title.clone(),
-            };
-            let mut job = egui::text::LayoutJob::single_section(
-                title,
-                egui::TextFormat {
-                    font_id: FontId::proportional(12.0),
-                    color: text,
-                    strikethrough: if entry.state == Some(DueState::Done) {
-                        Stroke::new(1.0, text)
-                    } else {
-                        Stroke::NONE
-                    },
-                    ..Default::default()
+    let response = crate::widgets::drag_source(ui, id, CardDrag { card_id: entry.id }, |ui| {
+        let (rect, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), Sense::click());
+        let (fill, text) = match entry.state {
+            Some(DueState::Overdue) => (p.danger_bg, p.danger),
+            Some(DueState::Done) => (p.hover, p.text_tertiary),
+            _ => (p.chip, p.ink),
+        };
+        let before_due = on.is_some() && on != entry.due;
+        let fill = if response.hovered() {
+            p.hover
+        } else if before_due {
+            fill.gamma_multiply(0.5)
+        } else {
+            fill
+        };
+        let painter = ui.painter();
+        painter.rect_filled(rect, 5, fill);
+        let mut x = rect.left() + 8.0;
+        if let Some(color) = entry.color {
+            painter.circle_filled(pos2(x + 3.0, rect.center().y), 3.0, color);
+            x += 11.0;
+        }
+        let title = match (&entry.time, before_due) {
+            (Some(time), false) => format!("{time} {}", entry.title),
+            _ => entry.title.clone(),
+        };
+        let mut job = egui::text::LayoutJob::single_section(
+            title,
+            egui::TextFormat {
+                font_id: FontId::proportional(12.0),
+                color: text,
+                strikethrough: if entry.state == Some(DueState::Done) {
+                    Stroke::new(1.0, text)
+                } else {
+                    Stroke::NONE
                 },
-            );
-            job.wrap.max_width = rect.right() - x - 6.0;
-            job.wrap.max_rows = 1;
-            job.wrap.break_anywhere = true;
-            let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
-            ui.painter().galley(
-                pos2(x, rect.center().y - galley.size().y / 2.0),
-                galley,
-                text,
-            );
-            if response.clicked() {
-                action = Some(CalendarAction::Open(entry.id));
-            }
-            response.on_hover_text(&entry.title)
-        })
-        .response;
+                ..Default::default()
+            },
+        );
+        job.wrap.max_width = rect.right() - x - 6.0;
+        job.wrap.max_rows = 1;
+        job.wrap.break_anywhere = true;
+        let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
+        ui.painter().galley(
+            pos2(x, rect.center().y - galley.size().y / 2.0),
+            galley,
+            text,
+        );
+        if response.clicked() {
+            action = Some(CalendarAction::Open(entry.id));
+        }
+        response.on_hover_text(&entry.title)
+    })
+    .response;
     if !entry.matches {
         ui.painter()
             .rect_filled(response.rect, 5, p.board.gamma_multiply(0.65));

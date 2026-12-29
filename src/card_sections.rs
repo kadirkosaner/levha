@@ -347,13 +347,7 @@ fn attachment_tile(
     if menu.hovered() {
         ui.painter().rect_filled(menu_rect, 6, p.hover);
     }
-    ui.painter().text(
-        menu_rect.center(),
-        egui::Align2::CENTER_CENTER,
-        icons::MORE,
-        icons::font(14.0),
-        p.text_secondary,
-    );
+    crate::widgets::more_dots(ui.painter(), menu_rect.center(), p.text_secondary);
     egui::Popup::from_toggle_button_response(&menu)
         .close_behavior(PopupCloseBehavior::CloseOnClick)
         .show(|ui| {
