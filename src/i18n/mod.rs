@@ -374,7 +374,7 @@ pub struct Strings {
 
     // Shortcuts
     pub shortcuts_title: &'static str,
-    pub shortcuts: [(&'static str, &'static str); 16],
+    pub shortcuts: [(&'static str, &'static str); 17],
     pub shortcuts_note: &'static str,
 
     // Empty board
@@ -539,6 +539,10 @@ pub struct Strings {
     pub tray_show: &'static str,
     #[cfg_attr(not(windows), allow(dead_code))]
     pub tray_quit: &'static str,
+    pub quick_add: &'static str,
+    pub quick_add_hint: &'static str,
+    pub quick_add_placeholder: &'static str,
+    pub quick_added: &'static str,
     pub notifications_title: &'static str,
     pub notifications_desc: &'static str,
     /// The day, 1, 2 and 7 days before the due date.
@@ -718,7 +722,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 38] = [
+        let templates: [fn(&Strings) -> &'static str; 39] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -745,6 +749,7 @@ mod tests {
             |s| s.attachments_count,
             |s| s.comments_count,
             |s| s.more_cards,
+            |s| s.quick_added,
             |s| s.sync_on,
             |s| s.sync_started,
             |s| s.sync_missing,

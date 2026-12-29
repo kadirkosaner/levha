@@ -193,6 +193,7 @@ pub const ES: Strings = Strings {
         ),
         ("Ctrl + Click", "Seleccionar tarjetas una a una"),
         ("Shift + Click", "Seleccionar un rango de tarjetas"),
+        ("Ctrl + Alt + Space", "Añadir rápido, desde cualquier lugar de Windows"),
         ("Esc", "Cerrar una ventana, un menú o la selección"),
     ],
     shortcuts_note: "Los atajos de una sola tecla no funcionan mientras se escribe en un campo de texto.",
@@ -348,6 +349,10 @@ pub const ES: Strings = Strings {
     tray_desc: "Al cerrar la ventana, Levha sigue en el área de notificación para que los recordatorios lleguen igualmente. Para salir, usa su icono.",
     tray_show: "Mostrar Levha",
     tray_quit: "Salir de Levha",
+    quick_add: "Añadir rápido",
+    quick_add_hint: "Ctrl+Alt+Espacio abre esto desde cualquier lugar de Windows, incluso con Levha en la bandeja.",
+    quick_add_placeholder: "¿Qué hay que hacer?",
+    quick_added: "Añadida a {}.",
     notifications_title: "Notificaciones de recordatorios",
     notifications_desc: "Muestra una notificación del sistema cuando salta un recordatorio.",
     reminder_options: [
