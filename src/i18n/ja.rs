@@ -206,6 +206,10 @@ pub const JA: Strings = Strings {
     label_delete_hint: "このラベルはすべてのカードから削除されます",
     one_week: "1 週間",
     remove_date: "期限を削除",
+    due_time: "時刻",
+    start_date: "開始日",
+    due_tab: "期限",
+    remove_start: "開始日を削除",
     cover_color: "カバーの色",
     remove_cover: "カバーを削除",
 

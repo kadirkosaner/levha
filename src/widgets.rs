@@ -8,7 +8,7 @@ use eframe::egui::{
 
 use crate::i18n::t;
 use crate::icons::{self, icon};
-use crate::model::{Card, DueState, Label, format_day};
+use crate::model::{Card, DueState, Label};
 use crate::theme::{Palette, label_color, mix};
 
 pub fn semibold(size: f32) -> FontId {
@@ -152,9 +152,9 @@ pub fn badge(
 
 /// The line under a card title: due date, description and checklist.
 pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette) {
-    if let (Some(due), Some(state)) = (card.due, card.due_state(today)) {
+    if let (Some(_), Some(state)) = (card.due, card.due_state(today)) {
         let (fill, color) = due_colors(state, p);
-        let mut text = RichText::new(format_day(due, today))
+        let mut text = RichText::new(crate::model::schedule_text(card, today, false))
             .size(12.0)
             .color(color);
         if state == DueState::Overdue {

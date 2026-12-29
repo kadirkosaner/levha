@@ -219,6 +219,10 @@ pub const EN: Strings = Strings {
     label_delete_hint: "The label is removed from every card",
     one_week: "1 week",
     remove_date: "Remove date",
+    due_time: "Time",
+    start_date: "Start date",
+    due_tab: "Due date",
+    remove_start: "Remove start",
     cover_color: "Cover color",
     remove_cover: "Remove cover",
 

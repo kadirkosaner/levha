@@ -26,7 +26,7 @@ The interface is available in 12 languages: English, Türkçe, Deutsch, Español
 Click a card to open it:
 
 - **Labels**: each project starts with six (Easy, Waiting, Important, Urgent, Idea, Info). On the card they show as a small colored dot and a name. Rename them, recolor them or add your own.
-- **Due date** from a calendar. A date turns yellow when it is close and red when it is late; a green check marks it done.
+- **Due date** from a calendar, with an optional **time** and **start date**. A date turns yellow when it is close and red when it is late; a green check marks it done.
 - **Reminder** on the day or 1, 2 or 7 days before the due date, at a time you pick, and **Repeat** every day, week or month. When a repeating card is done, the next one opens below it.
 - **Cover**: a soft colored band, or one of the card's images.
 - **Checklist** with progress on the card, such as `☑ 2/4`.
@@ -46,7 +46,7 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 - **Today** in the sidebar gathers late cards and cards due today or tomorrow from every project.
 - **Table**, the third tab, lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort; cards can be grouped by list.
 - **Summary**, the fourth tab, shows number tiles (done this week, overdue, open, due this week), a bar chart of cards finished per week, cards per list and the most overdue cards.
-- **Calendar**, the tab beside Board, shows the month with each card on its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day.
+- **Calendar**, the tab beside Board, shows the month with each card on its due date, or on every day from its start date to its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day.
 
 **Safety**
 

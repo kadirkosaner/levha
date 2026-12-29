@@ -55,6 +55,10 @@ struct Row {
     position: usize,
     labels: Vec<(String, u8)>,
     due: Option<NaiveDate>,
+    /// Sorts timed cards of a day before the untimed ones.
+    due_key: Option<(NaiveDate, crate::model::TimeOfDay)>,
+    /// The dates as shown: "Dec 30 14:00", "Dec 28 – Dec 30".
+    due_text: String,
     state: Option<DueState>,
     progress: Option<(usize, usize)>,
     attachments: usize,
@@ -84,6 +88,8 @@ impl Row {
                 .map(|label| (label.name.clone(), label.color))
                 .collect(),
             due: card.due,
+            due_key: card.due_key(),
+            due_text: crate::model::schedule_text(card, today, false),
             state: card.due_state(today),
             progress: card.progress(),
             attachments: card.attachments.len(),
@@ -108,7 +114,7 @@ fn sort_rows(rows: &mut [Row], sort: TableSort) {
             SortKey::Title => Some(fold(&a.title).cmp(&fold(&b.title))),
             SortKey::List => Some(a.list_index.cmp(&b.list_index)),
             SortKey::Created => Some(a.created.cmp(&b.created)),
-            SortKey::Due => match (a.due, b.due) {
+            SortKey::Due => match (a.due_key, b.due_key) {
                 (Some(x), Some(y)) => Some(x.cmp(&y)),
                 (Some(_), None) => return Ordering::Less,
                 (None, Some(_)) => return Ordering::Greater,
@@ -357,8 +363,7 @@ impl LevhaApp {
                                     }
                                 });
                                 row.col(|ui| {
-                                    if let (Some(due), Some(state)) = (row_data.due, row_data.state)
-                                    {
+                                    if let (Some(_), Some(state)) = (row_data.due, row_data.state) {
                                         let (fill, color) = due_colors(state, p);
                                         Frame::new()
                                             .fill(fill)
@@ -372,7 +377,7 @@ impl LevhaApp {
                                                     ui.spacing_mut().item_spacing.x = 4.0;
                                                     ui.label(icon(due_icon(state), 11.0, color));
                                                     ui.label(
-                                                        RichText::new(format_day(due, today))
+                                                        RichText::new(&row_data.due_text)
                                                             .size(12.0)
                                                             .color(color),
                                                     );
@@ -450,6 +455,10 @@ mod tests {
             position,
             labels: Vec::new(),
             due: due.and_then(|day| NaiveDate::from_ymd_opt(2026, 12, day)),
+            due_key: due
+                .and_then(|day| NaiveDate::from_ymd_opt(2026, 12, day))
+                .map(|day| (day, crate::model::TimeOfDay::default())),
+            due_text: String::new(),
             state: None,
             progress: None,
             attachments: 0,
