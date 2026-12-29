@@ -104,7 +104,7 @@ impl LevhaApp {
                     let small =
                         |text: String| RichText::new(text).size(11.5).color(p.text_secondary);
                     if let (View::Board, Some((name, lists, cards))) = (self.view, &project) {
-                        ui.label(icon(icons::PROJECT, 12.0, p.text_tertiary));
+                        crate::widgets::project_swatch(ui, p.text_tertiary, 8.0, 14.0);
                         ui.label(small(name.clone()));
                         ui.label(small(format!(
                             "· {}",
@@ -420,7 +420,7 @@ impl LevhaApp {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(icon(icons::PROJECT, 15.0, project_color(id)));
+                    crate::widgets::project_swatch(ui, project_color(id), 10.0, 26.0);
                     let name_width = (ui.available_width() - 32.0).max(40.0);
                     let text = if active {
                         RichText::new(name).font(medium(13.0)).color(p.ink)

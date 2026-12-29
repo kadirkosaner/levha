@@ -112,21 +112,18 @@ impl LevhaApp {
             .frame(modal_frame(p, 0))
             .show(ctx, |ui| {
                 ui.set_width(WIDTH);
-                if let Some(path) = &cover_image {
-                    let (rect, _) =
-                        ui.allocate_exact_size(vec2(WIDTH, IMAGE_COVER), Sense::hover());
-                    crate::widgets::image_cover(
-                        ui,
-                        rect,
-                        &crate::widgets::file_uri(path),
-                        top_rounded(12),
-                        p,
-                    );
-                } else if let Some(color) = ed.draft.cover {
-                    let (rect, _) = ui.allocate_exact_size(vec2(WIDTH, 56.0), Sense::hover());
-                    ui.painter()
-                        .rect_filled(rect, top_rounded(12), p.cover(color));
-                }
+                // The cover is painted once the window's width is known, so
+                // it reaches both edges.
+                let cover_band = if cover_image.is_some() {
+                    Some(
+                        ui.allocate_exact_size(vec2(WIDTH, IMAGE_COVER), Sense::hover())
+                            .0,
+                    )
+                } else if ed.draft.cover.is_some() {
+                    Some(ui.allocate_exact_size(vec2(WIDTH, 56.0), Sense::hover()).0)
+                } else {
+                    None
+                };
                 Frame::new().inner_margin(Margin::same(24)).show(ui, |ui| {
                     ui.set_width(WIDTH - 48.0);
                     ui.add(
@@ -209,6 +206,25 @@ impl LevhaApp {
                             });
                         });
                 });
+                if let Some(band) = cover_band {
+                    let whole = ui.min_rect();
+                    let band = egui::Rect::from_min_max(
+                        egui::pos2(whole.left(), band.top()),
+                        egui::pos2(whole.right(), band.bottom()),
+                    );
+                    if let Some(path) = &cover_image {
+                        crate::widgets::image_cover(
+                            ui,
+                            band,
+                            &crate::widgets::file_uri(path),
+                            top_rounded(12),
+                            p,
+                        );
+                    } else if let Some(color) = ed.draft.cover {
+                        ui.painter()
+                            .rect_filled(band, top_rounded(12), p.cover(color));
+                    }
+                }
                 // The close button sits in the top-right corner, over the cover if there is one.
                 let corner = ui.min_rect().right_top();
                 let close_rect =
