@@ -430,6 +430,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Impossible de vérifier les mises à jour.",
     check_for_updates: "Vérifier maintenant",
     open_release_page: "Ouvrir la page de téléchargement",
+    update_install: "Mettre à jour et redémarrer",
+    update_installing: "Téléchargement de la mise à jour… Levha redémarre tout seul une fois prêt.",
+    update_install_failed: "La mise à jour n’a pas pu être installée. Téléchargez-la plutôt depuis la page de la version.",
 
     // Card templates (1.8)
     save_as_card_template: "Enregistrer comme modèle de carte",

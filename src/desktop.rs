@@ -55,12 +55,13 @@ fn take_due(
 /// brought forward, and this start should end: two copies would each keep
 /// their own board and save over each other. Windows only; elsewhere always
 /// false.
-pub fn already_running(data_dir: &std::path::Path) -> bool {
+/// With `wait`, gives a closing copy a few seconds to go first.
+pub fn already_running(data_dir: &std::path::Path, wait: bool) -> bool {
     #[cfg(windows)]
-    return windows::already_running(data_dir);
+    return windows::already_running(data_dir, wait);
     #[cfg(not(windows))]
     {
-        let _ = data_dir;
+        let _ = (data_dir, wait);
         false
     }
 }
@@ -157,8 +158,8 @@ mod windows {
         data_dir.join("levha.window")
     }
 
-    pub fn already_running(data_dir: &Path) -> bool {
-        use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+    pub fn already_running(data_dir: &Path, wait: bool) -> bool {
+        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError};
         use windows_sys::Win32::System::Threading::CreateMutexW;
         use windows_sys::Win32::UI::WindowsAndMessaging::IsWindow;
         let name: Vec<u16> = "Local\\Levha.SingleInstance"
@@ -168,9 +169,23 @@ mod windows {
         // SAFETY: the name is NUL-terminated. The handle is kept open for the
         // life of the process on purpose: Windows frees it when Levha exits,
         // even after a crash.
-        let exists = unsafe {
-            let handle = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
-            !handle.is_null() && GetLastError() == ERROR_ALREADY_EXISTS
+        let mut tries = if wait { 40 } else { 1 };
+        let exists = loop {
+            // SAFETY: as above; a handle to a mutex someone else owns is
+            // closed before trying again.
+            let exists = unsafe {
+                let handle = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+                let exists = !handle.is_null() && GetLastError() == ERROR_ALREADY_EXISTS;
+                if exists && tries > 1 {
+                    CloseHandle(handle);
+                }
+                exists
+            };
+            tries -= 1;
+            if !exists || tries == 0 {
+                break exists;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
         };
         if !exists {
             return false;

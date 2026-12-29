@@ -392,6 +392,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "更新を確認できませんでした。",
     check_for_updates: "今すぐ確認",
     open_release_page: "ダウンロードページを開く",
+    update_install: "更新して再起動",
+    update_installing: "更新をダウンロードしています… 準備ができると Levha は自動的に再起動します。",
+    update_install_failed: "更新をインストールできませんでした。リリースページからダウンロードしてください。",
 
     // Card templates (1.8)
     save_as_card_template: "カードテンプレートとして保存",

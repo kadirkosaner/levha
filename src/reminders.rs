@@ -48,6 +48,19 @@ impl LevhaApp {
         ctx.request_repaint_after(Duration::from_secs(30));
     }
 
+    /// The new version is in place: save, start it, and close for real.
+    pub(crate) fn restart_into_update(&mut self) {
+        let _ = crate::store::save(&self.path, &self.board, self.prefs);
+        if let Ok(exe) = std::env::current_exe()
+            && std::process::Command::new(exe)
+                .arg(crate::update::AFTER_UPDATE)
+                .spawn()
+                .is_ok()
+        {
+            self.desktop.quit.store(true, Ordering::Relaxed);
+        }
+    }
+
     /// With the tray on, closing the window hides it; Quit in the tray menu
     /// closes it for real.
     fn handle_close(&mut self, ctx: &egui::Context) {

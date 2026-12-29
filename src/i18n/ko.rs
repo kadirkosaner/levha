@@ -380,6 +380,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "업데이트를 확인할 수 없습니다.",
     check_for_updates: "지금 확인",
     open_release_page: "다운로드 페이지 열기",
+    update_install: "업데이트 후 다시 시작",
+    update_installing: "업데이트를 내려받는 중… 준비되면 Levha가 자동으로 다시 시작됩니다.",
+    update_install_failed: "업데이트를 설치하지 못했습니다. 릴리스 페이지에서 내려받으세요.",
 
     // Card templates (1.8)
     save_as_card_template: "카드 템플릿으로 저장",

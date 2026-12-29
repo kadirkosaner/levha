@@ -432,6 +432,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Impossibile controllare gli aggiornamenti.",
     check_for_updates: "Controlla ora",
     open_release_page: "Apri pagina di download",
+    update_install: "Aggiorna e riavvia",
+    update_installing: "Download dell’aggiornamento… Levha si riavvia da solo quando è pronto.",
+    update_install_failed: "Impossibile installare l’aggiornamento. Scaricalo invece dalla pagina della versione.",
 
     // Card templates (1.8)
     save_as_card_template: "Salva come modello di scheda",

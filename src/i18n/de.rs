@@ -411,6 +411,9 @@ has:attachment · has:comment   no:attachment   no:comment",
     update_failed: "Update-Prüfung fehlgeschlagen.",
     check_for_updates: "Jetzt prüfen",
     open_release_page: "Download-Seite öffnen",
+    update_install: "Aktualisieren und neu starten",
+    update_installing: "Das Update wird heruntergeladen… Levha startet danach von selbst neu.",
+    update_install_failed: "Das Update konnte nicht installiert werden. Laden Sie es stattdessen von der Release-Seite herunter.",
 
     // Card templates (1.8)
     save_as_card_template: "Als Kartenvorlage speichern",
