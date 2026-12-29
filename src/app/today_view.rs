@@ -36,7 +36,7 @@ impl LevhaApp {
                 }
             }
         }
-        items.sort_by_key(|item| item.card.due);
+        items.sort_by_key(|item| item.card.due_key());
         items
     }
 

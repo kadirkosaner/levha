@@ -239,6 +239,10 @@ pub const FR: Strings = Strings {
     label_delete_hint: "L’étiquette est retirée de toutes les cartes",
     one_week: "1 semaine",
     remove_date: "Supprimer la date",
+    due_time: "Heure",
+    start_date: "Début",
+    due_tab: "Échéance",
+    remove_start: "Retirer le début",
     cover_color: "Couleur de couverture",
     remove_cover: "Supprimer la couverture",
 

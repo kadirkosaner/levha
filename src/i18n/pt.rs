@@ -238,6 +238,10 @@ pub const PT: Strings = Strings {
     label_delete_hint: "A etiqueta é removida de todos os cartões",
     one_week: "1 semana",
     remove_date: "Remover data",
+    due_time: "Hora",
+    start_date: "Início",
+    due_tab: "Prazo",
+    remove_start: "Remover início",
     cover_color: "Cor da capa",
     remove_cover: "Remover capa",
 

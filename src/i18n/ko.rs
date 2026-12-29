@@ -194,6 +194,10 @@ pub const KO: Strings = Strings {
     label_delete_hint: "모든 카드에서 레이블이 제거됩니다",
     one_week: "1주 후",
     remove_date: "날짜 제거",
+    due_time: "시간",
+    start_date: "시작일",
+    due_tab: "마감일",
+    remove_start: "시작일 제거",
     cover_color: "커버 색상",
     remove_cover: "커버 제거",
 

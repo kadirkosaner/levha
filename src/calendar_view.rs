@@ -29,9 +29,22 @@ struct Entry {
     id: u64,
     title: String,
     due: Option<NaiveDate>,
+    start: Option<NaiveDate>,
+    /// "14:00" when the card has a time.
+    time: Option<String>,
     state: Option<DueState>,
     color: Option<Color32>,
     matches: bool,
+}
+
+impl Entry {
+    fn spans(&self, day: NaiveDate) -> bool {
+        match (self.start, self.due) {
+            (Some(start), Some(due)) => start <= day && day <= due,
+            (None, Some(due)) => day == due,
+            _ => false,
+        }
+    }
 }
 
 impl LevhaApp {
@@ -57,6 +70,8 @@ impl LevhaApp {
                 id: card.id,
                 title: card.title.clone(),
                 due: card.due,
+                start: card.start,
+                time: card.due_time.map(|time| time.label()),
                 state: card.due_state(today),
                 color: card
                     .labels
@@ -222,7 +237,10 @@ impl LevhaApp {
                 },
             );
 
-            let cards: Vec<&Entry> = entries.iter().filter(|e| e.due == Some(day)).collect();
+            // Every day from the start to the due date; on the due day the
+            // timed cards come first, in order.
+            let mut cards: Vec<&Entry> = entries.iter().filter(|e| e.spans(day)).collect();
+            cards.sort_by_key(|e| (e.due != Some(day), e.time.is_none(), e.time.clone()));
             if cards.is_empty() {
                 continue;
             }
@@ -244,7 +262,7 @@ impl LevhaApp {
             child.set_clip_rect(list.intersect(grid));
             child.spacing_mut().item_spacing.y = 3.0;
             for entry in &cards[..shown] {
-                if let Some(action) = chip(&mut child, entry, p, list.width()) {
+                if let Some(action) = chip(&mut child, entry, Some(day), p, list.width()) {
                     actions.push(action);
                 }
             }
@@ -266,7 +284,7 @@ impl LevhaApp {
                             .color(p.ink),
                     );
                     for entry in &cards {
-                        if let Some(action) = chip(ui, entry, p, 220.0) {
+                        if let Some(action) = chip(ui, entry, Some(day), p, 220.0) {
                             actions.push(action);
                         }
                     }
@@ -278,9 +296,17 @@ impl LevhaApp {
 
 /// A card on the calendar: a colored dot, its title, and the due state as
 /// a tint. Drag it to another day, or click to open it.
-fn chip(ui: &mut egui::Ui, entry: &Entry, p: Palette, width: f32) -> Option<CalendarAction> {
+/// `on` is the day the chip is drawn on: on the days before its due date a
+/// card that spans several days is drawn lighter.
+fn chip(
+    ui: &mut egui::Ui,
+    entry: &Entry,
+    on: Option<NaiveDate>,
+    p: Palette,
+    width: f32,
+) -> Option<CalendarAction> {
     let mut action = None;
-    let id = Id::unique(("calendar-card", entry.id));
+    let id = Id::unique(("calendar-card", entry.id, on));
     let response = ui
         .dnd_drag_source(id, CardDrag { card_id: entry.id }, |ui| {
             let (rect, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), Sense::click());
@@ -289,7 +315,14 @@ fn chip(ui: &mut egui::Ui, entry: &Entry, p: Palette, width: f32) -> Option<Cale
                 Some(DueState::Done) => (p.hover, p.text_tertiary),
                 _ => (p.chip, p.ink),
             };
-            let fill = if response.hovered() { p.hover } else { fill };
+            let before_due = on.is_some() && on != entry.due;
+            let fill = if response.hovered() {
+                p.hover
+            } else if before_due {
+                fill.gamma_multiply(0.5)
+            } else {
+                fill
+            };
             let painter = ui.painter();
             painter.rect_filled(rect, 5, fill);
             let mut x = rect.left() + 8.0;
@@ -297,8 +330,12 @@ fn chip(ui: &mut egui::Ui, entry: &Entry, p: Palette, width: f32) -> Option<Cale
                 painter.circle_filled(pos2(x + 3.0, rect.center().y), 3.0, color);
                 x += 11.0;
             }
+            let title = match (&entry.time, before_due) {
+                (Some(time), false) => format!("{time} {}", entry.title),
+                _ => entry.title.clone(),
+            };
             let mut job = egui::text::LayoutJob::single_section(
-                entry.title.clone(),
+                title,
                 egui::TextFormat {
                     font_id: FontId::proportional(12.0),
                     color: text,
@@ -381,7 +418,7 @@ fn undated_column(
             ui.spacing_mut().item_spacing.y = 4.0;
             for entry in undated {
                 Frame::new().inner_margin(Margin::ZERO).show(ui, |ui| {
-                    if let Some(action) = chip(ui, entry, p, width) {
+                    if let Some(action) = chip(ui, entry, None, p, width) {
                         actions.push(action);
                     }
                 });

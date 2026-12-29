@@ -220,6 +220,10 @@ pub const DE: Strings = Strings {
     label_delete_hint: "Das Label wird von allen Karten entfernt",
     one_week: "1 Woche",
     remove_date: "Datum entfernen",
+    due_time: "Uhrzeit",
+    start_date: "Beginn",
+    due_tab: "Fällig",
+    remove_start: "Beginn entfernen",
     cover_color: "Titelfarbe",
     remove_cover: "Titelbild entfernen",
 
