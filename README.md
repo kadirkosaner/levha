@@ -70,6 +70,10 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 
 Press **Ctrl+Alt+Space** anywhere in Windows, even while Levha is in the tray, to add a card without looking for it first: type it, pick the project and list, press Enter. It is also in the tray menu and the command palette (Ctrl+P). If another program already uses the shortcut, the tray menu and the palette still work.
 
+**Project settings**
+
+The ⋯ menu of a project, in the sidebar or above the board, opens **Project settings**: its name and colour, the board background, labels, custom fields and the archive in one place.
+
 **Custom fields**
 
 In the card window, **Fields** adds fields of your own to the project: text, a number, or a choice from a list such as "Low, Medium, High". Every card of the project can fill them in; the table view shows them as sortable columns, and search finds their values.
@@ -247,6 +251,7 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 | `src/app/today_view.rs` | The Today view |
 | `src/app/dialog_host.rs` | Showing the open window, and the archive |
 | `src/card_fields.rs` | Custom fields in the card window |
+| `src/app/project_settings.rs` | The project settings window |
 | `src/app/quick_add.rs` | The quick-add window (Ctrl+Alt+Space, tray, palette) |
 | `src/app/sync_host.rs` | Watching the save file, merging another computer's changes, choosing the sync folder |
 | `src/sync.rs` | The three-way merge of two boards and finding sync apps' conflicted copies |

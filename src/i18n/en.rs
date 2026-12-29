@@ -357,6 +357,10 @@ pub const EN: Strings = Strings {
     csv_button: "Export CSV",
     archive_search: "Search the archive",
     archive_no_match: "No archived card matches.",
+    project_settings: "Project settings",
+    project_color: "Colour",
+    archived_count: "Archived cards: {}",
+    open_archive: "Open archive",
     notifications_title: "Reminder notifications",
     notifications_desc: "Show a system notification when a reminder goes off.",
     reminder_options: [

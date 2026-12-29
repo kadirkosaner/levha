@@ -366,6 +366,10 @@ pub const PL: Strings = Strings {
     csv_button: "Eksportuj CSV",
     archive_search: "Szukaj w Archiwum",
     archive_no_match: "Żadna zarchiwizowana karta nie pasuje.",
+    project_settings: "Ustawienia projektu",
+    project_color: "Kolor",
+    archived_count: "Zarchiwizowane karty: {}",
+    open_archive: "Otwórz archiwum",
     notifications_title: "Powiadomienia o przypomnieniach",
     notifications_desc: "Pokazuj powiadomienie systemowe, gdy nadejdzie czas przypomnienia.",
     reminder_options: [
