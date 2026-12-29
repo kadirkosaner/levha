@@ -280,10 +280,19 @@ impl LevhaApp {
         let Some(project) = self.board.projects.get(&project_id) else {
             return false;
         };
+        let query_id = Id::unique("archive-query");
+        let mut query: String = ctx.data_mut(|data| data.get_temp(query_id).unwrap_or_default());
+        let needle = crate::filter::fold(query.trim());
+        let total = project.archived.len();
         let rows: Vec<(u64, String, String)> = project
             .archived
             .iter()
             .filter_map(|id| project.cards.get(id))
+            .filter(|card| {
+                needle.is_empty()
+                    || crate::filter::fold(&card.title).contains(&needle)
+                    || crate::filter::fold(&card.note).contains(&needle)
+            })
             .map(|card| {
                 let from = card
                     .archived_from
@@ -307,8 +316,22 @@ impl LevhaApp {
                         .color(p.text_secondary),
                 );
                 ui.add_space(10.0);
-                if rows.is_empty() {
+                if total > 0 {
+                    let field = ui.add(
+                        TextEdit::singleline(&mut query)
+                            .hint_text(t().archive_search)
+                            .desired_width(f32::INFINITY)
+                            .margin(Margin::symmetric(10, 6)),
+                    );
+                    if ui.memory(|memory| memory.focused().is_none()) {
+                        field.request_focus();
+                    }
+                    ui.add_space(8.0);
+                }
+                if total == 0 {
                     ui.label(RichText::new(t().archive_empty).color(p.text_secondary));
+                } else if rows.is_empty() {
+                    ui.label(RichText::new(t().archive_no_match).color(p.text_secondary));
                 } else {
                     ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                         for (id, title, from) in &rows {
@@ -372,6 +395,14 @@ impl LevhaApp {
         {
             self.touch();
         }
+        // The search starts empty the next time the archive opens.
+        ctx.data_mut(|data| {
+            if keep {
+                data.insert_temp(query_id, query);
+            } else {
+                data.remove::<String>(query_id);
+            }
+        });
         keep
     }
 }

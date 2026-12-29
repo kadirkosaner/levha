@@ -78,6 +78,7 @@ struct Requests {
     open_folder: bool,
     import: bool,
     export: bool,
+    csv: bool,
     restore_file: bool,
     sync_choose: bool,
     sync_stop: bool,
@@ -248,6 +249,9 @@ impl LevhaApp {
         }
         if asked.export {
             self.start_export(ctx);
+        }
+        if asked.csv {
+            self.start_csv_export(ctx);
         }
         if asked.restore_file && self.start_restore_file(ctx) {
             keep = false;
@@ -502,6 +506,11 @@ fn data(
     setting_row(ui, p, t().export_title, t().export_desc, |ui| {
         if outline_icon_button(ui, icons::FILE, t().export_button, p).clicked() {
             asked.export = true;
+        }
+    });
+    setting_row(ui, p, t().csv_title, t().csv_desc, |ui| {
+        if outline_icon_button(ui, icons::TABLE, t().csv_button, p).clicked() {
+            asked.csv = true;
         }
     });
     setting_row(ui, p, t().restore_file, t().restore_file_desc, |ui| {

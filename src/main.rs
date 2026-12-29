@@ -2,6 +2,7 @@
 
 mod app;
 mod calendar_view;
+mod card_fields;
 mod card_modal;
 mod card_sections;
 mod command_palette;
