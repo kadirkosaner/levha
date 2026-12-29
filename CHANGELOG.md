@@ -10,6 +10,12 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 - **Export as CSV** (Settings → Files and backups, or the command palette): the open project's cards in a spreadsheet, with custom fields as columns. It uses a semicolon where Excel expects one (languages that write decimals with a comma) and opens with the right letters in Excel.
 - **Search in the archive**: the archive window has a search box for titles and descriptions.
 
+### Fixed
+- Clicking a card to open it no longer lifts it out of its list for a moment: a card starts moving only once the mouse really moves, and then stays under the pointer where it was grabbed instead of jumping to its centre. Same in the calendar.
+- The card window's colour or image cover now reaches both edges of the window.
+- The ⋯ menu buttons are drawn as three clear dots instead of faint specks, and projects in the sidebar show a coloured square in line with their name instead of a small folder icon.
+
+
 ## [2.0.0] - 2026-12-29
 
 ### Added

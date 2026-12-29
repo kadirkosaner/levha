@@ -810,7 +810,7 @@ impl LevhaApp {
         let label_dots = compact || !self.prefs.label_names;
         let today = self.today;
         let draw = |ui: &mut egui::Ui| {
-            ui.dnd_drag_source(drag_id, CardDrag { card_id: card.id }, |ui| {
+            crate::widgets::drag_source(ui, drag_id, CardDrag { card_id: card.id }, |ui| {
                 frame.show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.spacing_mut().item_spacing.y = if compact { 4.0 } else { 6.0 };

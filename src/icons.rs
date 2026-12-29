@@ -20,7 +20,6 @@ pub const SEARCH: &str = "\u{e155}"; // search
 pub const COMMAND: &str = "\u{e09e}"; // command
 pub const SETTINGS: &str = "\u{e158}"; // settings
 pub const PLUS: &str = "\u{e141}"; // plus
-pub const MORE: &str = "\u{e0ba}"; // ellipsis
 pub const SIDEBAR: &str = "\u{e12e}"; // panel-left
 pub const CLOSE: &str = "\u{e1b2}"; // x
 pub const CLOCK: &str = "\u{e08b}"; // clock
