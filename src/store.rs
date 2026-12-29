@@ -6,8 +6,31 @@ use crate::model::{Board, normalize};
 use crate::theme::ThemeId;
 
 pub fn data_path() -> PathBuf {
+    if let Some(portable) = portable_data_path() {
+        return portable;
+    }
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
     base.join("Levha")
+}
+
+/// When a `portable` file (or an existing `Levha.data` folder) sits next to
+/// the executable, board files live in `Levha.data` beside it instead of
+/// the usual user data directory.
+pub fn portable_data_path() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let data = dir.join("Levha.data");
+    let marker = dir.join("portable");
+    if !(marker.is_file() || data.is_dir()) {
+        return None;
+    }
+    let _ = fs::create_dir_all(&data);
+    Some(data)
+}
+
+/// True when this run is using data next to the executable.
+pub fn is_portable() -> bool {
+    portable_data_path().is_some()
 }
 
 /// Settings kept next to the board in the save file, each as its own
@@ -32,6 +55,8 @@ pub struct Prefs {
     pub tray: bool,
     /// System notifications for reminders (Windows).
     pub notifications: bool,
+    /// Check GitHub for a newer Levha release when Settings → About opens.
+    pub update_check: bool,
 }
 
 impl Default for Prefs {
@@ -47,6 +72,7 @@ impl Default for Prefs {
             start_on_today: false,
             tray: true,
             notifications: true,
+            update_check: true,
         }
     }
 }
@@ -81,10 +107,11 @@ impl Prefs {
             start_on_today: get(value, "start_on_today").unwrap_or(defaults.start_on_today),
             tray: get(value, "tray").unwrap_or(defaults.tray),
             notifications: get(value, "notifications").unwrap_or(defaults.notifications),
+            update_check: get(value, "update_check").unwrap_or(defaults.update_check),
         }
     }
 
-    const KEYS: [&str; 10] = [
+    const KEYS: [&str; 11] = [
         "theme",
         "compact",
         "language",
@@ -95,6 +122,7 @@ impl Prefs {
         "start_on_today",
         "tray",
         "notifications",
+        "update_check",
     ];
 
     fn write(&self, object: &mut serde_json::Map<String, serde_json::Value>) {
@@ -111,6 +139,7 @@ impl Prefs {
         object.insert("start_on_today".to_owned(), json!(self.start_on_today));
         object.insert("tray".to_owned(), json!(self.tray));
         object.insert("notifications".to_owned(), json!(self.notifications));
+        object.insert("update_check".to_owned(), json!(self.update_check));
     }
 }
 
@@ -207,6 +236,11 @@ pub fn save(path: &Path, board: &Board, prefs: Prefs) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Suggested file name for a board export, e.g. `levha-2026-11-26.json`.
+pub fn export_file_name(today: chrono::NaiveDate) -> String {
+    format!("levha-{today}.json")
+}
+
 /// Files bigger than this aren't copied in as attachments.
 pub const MAX_ATTACHMENT_BYTES: u64 = 100 * 1024 * 1024;
 
@@ -220,6 +254,7 @@ pub fn attachment_path(path: &Path, file: &str) -> Option<PathBuf> {
     crate::model::is_safe_attachment_path(file).then(|| attachments_dir(path).join(file))
 }
 
+#[derive(Debug)]
 pub enum AttachError {
     TooBig,
     Io,
@@ -351,8 +386,61 @@ pub fn migrate_backup_dir(path: &Path) {
     let _ = prune_backups(&new);
 }
 
+/// Folder next to a backup JSON that holds a copy of `attachments/`,
+/// e.g. `levha-2026-11-26.json` → `levha-2026-11-26-files/`.
+pub fn backup_files_dir(json: &Path) -> PathBuf {
+    let stem = json
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("levha");
+    json.with_file_name(format!("{stem}-files"))
+}
+
+fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if from.is_dir() {
+            copy_dir(&from, &to)?;
+        } else if from.is_file() {
+            fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
+}
+
+/// Copies the live attachments folder beside a backup JSON, if any exist.
+fn backup_attachments(save_path: &Path, backup_json: &Path) -> std::io::Result<()> {
+    let src = attachments_dir(save_path);
+    if !src.is_dir() {
+        return Ok(());
+    }
+    let dst = backup_files_dir(backup_json);
+    if dst.exists() {
+        let _ = fs::remove_dir_all(&dst);
+    }
+    copy_dir(&src, &dst)
+}
+
+/// Puts attachment files from a backup back into the live data folder.
+/// Older backups without a `-files` folder leave attachments as they are.
+pub fn restore_attachments(save_path: &Path, backup_json: &Path) -> std::io::Result<()> {
+    let src = backup_files_dir(backup_json);
+    if !src.is_dir() {
+        return Ok(());
+    }
+    let dst = attachments_dir(save_path);
+    if dst.exists() {
+        fs::remove_dir_all(&dst)?;
+    }
+    copy_dir(&src, &dst)
+}
+
 /// On the first run of a day, copies the save file into `backups/` as
-/// `levha-YYYY-MM-DD.json` and drops all but the newest ten copies.
+/// `levha-YYYY-MM-DD.json` (and attachments into a sibling `-files` folder)
+/// and drops all but the newest ten copies.
 /// Returns the copy it made, if any.
 pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Option<PathBuf>> {
     if !path.exists() {
@@ -365,6 +453,7 @@ pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Op
         None
     } else {
         fs::copy(path, &target)?;
+        backup_attachments(path, &target)?;
         Some(target)
     };
     prune_backups(&dir)?;
@@ -372,13 +461,14 @@ pub fn daily_backup(path: &Path, today: chrono::NaiveDate) -> std::io::Result<Op
 }
 
 /// Copies the save file into `backups/` right now, named by date and time,
-/// and keeps the newest ten copies.
+/// with attachments beside it, and keeps the newest ten copies.
 pub fn backup_now(path: &Path) -> std::io::Result<PathBuf> {
     let dir = backup_dir(path);
     fs::create_dir_all(&dir)?;
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
     let target = dir.join(format!("levha-{stamp}.json"));
     fs::copy(path, &target)?;
+    backup_attachments(path, &target)?;
     prune_backups(&dir)?;
     Ok(target)
 }
@@ -416,7 +506,11 @@ fn prune_backups(dir: &Path) -> std::io::Result<()> {
     let copies = backup_files(dir);
     let extra = copies.len().saturating_sub(BACKUPS_KEPT);
     for old in copies.into_iter().take(extra) {
-        let _ = fs::remove_file(old);
+        let files = backup_files_dir(&old);
+        let _ = fs::remove_file(&old);
+        if files.is_dir() {
+            let _ = fs::remove_dir_all(files);
+        }
     }
     Ok(())
 }
@@ -510,6 +604,29 @@ mod tests {
     }
 
     #[test]
+    fn an_exported_board_opens_again_with_the_same_projects() {
+        let path = std::env::temp_dir().join(format!("levha-export-{}.json", std::process::id()));
+        let mut board = Board::empty();
+        board.add_project("Export me");
+        let prefs = Prefs {
+            theme: ThemeId::Dark,
+            language: Some(Lang::Tr),
+            ..Prefs::default()
+        };
+        save(&path, &board, prefs).unwrap();
+        let loaded = load(&path);
+        let _ = fs::remove_file(&path);
+        assert!(loaded.from_disk);
+        assert_eq!(loaded.prefs.theme, ThemeId::Dark);
+        assert_eq!(loaded.prefs.language, Some(Lang::Tr));
+        assert_eq!(loaded.board.active().unwrap().name, "Export me");
+        assert_eq!(
+            export_file_name(chrono::NaiveDate::from_ymd_opt(2026, 11, 26).unwrap()),
+            "levha-2026-11-26.json"
+        );
+    }
+
+    #[test]
     fn one_backup_a_day_and_only_the_last_ten() {
         let dir = std::env::temp_dir().join(format!("levha-backup-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -525,10 +642,48 @@ mod tests {
         let mut names: Vec<_> = fs::read_dir(backup_dir(&path))
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.ends_with(".json"))
             .collect();
         names.sort();
         assert_eq!(names.len(), BACKUPS_KEPT);
         assert_eq!(names[0], "levha-2026-11-05.json");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_backup_keeps_attachments_and_restore_puts_them_back() {
+        let dir = std::env::temp_dir().join(format!("levha-bak-att-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("levha.json");
+        fs::write(&path, r#"{"next_id":1,"project_order":[],"projects":{}}"#).unwrap();
+        let source = dir.join("note.txt");
+        fs::write(&source, b"hello").unwrap();
+        let (_, stored, _) = copy_attachment(&path, 3, &source).unwrap();
+        let backup = backup_now(&path).unwrap();
+        let files = backup_files_dir(&backup);
+        assert!(files.join(&stored).exists());
+
+        // Wipe live attachments, then restore from the backup.
+        fs::remove_dir_all(attachments_dir(&path)).unwrap();
+        assert!(!attachment_path(&path, &stored).unwrap().exists());
+        restore_attachments(&path, &backup).unwrap();
+        assert_eq!(
+            fs::read(attachment_path(&path, &stored).unwrap()).unwrap(),
+            b"hello"
+        );
+
+        // Newer backups push the first one out; its `-files` folder goes too.
+        let bak_dir = backup_dir(&path);
+        for day in 0..BACKUPS_KEPT {
+            let stamp = chrono::NaiveDate::from_ymd_opt(2026, 12, 1 + day as u32).unwrap();
+            let extra = bak_dir.join(format!("levha-{stamp}.json"));
+            fs::write(&extra, "{}").unwrap();
+            fs::create_dir_all(backup_files_dir(&extra)).unwrap();
+        }
+        prune_backups(&bak_dir).unwrap();
+        assert!(!backup.exists());
+        assert!(!files.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

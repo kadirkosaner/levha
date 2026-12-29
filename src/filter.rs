@@ -41,6 +41,10 @@ enum Term {
     Date(DateWord),
     NoDate,
     NoLabel,
+    HasAttachment,
+    HasComment,
+    NoAttachment,
+    NoComment,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,12 +111,19 @@ fn term(token: &str) -> Option<Term> {
     }
     let is_date = |v: &str| matches!(v, "date" | "due" | "tarih");
     let is_label = |v: &str| matches!(v, "label" | "etiket");
+    let is_attachment =
+        |v: &str| matches!(v, "attachment" | "attachments" | "file" | "ek" | "dosya");
+    let is_comment = |v: &str| matches!(v, "comment" | "comments" | "yorum");
     Some(match key.as_str() {
         "label" | "etiket" => Term::Label(value),
         "list" | "liste" => Term::List(value),
         "date" | "due" | "tarih" => Term::Date(date_word(&value)?),
+        "has" | "var" if is_attachment(&value) => Term::HasAttachment,
+        "has" | "var" if is_comment(&value) => Term::HasComment,
         "no" | "yok" if is_date(&value) => Term::NoDate,
         "no" | "yok" if is_label(&value) => Term::NoLabel,
+        "no" | "yok" if is_attachment(&value) => Term::NoAttachment,
+        "no" | "yok" if is_comment(&value) => Term::NoComment,
         _ => return None,
     })
 }
@@ -151,6 +162,10 @@ impl Query {
                 Term::Date(word) => date_matches(card, *word, today),
                 Term::NoDate => card.due.is_none(),
                 Term::NoLabel => card.labels.is_empty(),
+                Term::HasAttachment => !card.attachments.is_empty(),
+                Term::HasComment => !card.comments.is_empty(),
+                Term::NoAttachment => card.attachments.is_empty(),
+                Term::NoComment => card.comments.is_empty(),
             };
             hit != *negated
         })
@@ -213,8 +228,9 @@ impl Filter {
     }
 
     pub fn matches(&self, card: &Card, today: NaiveDate, context: Context) -> bool {
+        // Several chosen labels mean every one must be on the card (AND).
         let label_ok =
-            self.labels.is_empty() || self.labels.iter().any(|id| card.labels.contains(id));
+            self.labels.is_empty() || self.labels.iter().all(|id| card.labels.contains(id));
         let due_ok = self
             .due
             .is_none_or(|want| card.due_state(today) == Some(want));
@@ -331,6 +347,42 @@ mod tests {
         // Unknown keys and empty values are plain text.
         assert!(hits("foo:bar", &card("see foo:bar")));
         assert!(hits("label:", &card("about label:")));
+    }
+
+    #[test]
+    fn has_attachment_and_comment_terms() {
+        let today = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
+        let mut board = Board::empty();
+        let id = board.add_project("Test");
+        let column = board.projects[&id].column_order[0];
+        let bare_id = board.add_card(id, column, "Bare", "", 0).unwrap();
+        let rich_id = board.add_card(id, column, "Rich", "", 0).unwrap();
+        board.add_comment(id, rich_id, "note");
+        board.add_attachment(id, rich_id, "a.pdf", "1/a.pdf", 1);
+        let bare = board.card(id, bare_id).unwrap();
+        let rich = board.card(id, rich_id).unwrap();
+        assert!(Query::parse("has:attachment").matches(rich, today, NONE));
+        assert!(Query::parse("var:ek").matches(rich, today, NONE));
+        assert!(!Query::parse("has:attachment").matches(bare, today, NONE));
+        assert!(Query::parse("has:comment").matches(rich, today, NONE));
+        assert!(Query::parse("yok:yorum").matches(bare, today, NONE));
+        assert!(Query::parse("no:file").matches(bare, today, NONE));
+    }
+
+    #[test]
+    fn sidebar_labels_use_and() {
+        let today = NaiveDate::from_ymd_opt(2026, 11, 23).unwrap();
+        let mut both = card("Both");
+        both.labels = vec![1, 2];
+        let only = card("One");
+        let mut one = only;
+        one.labels = vec![1];
+        let filter = Filter {
+            labels: vec![1, 2],
+            ..Filter::default()
+        };
+        assert!(filter.matches(&both, today, NONE));
+        assert!(!filter.matches(&one, today, NONE));
     }
 
     #[test]

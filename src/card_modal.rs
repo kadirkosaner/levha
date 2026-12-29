@@ -99,6 +99,7 @@ impl LevhaApp {
         let mut move_to = None;
         let mut delete = false;
         let mut archive = false;
+        let mut save_template = false;
         let mut ops = Vec::new();
 
         let max_height = (ctx.content_rect().height() - 80.0).max(320.0);
@@ -193,6 +194,7 @@ impl LevhaApp {
                                         &mut ops,
                                         &mut delete,
                                         &mut archive,
+                                        &mut save_template,
                                         &mut card_ops,
                                     );
                                 });
@@ -297,6 +299,15 @@ impl LevhaApp {
             if self.board.archive_card(project_id, ed.id) {
                 self.touch();
             }
+            return false;
+        }
+        if save_template {
+            self.board.save_card(project_id, &ed.draft);
+            self.dialog = crate::app::Dialog::SaveCardTemplate {
+                project_id,
+                card_id: ed.id,
+                name: ed.draft.title.clone(),
+            };
             return false;
         }
         if self.board.save_card(project_id, &ed.draft) {
@@ -629,6 +640,7 @@ fn side_column(
     ops: &mut Vec<LabelOp>,
     delete: &mut bool,
     archive: &mut bool,
+    save_template: &mut bool,
     card_ops: &mut Vec<CardOp>,
 ) {
     // Label, due date and cover always have their button here, even once
@@ -659,6 +671,12 @@ fn side_column(
         ui.add_space(14.0);
     }
     overline(ui, t().card, p);
+    if side_button(ui, icons::BOOKMARK_ADD, t().save_as_card_template, p)
+        .on_hover_text(t().save_card_template_hint)
+        .clicked()
+    {
+        *save_template = true;
+    }
     if side_button(ui, icons::ARCHIVE, t().archive_card, p)
         .on_hover_text(t().archive_card_hint)
         .clicked()

@@ -2,7 +2,64 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [1.5.0] - Unreleased
+## [1.9.0] - Unreleased
+
+### Changed
+- Built on egui and eframe 0.38, tray-icon 0.29 and the latest versions of the other libraries.
+- On Windows, files and links open through Windows itself rather than a command line, so names with spaces or commas open and show in their folder correctly.
+
+### Fixed
+- Attachments are no longer deleted after a damaged save file was set aside, and files that a backup still refers to are kept, so restoring a backup brings its attachments back.
+- A save file that can't be read or moved aside, e.g. because another program holds it, is no longer replaced by the sample board; Levha says so and doesn't save that session.
+- A save that fails is tried again every few seconds instead of being dropped, and every save is written to disk before the old file is replaced.
+- Backups are listed and pruned by the time they were made; a manual backup no longer counts as older than that morning's daily copy.
+- On Windows, starting Levha while it is already running, e.g. in the tray, brings the open window forward instead of starting a second copy that would save over the first.
+- On Windows, the tray menu kept working only in the language Levha started in; after switching the language its items could stop responding.
+- Typing into an empty description stopped after the first letter.
+- Ticking a repeating card done in the card window, then unticking and ticking it again, made a second copy.
+- A reminder marked done from the banner while its card was open could be undone by the card window; the banner now waits until the window is closed.
+- Clicking a task box toggled the first "[ ]" on the line, which could be in the item's text instead of its box.
+- A bracket earlier on a line swallowed a later Markdown link.
+- Label, due date and cover popups opened from "Add to card" closed after the first choice.
+- Delete and the card keys acted in the calendar, table and summary on cards that weren't shown; picks are cleared when switching views.
+- Shift and a click picked cards in folded lists and cards faded out by a search.
+- Ctrl and a click left the already highlighted card out of the pick.
+- Undo and redo jumped back to the project open at the time; the open project now stays, and switching projects is remembered without becoming an undo step.
+- A label deleted while a filter used it left every card faded.
+- New card (N or the palette) did nothing in the calendar, table or summary, or when the selected card's list was folded.
+- The command palette mixed project and card results under repeated headings, and many cards could push matching projects out.
+- Trello import: titles over 80 characters are kept whole at the top of the description, and checklist items over 50 follow there as task boxes.
+
+## [1.8.0] - 2026-11-26
+
+### Added
+- **Card templates**: from a card’s side panel, **Save as card template** keeps title, description, labels, checklist and cover. Templates appear in the sidebar and the command palette; a click adds a new card to the open project’s first list (checklist items start unticked; missing labels are created).
+
+### Changed
+- Project and card template sidebar UI lives in `templates.rs`.
+
+## [1.7.0] - 2026-11-26
+
+### Added
+- **Project templates**: save a project's lists and labels from its menu (**Save as template**). Templates appear in the sidebar; click one to create a new project from that shape (cards are not copied).
+- Richer search filters: `has:attachment` / `has:comment` (and Turkish `var:ek` / `var:yorum`), plus `no:attachment` / `no:comment` (`yok:ek` / `yok:yorum`).
+- Choosing several labels in the sidebar filter now requires **all** of them on a card (AND).
+- **Portable mode**: put an empty file named `portable` next to `Levha.exe` (or create a `Levha.data` folder there). Board files then live in `Levha.data` beside the app.
+- **Update check**: Settings → General can look up the latest GitHub release when you open About. A newer version links to the download page.
+
+## [1.6.0] - 2026-11-26
+
+### Added
+- Export the board: **Export board…** under Settings → Files and backups, or from the command palette, saves your board and settings as a Levha JSON file you choose.
+- **Restore from file…** opens a Levha JSON export or backup from anywhere and replaces the board; Ctrl+Z undoes it.
+- Backups now keep attachments too: each backup JSON has a sibling `-files` folder. Restoring a backup (or a file that has that folder) puts the attachments back.
+- Release builds publish `Levha.exe.sha256` next to the executable. The README explains SmartScreen (**More info → Run anyway**) and how to check the hash.
+- `docs/SMOKE.md`: a Windows checklist for tray, reminders, views, search, bulk actions and files.
+
+### Changed
+- Text, confirm, shortcuts and empty-board modals live in `dialogs.rs`, so `app.rs` is smaller.
+
+## [1.5.0] - 2026-11-26
 
 ### Added
 - Summary view: a fourth tab shows how the project is going: cards done this week, overdue, open and due this week, a bar chart of cards finished per week over the last eight weeks, cards per list, and the five most overdue cards (click one to open it).
@@ -13,11 +70,7 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 - Multi-select: Ctrl and a click picks cards one by one, Shift and a click picks a range. A bar along the bottom moves the picked cards to another list, puts a label on or takes it off, sets or clears their due date, or archives them. Dragging one picked card brings the others along, Delete archives them, and Ctrl+Z undoes each of these in one step.
 - A welcome window on first start asks for the interface language, with the computer's language already chosen. Choosing another one shows the window in it right away and remakes the sample board in that language.
 
-### Changed
-- Built on egui and eframe 0.38, tray-icon 0.29 and the latest versions of the other libraries.
-
 ### Fixed
-- On Windows, the tray menu kept working only in the language Levha started in; after switching the language its items could stop responding.
 - Cards imported from Trello get their real creation date, read from the Trello card id.
 - Settings: theme tiles and keyboard keys on the right edge were cut off under the scroll bar, especially with a larger interface size. Shortcut rows are now compact, with the keys lined up with their names.
 - Publishing a release on GitHub no longer starts two builds of the same version.

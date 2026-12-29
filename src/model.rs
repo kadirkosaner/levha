@@ -385,6 +385,12 @@ pub struct Board {
     /// Searches kept in the sidebar, for every project.
     #[serde(default)]
     pub saved_searches: Vec<SavedSearch>,
+    /// Project shapes (lists + labels) kept for "New from template".
+    #[serde(default)]
+    pub templates: Vec<ProjectTemplate>,
+    /// Card shapes (title, note, labels, checklist, cover) without attachments.
+    #[serde(default)]
+    pub card_templates: Vec<CardTemplate>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -394,7 +400,35 @@ pub struct SavedSearch {
     pub query: String,
 }
 
+/// Lists and labels from a project, without cards.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ProjectTemplate {
+    pub name: String,
+    pub columns: Vec<String>,
+    /// Label name and color index.
+    pub labels: Vec<(String, u8)>,
+}
+
+/// Title, note, labels, checklist and cover from a card.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CardTemplate {
+    pub name: String,
+    pub title: String,
+    #[serde(default)]
+    pub note: String,
+    /// Label name and color index (matched on the open project when applied).
+    #[serde(default)]
+    pub labels: Vec<(String, u8)>,
+    #[serde(default)]
+    pub cover: Option<u8>,
+    /// Checklist item texts; new cards get them all unticked.
+    #[serde(default)]
+    pub checklist: Vec<String>,
+}
+
 pub const MAX_SAVED_SEARCHES: usize = 20;
+pub const MAX_TEMPLATES: usize = 20;
+pub const MAX_CARD_TEMPLATES: usize = 20;
 
 impl Board {
     pub fn empty() -> Self {
@@ -404,6 +438,8 @@ impl Board {
             project_order: Vec::new(),
             projects: BTreeMap::new(),
             saved_searches: Vec::new(),
+            templates: Vec::new(),
+            card_templates: Vec::new(),
         }
     }
 
@@ -628,6 +664,186 @@ impl Board {
         }
         self.saved_searches.remove(index);
         true
+    }
+
+    /// Saves the project's lists and labels as a reusable template.
+    pub fn save_project_as_template(&mut self, project_id: u64, name: &str) -> bool {
+        let Some(project) = self.projects.get(&project_id) else {
+            return false;
+        };
+        if self.templates.len() >= MAX_TEMPLATES {
+            return false;
+        }
+        let name = clean_title(name, &project.name);
+        if name.is_empty() {
+            return false;
+        }
+        let columns: Vec<String> = project
+            .column_order
+            .iter()
+            .filter_map(|id| project.columns.get(id).map(|c| c.title.clone()))
+            .take(MAX_COLUMNS)
+            .collect();
+        if columns.is_empty() {
+            return false;
+        }
+        let labels: Vec<(String, u8)> = project
+            .labels
+            .iter()
+            .take(MAX_LABELS)
+            .map(|label| {
+                (
+                    trim_chars(label.name.trim(), MAX_LABEL_NAME),
+                    label.color.min(COLOR_COUNT - 1),
+                )
+            })
+            .filter(|(name, _)| !name.is_empty())
+            .collect();
+        if let Some(existing) = self.templates.iter_mut().find(|t| t.name == name) {
+            existing.columns = columns;
+            existing.labels = labels;
+            return true;
+        }
+        self.templates.push(ProjectTemplate {
+            name,
+            columns,
+            labels,
+        });
+        true
+    }
+
+    pub fn remove_template(&mut self, index: usize) -> bool {
+        if index >= self.templates.len() {
+            return false;
+        }
+        self.templates.remove(index);
+        true
+    }
+
+    /// Creates a project from a saved template (lists + labels, no cards).
+    pub fn add_project_from_template(&mut self, index: usize, name: &str) -> Option<u64> {
+        let template = self.templates.get(index)?.clone();
+        let labels: Vec<(String, u8)> = template.labels.clone();
+        let lists: Vec<(String, Vec<Card>)> = template
+            .columns
+            .into_iter()
+            .map(|title| (title, Vec::new()))
+            .collect();
+        let id = self.import_project(name, labels, lists, Vec::new());
+        Some(id)
+    }
+
+    /// Saves a card's title, note, labels, checklist and cover as a template.
+    pub fn save_card_as_template(&mut self, project_id: u64, card_id: u64, name: &str) -> bool {
+        let Some(project) = self.projects.get(&project_id) else {
+            return false;
+        };
+        let Some(card) = project.cards.get(&card_id) else {
+            return false;
+        };
+        if self.card_templates.len() >= MAX_CARD_TEMPLATES {
+            return false;
+        }
+        let name = clean_title(name, &card.title);
+        if name.is_empty() {
+            return false;
+        }
+        let labels: Vec<(String, u8)> = card
+            .labels
+            .iter()
+            .filter_map(|id| {
+                project
+                    .labels
+                    .iter()
+                    .find(|label| label.id == *id)
+                    .map(|label| {
+                        (
+                            trim_chars(label.name.trim(), MAX_LABEL_NAME),
+                            label.color.min(COLOR_COUNT - 1),
+                        )
+                    })
+            })
+            .filter(|(name, _)| !name.is_empty())
+            .collect();
+        let checklist: Vec<String> = clean_checklist(&card.checklist)
+            .into_iter()
+            .map(|item| item.text)
+            .collect();
+        let body = CardTemplate {
+            name: name.clone(),
+            title: trim_chars(card.title.trim(), MAX_TITLE),
+            note: trim_chars(card.note.trim(), MAX_NOTE),
+            labels,
+            cover: card.cover.filter(|color| *color < COLOR_COUNT),
+            checklist,
+        };
+        if body.title.is_empty() {
+            return false;
+        }
+        if let Some(existing) = self.card_templates.iter_mut().find(|t| t.name == name) {
+            *existing = body;
+            return true;
+        }
+        self.card_templates.push(body);
+        true
+    }
+
+    pub fn remove_card_template(&mut self, index: usize) -> bool {
+        if index >= self.card_templates.len() {
+            return false;
+        }
+        self.card_templates.remove(index);
+        true
+    }
+
+    /// Adds a card from a template into a list. Missing labels are created.
+    pub fn add_card_from_template(
+        &mut self,
+        project_id: u64,
+        column_id: u64,
+        index: usize,
+        created_at: i64,
+    ) -> Option<u64> {
+        let template = self.card_templates.get(index)?.clone();
+        let card_id = self.add_card(
+            project_id,
+            column_id,
+            &template.title,
+            &template.note,
+            created_at,
+        )?;
+        let mut label_ids = Vec::new();
+        for (name, color) in &template.labels {
+            if let Some(existing) = self
+                .projects
+                .get(&project_id)
+                .and_then(|project| project.labels.iter().find(|label| label.name == *name))
+            {
+                label_ids.push(existing.id);
+            } else if let Some(id) = self.add_label(project_id, name, *color) {
+                label_ids.push(id);
+            }
+        }
+        let Some(card) = self
+            .projects
+            .get_mut(&project_id)
+            .and_then(|project| project.cards.get_mut(&card_id))
+        else {
+            return Some(card_id);
+        };
+        card.labels = label_ids;
+        card.cover = template.cover.filter(|color| *color < COLOR_COUNT);
+        card.checklist = template
+            .checklist
+            .iter()
+            .map(|text| CheckItem {
+                text: trim_chars(text.trim(), MAX_CHECK_TEXT),
+                done: false,
+            })
+            .filter(|item| !item.text.is_empty())
+            .take(MAX_CHECK_ITEMS)
+            .collect();
+        Some(card_id)
     }
 
     pub fn rename_project(&mut self, project_id: u64, name: &str) -> bool {
@@ -1546,6 +1762,46 @@ pub fn normalize(mut board: Board) -> Board {
     if board.next_id <= max_id {
         board.next_id = max_id + 1;
     }
+    board.templates.truncate(MAX_TEMPLATES);
+    for template in &mut board.templates {
+        template.name = clean_title(&template.name, "");
+        template.columns.truncate(MAX_COLUMNS);
+        for title in &mut template.columns {
+            *title = clean_title(title, crate::i18n::t().list_fallback);
+        }
+        template.labels.truncate(MAX_LABELS);
+        for (name, color) in &mut template.labels {
+            *name = trim_chars(name.trim(), MAX_LABEL_NAME);
+            *color = (*color).min(COLOR_COUNT - 1);
+        }
+        template.labels.retain(|(name, _)| !name.is_empty());
+    }
+    board
+        .templates
+        .retain(|t| !t.name.is_empty() && !t.columns.is_empty());
+    board.card_templates.truncate(MAX_CARD_TEMPLATES);
+    for template in &mut board.card_templates {
+        template.name = clean_title(&template.name, "");
+        template.title = trim_chars(template.title.trim(), MAX_TITLE);
+        template.note = trim_chars(template.note.trim(), MAX_NOTE);
+        template.cover = template.cover.filter(|color| *color < COLOR_COUNT);
+        template.labels.truncate(MAX_LABELS);
+        for (name, color) in &mut template.labels {
+            *name = trim_chars(name.trim(), MAX_LABEL_NAME);
+            *color = (*color).min(COLOR_COUNT - 1);
+        }
+        template.labels.retain(|(name, _)| !name.is_empty());
+        template.checklist = template
+            .checklist
+            .iter()
+            .map(|text| trim_chars(text.trim(), MAX_CHECK_TEXT))
+            .filter(|text| !text.is_empty())
+            .take(MAX_CHECK_ITEMS)
+            .collect();
+    }
+    board
+        .card_templates
+        .retain(|t| !t.name.is_empty() && !t.title.is_empty());
     board
 }
 
@@ -2176,5 +2432,62 @@ mod tests {
         assert_eq!(card.checklist.len(), MAX_CHECK_ITEMS);
         assert!(card.note.contains("- [ ] item 50") && card.note.contains("- [x] item 52"));
         assert!(card.note.contains("notes"));
+    }
+
+    #[test]
+    fn project_template_copies_lists_and_labels_without_cards() {
+        let mut board = Board::empty();
+        let id = board.add_project("Kitchen");
+        assert!(board.save_project_as_template(id, "Kitchen shape"));
+        assert_eq!(board.templates.len(), 1);
+        assert_eq!(board.templates[0].columns.len(), 3);
+        let fresh = board.add_project_from_template(0, "New kitchen").unwrap();
+        let project = &board.projects[&fresh];
+        assert_eq!(project.column_order.len(), 3);
+        assert!(project.cards.is_empty());
+        assert!(!project.labels.is_empty());
+        assert!(board.remove_template(0));
+        assert!(board.templates.is_empty());
+    }
+
+    #[test]
+    fn card_template_keeps_note_checklist_and_labels() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let card_id = board.add_card(id, todo, "Invoice", "Pay gas", 0).unwrap();
+        let label = board.projects[&id].labels[0].id;
+        let label_name = board.projects[&id].labels[0].name.clone();
+        let mut draft = board.card(id, card_id).unwrap().clone();
+        draft.labels = vec![label];
+        draft.cover = Some(2);
+        draft.checklist = vec![
+            CheckItem {
+                text: "Find bill".into(),
+                done: true,
+            },
+            CheckItem {
+                text: "Pay".into(),
+                done: false,
+            },
+        ];
+        board.save_card(id, &draft);
+        assert!(board.save_card_as_template(id, card_id, "Bill"));
+        assert_eq!(board.card_templates.len(), 1);
+        let doing = board.projects[&id].column_order[1];
+        let fresh = board.add_card_from_template(id, doing, 0, 10).unwrap();
+        let card = board.card(id, fresh).unwrap();
+        assert_eq!(card.title, "Invoice");
+        assert_eq!(card.note, "Pay gas");
+        assert_eq!(card.cover, Some(2));
+        assert_eq!(card.checklist.len(), 2);
+        assert!(card.checklist.iter().all(|item| !item.done));
+        assert!(
+            board.projects[&id]
+                .labels
+                .iter()
+                .any(|label| label.name == label_name && card.labels.contains(&label.id))
+        );
+        assert!(board.remove_card_template(0));
     }
 }

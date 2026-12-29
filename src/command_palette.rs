@@ -29,12 +29,15 @@ pub(crate) enum Command {
     ToggleSidebar,
     ToggleCompact,
     ImportTrello,
+    ExportBoard,
+    RestoreFile,
     Undo,
     Redo,
     Theme(ThemeId),
     Language(Lang),
     OpenProject(u64),
     OpenCard(u64, u64),
+    ApplyCardTemplate(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -95,6 +98,8 @@ impl LevhaApp {
             ),
             command(icons::SETTINGS, s.settings, "Ctrl+,", Command::Settings),
             command(icons::DOWNLOAD, s.import_trello, "", Command::ImportTrello),
+            command(icons::FILE, s.export_button, "", Command::ExportBoard),
+            command(icons::RESTORE, s.restore_file, "", Command::RestoreFile),
             command(icons::KEYBOARD, s.shortcuts_title, "?", Command::Shortcuts),
         ];
         for theme in ThemeId::ALL {
@@ -151,6 +156,14 @@ impl LevhaApp {
                     });
                 }
             }
+        }
+        for (index, template) in self.board.card_templates.iter().enumerate() {
+            entries.push(command(
+                icons::BOOKMARK,
+                &template.name,
+                s.new_from_card_template,
+                Command::ApplyCardTemplate(index),
+            ));
         }
         entries
     }
@@ -350,6 +363,10 @@ impl LevhaApp {
             Command::Shortcuts => self.open_shortcuts(),
             Command::ToggleSidebar => self.toggle_sidebar(),
             Command::ImportTrello => self.start_import(ctx),
+            Command::ExportBoard => self.start_export(ctx),
+            Command::RestoreFile => {
+                let _ = self.start_restore_file(ctx);
+            }
             Command::ToggleCompact => {
                 self.prefs.compact = !self.prefs.compact;
                 self.touch();
@@ -363,6 +380,7 @@ impl LevhaApp {
                 self.open_project(project_id);
                 self.open_card(card_id);
             }
+            Command::ApplyCardTemplate(index) => self.apply_card_template(ctx, index),
         }
     }
 }
