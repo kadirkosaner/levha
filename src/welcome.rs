@@ -47,7 +47,8 @@ impl LevhaApp {
                     });
                 ui.add_space(18.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if accent_button(ui, t().continue_button, p).clicked() {
+                    let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
+                    if accent_button(ui, t().continue_button, p).clicked() || enter {
                         done = true;
                     }
                 });
@@ -92,7 +93,7 @@ fn language_tile(
     selected: bool,
     p: crate::theme::Palette,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(162.0, 38.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(168.0, 38.0), Sense::click());
     let fill = if selected {
         p.accent
     } else if response.hovered() {

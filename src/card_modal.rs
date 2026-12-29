@@ -1,5 +1,5 @@
 //! The large card window: title, list, labels, due date, description,
-//! checklist and cover, laid out like Trello's card back.
+//! checklist, attachments, fields and comments in one column.
 
 use chrono::{Datelike, Duration, NaiveDate};
 use eframe::egui::{
@@ -7,27 +7,28 @@ use eframe::egui::{
     ScrollArea, Sense, Stroke, TextEdit, vec2,
 };
 
-use crate::app::{CardEditor, LabelEdit, LevhaApp};
-use crate::card_fields::{self, FieldOp};
+use crate::app::{CardEditor, LabelEdit, LevhaApp, ProjectSection, label_row};
+use crate::card_fields;
 use crate::card_sections::{self, CardContext, CardOp};
 use crate::filter::fold;
 use crate::i18n::{fill, t};
 use crate::icons::{self, icon};
-use crate::model::{
-    CheckItem, Label, MAX_CHECK_ITEMS, MAX_LABELS, Repeat, TimeOfDay, date_of, format_long,
-};
+use crate::model::{CheckItem, DueState, Label, MAX_CHECK_ITEMS, MAX_LABELS, Repeat, TimeOfDay};
 use crate::store;
 use crate::theme::{LABEL_COLORS, Palette};
 use crate::widgets::{
-    accent_button, calendar, caption, danger_button, danger_side_button, due_colors, due_icon,
-    due_word, heading, label_chip, modal_frame, overline, quiet_button, semibold, side_button,
-    top_rounded,
+    accent_button, calendar, caption, danger_button, due_colors, due_icon, due_word, heading,
+    label_chip, modal_frame, outline_icon_button, overflow_menu, overline, quiet_button,
+    quiet_icon, segmented, semibold, small_icon, top_rounded,
 };
 
-const WIDTH: f32 = 720.0;
-const MAIN: f32 = 488.0;
-const SIDE: f32 = 168.0;
-const IMAGE_COVER: f32 = 132.0;
+const WIDTH: f32 = 680.0;
+const MARGIN: f32 = 24.0;
+const IMAGE_COVER: f32 = 120.0;
+const COLOR_COVER: f32 = 52.0;
+/// The window hangs from here rather than the middle, so its top stays put
+/// while things are added below.
+const TOP: f32 = 40.0;
 
 enum LabelOp {
     Save {
@@ -104,106 +105,117 @@ impl LevhaApp {
         let mut delete = false;
         let mut archive = false;
         let mut save_template = false;
+        let mut edit_fields = false;
+        let mut checklist_deleted = false;
         let mut ops = Vec::new();
-        let mut field_ops = Vec::new();
 
-        let max_height = (ctx.content_rect().height() - 80.0).max(320.0);
-        let response = egui::Modal::new(Id::unique("card-modal"))
+        let screen = ctx.content_rect();
+        let width = WIDTH.min(screen.width() - 48.0);
+        let inside = width - MARGIN * 2.0;
+        let max_height = (screen.height() - TOP - 24.0).max(320.0);
+        let id = Id::unique("card-modal");
+        let area = egui::Modal::default_area(id).anchor(egui::Align2::CENTER_TOP, vec2(0.0, TOP));
+        let response = egui::Modal::new(id)
+            .area(area)
             .frame(modal_frame(p, 0))
             .show(ctx, |ui| {
-                ui.set_width(WIDTH);
+                ui.set_width(width);
+                let top = ui.cursor().top();
                 // The cover is painted once the window's width is known, so
                 // it reaches both edges.
-                let cover_band = if cover_image.is_some() {
-                    Some(
-                        ui.allocate_exact_size(vec2(WIDTH, IMAGE_COVER), Sense::hover())
-                            .0,
-                    )
-                } else if ed.draft.cover.is_some() {
-                    Some(ui.allocate_exact_size(vec2(WIDTH, 56.0), Sense::hover()).0)
+                let cover_height = if cover_image.is_some() {
+                    IMAGE_COVER
                 } else {
-                    None
+                    COLOR_COVER
                 };
-                Frame::new().inner_margin(Margin::same(24)).show(ui, |ui| {
-                    ui.set_width(WIDTH - 48.0);
-                    ui.add(
-                        TextEdit::singleline(&mut ed.draft.title)
-                            .font(semibold(20.0))
-                            .frame(Frame::NONE)
-                            .desired_width(WIDTH - 100.0),
-                    );
-                    ui.horizontal(|ui| {
-                        let current = columns
-                            .iter()
-                            .find(|(id, _)| Some(*id) == current_column)
-                            .map(|(_, title)| title.clone())
-                            .unwrap_or_default();
-                        if !t().in_list_before.is_empty() {
-                            caption(ui, t().in_list_before, p);
-                        }
-                        egui::ComboBox::from_id_salt("card-column")
-                            .selected_text(current)
-                            .show_ui(ui, |ui| {
-                                for (id, title) in &columns {
-                                    if ui
-                                        .selectable_label(Some(*id) == current_column, title)
-                                        .clicked()
-                                    {
-                                        move_to = Some(*id);
-                                    }
-                                }
-                            });
-                        if !t().in_list_after.is_empty() {
-                            caption(ui, t().in_list_after, p);
-                        }
-                    });
-                    ui.add_space(16.0);
-                    // Keep the whole window on screen: a tall image cover leaves less room below it.
-                    let cover = if cover_image.is_some() {
-                        IMAGE_COVER
-                    } else {
-                        56.0
-                    };
-                    let body = (max_height - 94.0 - cover).max(200.0);
+                let covered = cover_image.is_some() || ed.draft.cover.is_some();
+                let cover_band = covered.then(|| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.allocate_exact_size(vec2(width, cover_height), Sense::hover())
+                        .0
+                });
+                let frame = Frame::new().inner_margin(Margin {
+                    left: MARGIN as i8,
+                    right: MARGIN as i8,
+                    top: 18,
+                    bottom: 16,
+                });
+                frame.show(ui, |ui| {
+                    ui.set_width(inside);
+                    ui.spacing_mut().item_spacing.y = 6.0;
+                    // The corner buttons sit beside the title unless a cover
+                    // holds them.
+                    let title_width = if covered { inside } else { inside - 76.0 };
                     ScrollArea::vertical()
-                        .max_height(body)
-                        .min_scrolled_height(body)
+                        .id_salt("card-title")
+                        .max_height(84.0)
+                        .show(ui, |ui| {
+                            let title = ui.add(
+                                TextEdit::multiline(&mut ed.draft.title)
+                                    .font(semibold(20.0))
+                                    .frame(Frame::NONE)
+                                    .desired_rows(1)
+                                    .return_key(None)
+                                    .desired_width(title_width),
+                            );
+                            if title.changed() {
+                                ed.draft.title = ed.draft.title.replace(['\n', '\r'], " ");
+                            }
+                        });
+                    ui.add_space(2.0);
+                    let current = columns
+                        .iter()
+                        .find(|(id, _)| Some(*id) == current_column)
+                        .map(|(_, title)| title.clone())
+                        .unwrap_or_default();
+                    egui::ComboBox::from_id_salt("card-column")
+                        .selected_text(RichText::new(current).size(13.0))
+                        .width(180.0)
+                        .truncate()
+                        .show_ui(ui, |ui| {
+                            for (id, title) in &columns {
+                                if ui
+                                    .selectable_label(Some(*id) == current_column, title)
+                                    .clicked()
+                                {
+                                    move_to = Some(*id);
+                                }
+                            }
+                        });
+                    ui.add_space(4.0);
+                    action_row(
+                        ui,
+                        ed,
+                        &labels,
+                        cover_image.is_some(),
+                        p,
+                        today,
+                        &mut ops,
+                        &mut card_ops,
+                    );
+                    ui.add_space(8.0);
+                    // Whatever the header took, the rest scrolls, and the
+                    // whole window stays on the screen.
+                    let used = ui.cursor().top() - top + 16.0;
+                    let room = (max_height - used).max(140.0);
+                    ScrollArea::vertical()
+                        .id_salt(("card-body", ed.id))
+                        .max_height(room)
+                        .min_scrolled_height(room)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
-                            ui.horizontal_top(|ui| {
-                                ui.vertical(|ui| {
-                                    ui.set_width(MAIN);
-                                    main_column(
-                                        ui,
-                                        ed,
-                                        &labels,
-                                        &fields,
-                                        p,
-                                        today,
-                                        &mut ops,
-                                        &cx,
-                                        &mut card_ops,
-                                    );
-                                });
-                                ui.add_space(16.0);
-                                ui.vertical(|ui| {
-                                    ui.set_width(SIDE);
-                                    side_column(
-                                        ui,
-                                        ed,
-                                        &labels,
-                                        &fields,
-                                        &mut field_ops,
-                                        p,
-                                        today,
-                                        &mut ops,
-                                        &mut delete,
-                                        &mut archive,
-                                        &mut save_template,
-                                        &mut card_ops,
-                                    );
-                                });
-                            });
+                            ui.set_width(inside - 14.0);
+                            checklist_deleted = body(
+                                ui,
+                                ed,
+                                &labels,
+                                &fields,
+                                p,
+                                today,
+                                &mut ops,
+                                &cx,
+                                &mut card_ops,
+                            );
                         });
                 });
                 if let Some(band) = cover_band {
@@ -225,25 +237,53 @@ impl LevhaApp {
                             .rect_filled(band, top_rounded(12), p.cover(color));
                     }
                 }
-                // The close button sits in the top-right corner, over the cover if there is one.
-                let corner = ui.min_rect().right_top();
-                let close_rect =
-                    egui::Rect::from_min_size(corner + vec2(-42.0, 12.0), vec2(30.0, 30.0));
-                let close = Button::new(icon(icons::CLOSE, 18.0, p.text_secondary))
-                    .stroke(Stroke::NONE)
-                    .corner_radius(15);
-                let close = if ed.draft.cover.is_some() || cover_image.is_some() {
-                    close.fill(p.raised)
-                } else {
-                    close.frame_when_inactive(false)
-                };
-                if ui
-                    .put(close_rect, close)
+                // ⋯ and ✕ sit in the top-right corner, over the cover if there is one.
+                let corner = ui.min_rect().right_top() + vec2(-14.0, 10.0);
+                let bar =
+                    egui::Rect::from_min_max(corner - vec2(64.0, 0.0), corner + vec2(0.0, 32.0));
+                let mut bar_ui = ui.new_child(
+                    egui::UiBuilder::new()
+                        .max_rect(bar)
+                        .layout(Layout::right_to_left(Align::Center)),
+                );
+                bar_ui.spacing_mut().item_spacing.x = 2.0;
+                if covered {
+                    bar_ui
+                        .painter()
+                        .rect_filled(bar.expand2(vec2(2.0, -1.0)), 8, p.raised);
+                }
+                if quiet_icon(&mut bar_ui, icons::CLOSE, p)
                     .on_hover_text(t().close_esc)
                     .clicked()
                 {
                     keep = false;
                 }
+                overflow_menu(&mut bar_ui, p, t().card, |ui| {
+                    if ui
+                        .button(t().save_as_card_template)
+                        .on_hover_text(t().save_card_template_hint)
+                        .clicked()
+                    {
+                        save_template = true;
+                    }
+                    if ui.button(t().edit_fields).clicked() {
+                        edit_fields = true;
+                    }
+                    ui.separator();
+                    if ui
+                        .button(t().archive_card)
+                        .on_hover_text(t().archive_card_hint)
+                        .clicked()
+                    {
+                        archive = true;
+                    }
+                    if ui
+                        .button(RichText::new(t().delete_card_menu).color(p.danger))
+                        .clicked()
+                    {
+                        delete = true;
+                    }
+                });
                 if files_hovering {
                     let rect = ui.min_rect();
                     ui.painter()
@@ -270,8 +310,19 @@ impl LevhaApp {
                     );
                 }
             });
-        if response.should_close() {
+        if self.modal_closes(&response) {
             keep = false;
+        }
+        // Closing keeps what was typed but not yet added: a checklist item
+        // joins the list, a comment waits for the card to be opened again.
+        let leaving = !keep || archive || save_template || edit_fields;
+        if leaving {
+            add_item(ed);
+            if ed.new_comment.trim().is_empty() {
+                self.comment_drafts.remove(&ed.id);
+            } else {
+                self.comment_drafts.insert(ed.id, ed.new_comment.clone());
+            }
         }
 
         for op in ops {
@@ -298,39 +349,10 @@ impl LevhaApp {
                 LabelOp::Delete(id) => {
                     if self.board.delete_label(project_id, id) {
                         ed.draft.labels.retain(|label| *label != id);
+                        self.note_undo(ctx, t().label_deleted);
                         self.touch();
                     }
                 }
-            }
-        }
-        for op in field_ops {
-            let changed = match op {
-                FieldOp::Save {
-                    id: Some(id),
-                    name,
-                    options,
-                    ..
-                } => self.board.update_field(project_id, id, &name, &options),
-                FieldOp::Save {
-                    id: None,
-                    name,
-                    kind,
-                    options,
-                } => self
-                    .board
-                    .add_field(project_id, &name, kind, &options)
-                    .is_some(),
-                FieldOp::Delete(id) => {
-                    ed.draft.fields.remove(&id);
-                    self.board.delete_field(project_id, id)
-                }
-            };
-            if changed {
-                // Values that the changed field can no longer hold go.
-                if let Some(card) = self.board.card(project_id, ed.id) {
-                    ed.draft.fields = card.fields.clone();
-                }
-                self.touch();
             }
         }
         if let Some(next) = self.apply_card_ops(ctx, project_id, ed, card_ops) {
@@ -343,6 +365,7 @@ impl LevhaApp {
         }
         if delete {
             if self.board.delete_card(project_id, ed.id) {
+                self.note_undo(ctx, t().card_deleted);
                 self.touch();
             }
             return false;
@@ -351,8 +374,16 @@ impl LevhaApp {
             // Save the last edits first, then take the card off the board.
             self.board.save_card(project_id, &ed.draft);
             if self.board.archive_card(project_id, ed.id) {
+                self.note_undo(ctx, t().card_archived);
                 self.touch();
             }
+            return false;
+        }
+        if edit_fields {
+            if self.board.save_card(project_id, &ed.draft) {
+                self.touch();
+            }
+            self.open_project_section(project_id, ProjectSection::Fields);
             return false;
         }
         if save_template {
@@ -365,6 +396,9 @@ impl LevhaApp {
             return false;
         }
         if self.board.save_card(project_id, &ed.draft) {
+            if checklist_deleted {
+                self.note_undo(ctx, t().checklist_deleted);
+            }
             self.touch();
             // Completing a repeating card hands its repeat on to the next
             // copy. The draft has to follow, or the next frame's save would
@@ -413,6 +447,7 @@ impl LevhaApp {
                 CardOp::AddFiles(files) => self.attach_files(ctx, project_id, ed.id, files),
                 CardOp::RemoveAttachment(id) => {
                     if self.board.remove_attachment(project_id, ed.id, id) {
+                        self.note_undo(ctx, t().attachment_removed);
                         self.touch();
                     }
                 }
@@ -433,6 +468,7 @@ impl LevhaApp {
                 }
                 CardOp::DeleteComment(id) => {
                     if self.board.delete_comment(project_id, ed.id, id) {
+                        self.note_undo(ctx, t().comment_deleted);
                         self.touch();
                     }
                 }
@@ -489,8 +525,45 @@ impl LevhaApp {
     }
 }
 
+/// What can be added to a card. The buttons are always here, even once the
+/// card has the thing: a popup belongs to the button that opened it, and
+/// would vanish with it after the first choice.
 #[allow(clippy::too_many_arguments)]
-fn main_column(
+fn action_row(
+    ui: &mut egui::Ui,
+    ed: &mut CardEditor,
+    labels: &[Label],
+    image_cover: bool,
+    p: Palette,
+    today: NaiveDate,
+    ops: &mut Vec<LabelOp>,
+    card_ops: &mut Vec<CardOp>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+        let response = outline_icon_button(ui, icons::TAG, t().side_label, p);
+        labels_popup(&response, ed, labels, p, ops);
+        let response = outline_icon_button(ui, icons::CLOCK, t().side_date, p);
+        date_popup(&response, ed, p, today);
+        if outline_icon_button(ui, icons::CHECKLIST, t().side_checklist, p).clicked() {
+            ed.show_checklist = true;
+            ed.focus_new_item = true;
+        }
+        let limit = store::MAX_ATTACHMENT_BYTES / 1024 / 1024;
+        if outline_icon_button(ui, icons::PAPERCLIP, t().side_attachment, p)
+            .on_hover_text(fill(t().attach_hint, &[&limit]))
+            .clicked()
+        {
+            card_ops.push(CardOp::PickFiles);
+        }
+        let response = outline_icon_button(ui, icons::COVER, t().side_cover, p);
+        cover_popup(&response, ed, image_cover, p, card_ops);
+    });
+}
+
+/// Everything below the header. Returns whether the checklist was deleted.
+#[allow(clippy::too_many_arguments)]
+fn body(
     ui: &mut egui::Ui,
     ed: &mut CardEditor,
     labels: &[Label],
@@ -500,278 +573,222 @@ fn main_column(
     ops: &mut Vec<LabelOp>,
     cx: &CardContext,
     card_ops: &mut Vec<CardOp>,
-) {
-    let has_labels = !ed.draft.labels.is_empty();
-    if has_labels || ed.draft.due.is_some() {
-        ui.horizontal_top(|ui| {
-            if has_labels {
-                ui.vertical(|ui| {
-                    overline(ui, t().labels, p);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.set_max_width(MAIN - 200.0);
-                        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-                        let worn: Vec<Label> = ed
-                            .draft
-                            .labels
-                            .iter()
-                            .filter_map(|id| labels.iter().find(|label| label.id == *id))
-                            .cloned()
-                            .collect();
-                        for label in &worn {
-                            let response = label_chip(ui, label, p, true, None, Sense::click());
-                            labels_popup(&response, ed, labels, p, ops);
-                        }
-                        let plus = ui.add(
-                            Button::new(RichText::new("+").size(15.0).color(p.text_secondary))
-                                .fill(p.chip)
-                                .stroke(Stroke::NONE)
-                                .corner_radius(14)
-                                .min_size(vec2(28.0, 28.0)),
-                        );
-                        labels_popup(&plus, ed, labels, p, ops);
-                    });
-                });
-                ui.add_space(20.0);
-            }
-            if let (Some(_), Some(state)) = (ed.draft.due, ed.draft.due_state(today)) {
-                ui.vertical(|ui| {
-                    overline(ui, t().due_date, p);
-                    ui.horizontal(|ui| {
-                        ui.checkbox(&mut ed.draft.due_done, "")
-                            .on_hover_text(t().mark_done);
-                        let (fill, color) = due_colors(state, p);
-                        let fill = if fill == Color32::TRANSPARENT {
-                            p.chip
-                        } else {
-                            fill
-                        };
-                        let word = due_word(state);
-                        let dates = crate::model::schedule_text(&ed.draft, today, true);
-                        let text = if word.is_empty() {
-                            dates
-                        } else {
-                            format!("{dates} · {word}")
-                        };
-                        let response = ui.add(
-                            Button::new((
-                                icon(due_icon(state), 14.0, color),
-                                RichText::new(text).size(13.0).color(color),
-                            ))
-                            .fill(fill)
-                            .stroke(Stroke::NONE)
-                            .corner_radius(6)
-                            .min_size(vec2(0.0, 28.0)),
-                        );
-                        date_popup(&response, ed, p, today);
-                    });
-                    for (glyph, text) in schedule_summary(ed) {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 4.0;
-                            ui.add_space(26.0);
-                            ui.label(icon(glyph, 12.0, p.text_secondary));
-                            caption(ui, &text, p);
-                        });
-                    }
-                });
+) -> bool {
+    const GAP: f32 = 18.0;
+    if !ed.draft.labels.is_empty() {
+        let worn: Vec<Label> = ed
+            .draft
+            .labels
+            .iter()
+            .filter_map(|id| labels.iter().find(|label| label.id == *id))
+            .cloned()
+            .collect();
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+            for label in &worn {
+                let response = label_chip(ui, label, p, true, None, Sense::click());
+                labels_popup(&response, ed, labels, p, ops);
             }
         });
-        ui.add_space(14.0);
+        ui.add_space(6.0);
     }
-
-    if !fields.is_empty() {
-        card_fields::values(ui, ed, fields, p);
+    if let (Some(_), Some(state)) = (ed.draft.due, ed.draft.due_state(today)) {
+        due_row(ui, ed, state, p, today);
+    }
+    if !ed.draft.labels.is_empty() || ed.draft.due.is_some() {
+        ui.add_space(GAP - 6.0);
     }
     card_sections::description(ui, ed, cx, p, card_ops);
-    ui.add_space(14.0);
+    ui.add_space(GAP);
 
+    let mut deleted = false;
     if ed.show_checklist || !ed.draft.checklist.is_empty() {
-        checklist(ui, ed, p);
+        deleted = checklist(ui, ed, p);
+        ui.add_space(GAP);
     }
     if !cx.card.attachments.is_empty() {
         card_sections::attachments(ui, cx, p, card_ops);
-        ui.add_space(18.0);
+        ui.add_space(GAP);
+    }
+    if !fields.is_empty() {
+        card_fields::values(ui, ed, fields, p);
+        ui.add_space(GAP);
     }
     card_sections::activity(ui, ed, cx, p, card_ops);
+    deleted
 }
 
-fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
+/// The dates, the tick that marks them done, and any reminder and repeat.
+fn due_row(ui: &mut egui::Ui, ed: &mut CardEditor, state: DueState, p: Palette, today: NaiveDate) {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(12.0, 4.0);
+        let (ground, color) = due_colors(state, p);
+        let ground = if ground == Color32::TRANSPARENT {
+            p.chip
+        } else {
+            ground
+        };
+        let dates = crate::model::schedule_text(&ed.draft, today, true);
+        let word = due_word(state);
+        let text = if word.is_empty() || state == DueState::Done {
+            dates
+        } else {
+            format!("{dates} · {word}")
+        };
+        let response = ui.add(
+            Button::new((
+                icon(due_icon(state), 14.0, color),
+                RichText::new(text).size(13.0).color(color),
+            ))
+            .fill(ground)
+            .stroke(Stroke::NONE)
+            .corner_radius(6)
+            .min_size(vec2(0.0, 28.0)),
+        );
+        date_popup(&response, ed, p, today);
+        ui.checkbox(&mut ed.draft.due_done, t().completed);
+        for (glyph, text) in schedule_summary(ed) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.label(icon(glyph, 12.0, p.text_secondary));
+                caption(ui, &text, p);
+            });
+        }
+    });
+}
+
+/// Puts the item being typed at the end of the checklist.
+fn add_item(ed: &mut CardEditor) {
+    let text = std::mem::take(&mut ed.new_item);
+    let text = text.trim();
+    if !text.is_empty() && ed.draft.checklist.len() < MAX_CHECK_ITEMS {
+        ed.draft.checklist.push(CheckItem {
+            text: text.to_owned(),
+            done: false,
+        });
+    }
+}
+
+fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> bool {
     let total = ed.draft.checklist.len();
     let done = ed.draft.checklist.iter().filter(|item| item.done).count();
-    let fraction = if total == 0 {
-        0.0
-    } else {
-        done as f32 / total as f32
-    };
+    let mut deleted = false;
     ui.horizontal(|ui| {
         heading(ui, t().checklist, p);
+        if total > 0 {
+            caption(ui, &format!("{done}/{total}"), p);
+        }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if !ed.draft.checklist.is_empty()
-                && quiet_button(ui, t().delete_checklist, p.text_secondary)
-                    .on_hover_text(t().delete_checklist_hint)
-                    .clicked()
-            {
-                ed.draft.checklist.clear();
-                ed.show_checklist = false;
-            }
+            overflow_menu(ui, p, t().checklist, |ui| {
+                let text = RichText::new(t().delete_checklist).color(p.danger);
+                deleted = ui.button(text).clicked();
+            });
         });
     });
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(fill(t().percent, &[&((fraction * 100.0).round() as u32)]))
-                .size(12.0)
-                .color(p.text_secondary),
-        );
-        let fill = if total > 0 && done == total {
-            p.success
-        } else {
-            p.ink
-        };
+    if deleted {
+        ed.draft.checklist.clear();
+        ed.new_item.clear();
+        ed.show_checklist = false;
+        return total > 0;
+    }
+    if total > 0 {
+        let color = if done == total { p.success } else { p.ink };
         // The empty part of the bar uses the field color, which is the card color here.
-        ui.visuals_mut().extreme_bg_color = p.chip;
-        ui.add(
-            egui::ProgressBar::new(fraction)
-                .desired_height(6.0)
-                .desired_width(MAIN - 48.0)
-                .fill(fill),
-        );
-    });
-    let mut remove = None;
-    for (index, item) in ed.draft.checklist.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
-            ui.checkbox(&mut item.done, "");
-            let color = if item.done { p.text_tertiary } else { p.ink };
+        ui.scope(|ui| {
+            ui.visuals_mut().extreme_bg_color = p.chip;
             ui.add(
-                TextEdit::singleline(&mut item.text)
-                    .id_salt(("check-item", index))
-                    .frame(Frame::NONE)
-                    .text_color(color)
-                    .desired_width(MAIN - 80.0),
+                egui::ProgressBar::new(done as f32 / total as f32)
+                    .desired_height(5.0)
+                    .desired_width(ui.available_width())
+                    .fill(color),
             );
-            if ui
-                .add(Button::new(icon(icons::CLOSE, 14.0, p.text_tertiary)).frame(false))
+        });
+        ui.add_space(2.0);
+    }
+    let mut remove = None;
+    let mut next = None;
+    let width = ui.available_width();
+    ui.spacing_mut().item_spacing.y = 5.0;
+    for (index, item) in ed.draft.checklist.iter_mut().enumerate() {
+        let row = ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            ui.checkbox(&mut item.done, "");
+            let color = if item.done { p.text_secondary } else { p.ink };
+            let edit = ui.add(
+                TextEdit::multiline(&mut item.text)
+                    .id(check_item_id(index))
+                    .frame(Frame::NONE)
+                    .margin(Margin::symmetric(0, 4))
+                    .desired_rows(1)
+                    .return_key(None)
+                    .text_color(color)
+                    .desired_width(width - 62.0),
+            );
+            if edit.changed() {
+                item.text = item.text.replace(['\n', '\r'], " ");
+            }
+            if edit.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                next = Some(index + 1);
+            }
+        });
+        // The ✕ shows on the row under the pointer; its room is always kept.
+        let line = row.response.rect.with_max_x(ui.max_rect().right());
+        if ui.rect_contains_pointer(line) {
+            let place = egui::Rect::from_min_size(
+                egui::pos2(line.right() - 26.0, line.top()),
+                vec2(24.0, 24.0),
+            );
+            let mut corner = ui.new_child(egui::UiBuilder::new().max_rect(place));
+            if small_icon(&mut corner, icons::CLOSE, p)
                 .on_hover_text(t().delete_item)
                 .clicked()
             {
                 remove = Some(index);
             }
-        });
+        }
+    }
+    if let Some(index) = next {
+        if index < total {
+            ui.memory_mut(|memory| memory.request_focus(check_item_id(index)));
+        } else {
+            ed.focus_new_item = true;
+        }
     }
     if let Some(index) = remove {
         ed.draft.checklist.remove(index);
     }
-    if ed.draft.checklist.len() < MAX_CHECK_ITEMS {
+    if total < MAX_CHECK_ITEMS {
+        ui.add_space(4.0);
         let mut add = false;
         ui.horizontal(|ui| {
+            let typing = !ed.new_item.trim().is_empty();
             let response = ui.add(
                 TextEdit::singleline(&mut ed.new_item)
                     .id_salt("new-check-item")
                     .hint_text(t().add_item_hint)
-                    .desired_width(MAIN - 70.0)
+                    .desired_width(if typing { width - 90.0 } else { width })
                     .margin(Margin::symmetric(8, 6)),
             );
             if ed.focus_new_item {
                 response.request_focus();
+                response.scroll_to_me(None);
                 ed.focus_new_item = false;
             }
             if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                 add = true;
-                ed.focus_new_item = true;
             }
-            add |= accent_button(ui, t().add, p).clicked();
+            add |= typing && accent_button(ui, t().add, p).clicked();
         });
         if add && !ed.new_item.trim().is_empty() {
-            ed.draft.checklist.push(CheckItem {
-                text: ed.new_item.trim().to_owned(),
-                done: false,
-            });
-            ed.new_item.clear();
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn side_column(
-    ui: &mut egui::Ui,
-    ed: &mut CardEditor,
-    labels: &[Label],
-    fields: &[crate::model::Field],
-    field_ops: &mut Vec<FieldOp>,
-    p: Palette,
-    today: NaiveDate,
-    ops: &mut Vec<LabelOp>,
-    delete: &mut bool,
-    archive: &mut bool,
-    save_template: &mut bool,
-    card_ops: &mut Vec<CardOp>,
-) {
-    // Label, due date and cover always have their button here, even once
-    // the card has them: a popup belongs to the button that opened it, and
-    // would vanish with it after the first choice.
-    let missing_checklist = !ed.show_checklist && ed.draft.checklist.is_empty();
-    {
-        overline(ui, t().add_to_card, p);
-        let response = side_button(ui, icons::TAG, t().side_label, p);
-        labels_popup(&response, ed, labels, p, ops);
-        let response = side_button(ui, icons::CLOCK, t().side_due, p);
-        date_popup(&response, ed, p, today);
-        let response = side_button(ui, icons::COVER, t().side_cover, p);
-        cover_popup(&response, ed, p);
-        let response = side_button(ui, icons::SLIDERS, t().fields, p);
-        card_fields::manage_popup(&response, ed, fields, p, field_ops);
-        if missing_checklist && side_button(ui, icons::CHECKLIST, t().side_checklist, p).clicked() {
-            ed.show_checklist = true;
+            add_item(ed);
             ed.focus_new_item = true;
         }
-        if side_button(ui, icons::PAPERCLIP, t().side_attachment, p)
-            .on_hover_text(fill(
-                t().attach_hint,
-                &[&(store::MAX_ATTACHMENT_BYTES / 1024 / 1024)],
-            ))
-            .clicked()
-        {
-            card_ops.push(CardOp::PickFiles);
-        }
-        ui.add_space(14.0);
     }
-    overline(ui, t().card, p);
-    if side_button(ui, icons::BOOKMARK_ADD, t().save_as_card_template, p)
-        .on_hover_text(t().save_card_template_hint)
-        .clicked()
-    {
-        *save_template = true;
-    }
-    if side_button(ui, icons::ARCHIVE, t().archive_card, p)
-        .on_hover_text(t().archive_card_hint)
-        .clicked()
-    {
-        *archive = true;
-    }
-    if !ed.confirm_delete {
-        if danger_side_button(ui, t().delete_card_menu, p).clicked() {
-            ed.confirm_delete = true;
-        }
-    } else {
-        ui.label(RichText::new(t().delete_card_question).color(p.ink));
-        ui.horizontal(|ui| {
-            if danger_button(ui, t().delete, p).clicked() {
-                *delete = true;
-            }
-            if quiet_button(ui, t().cancel, p.text_secondary).clicked() {
-                ed.confirm_delete = false;
-            }
-        });
-    }
-    ui.add_space(12.0);
-    if ed.draft.created_at > 0 {
-        caption(
-            ui,
-            &fill(
-                t().created_on,
-                &[&format_long(date_of(ed.draft.created_at))],
-            ),
-            p,
-        );
-    }
+    false
+}
+
+fn check_item_id(index: usize) -> Id {
+    Id::unique(("check-item", index))
 }
 
 fn popup(response: &egui::Response) -> egui::Popup<'_> {
@@ -787,42 +804,39 @@ fn labels_popup(
     p: Palette,
     ops: &mut Vec<LabelOp>,
 ) {
-    popup(response).width(280.0).show(|ui| {
+    let shown = popup(response).width(280.0).show(|ui| {
         ui.set_width(280.0);
         match &mut ed.label_edit {
             None => {
                 heading(ui, t().labels, p);
-                for label in labels {
-                    ui.horizontal(|ui| {
-                        let was = ed.draft.labels.contains(&label.id);
-                        let mut on = was;
-                        ui.checkbox(&mut on, "");
-                        if label_chip(ui, label, p, true, Some(196.0), Sense::click()).clicked() {
-                            on = !on;
-                        }
-                        if ui
-                            .add(
-                                Button::new(icon(icons::PENCIL, 14.0, p.text_secondary))
-                                    .frame(false),
-                            )
-                            .on_hover_text(t().edit_label)
-                            .clicked()
-                        {
-                            ed.label_edit = Some(LabelEdit {
-                                id: Some(label.id),
-                                name: label.name.clone(),
-                                color: label.color,
-                            });
-                        }
-                        if on != was {
-                            if on {
-                                ed.draft.labels.push(label.id);
-                            } else {
-                                ed.draft.labels.retain(|id| *id != label.id);
+                ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
+                    for label in labels {
+                        let worn = ed.draft.labels.contains(&label.id);
+                        let size = vec2(ui.available_width(), 28.0);
+                        let layout = Layout::right_to_left(Align::Center);
+                        ui.allocate_ui_with_layout(size, layout, |ui| {
+                            ui.spacing_mut().item_spacing.x = 2.0;
+                            if small_icon(ui, icons::PENCIL, p)
+                                .on_hover_text(t().edit_label)
+                                .clicked()
+                            {
+                                ed.focus_label = true;
+                                ed.label_edit = Some(LabelEdit {
+                                    id: Some(label.id),
+                                    name: label.name.clone(),
+                                    color: label.color,
+                                });
                             }
-                        }
-                    });
-                }
+                            if label_row(ui, label, Some(worn), p).clicked() {
+                                if worn {
+                                    ed.draft.labels.retain(|id| *id != label.id);
+                                } else {
+                                    ed.draft.labels.push(label.id);
+                                }
+                            }
+                        });
+                    }
+                });
                 ui.add_space(4.0);
                 if labels.len() < MAX_LABELS
                     && ui
@@ -834,6 +848,7 @@ fn labels_popup(
                         )
                         .clicked()
                 {
+                    ed.focus_label = true;
                     ed.label_edit = Some(LabelEdit {
                         id: None,
                         name: String::new(),
@@ -859,16 +874,21 @@ fn labels_popup(
                 };
                 label_chip(ui, &preview, p, true, None, Sense::hover());
                 overline(ui, t().name, p);
-                ui.add(
+                let field = ui.add(
                     TextEdit::singleline(&mut edit.name)
                         .hint_text(t().optional)
                         .desired_width(f32::INFINITY),
                 );
+                if std::mem::take(&mut ed.focus_label) {
+                    field.request_focus();
+                }
+                let enter =
+                    field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
                 overline(ui, t().color, p);
                 color_grid(ui, Some(edit.color), p, |color| edit.color = color);
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if accent_button(ui, t().save, p).clicked() {
+                    if accent_button(ui, t().save, p).clicked() || enter {
                         ops.push(LabelOp::Save {
                             id: edit.id,
                             name: edit.name.clone(),
@@ -897,54 +917,73 @@ fn labels_popup(
             }
         }
     });
+    // A form left half filled in doesn't wait there for the next time.
+    if shown.is_some_and(|shown| shown.response.should_close()) {
+        ed.label_edit = None;
+    }
 }
 
+/// The calendar on the left, the time, reminder and repeat on the right, at
+/// one size whatever is set, so nothing moves under the pointer.
 fn date_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette, today: NaiveDate) {
-    popup(response).width(250.0).show(|ui| {
-        if ed.draft.due.is_some() {
-            // Which date the calendar below sets.
-            ui.horizontal(|ui| {
-                if ui.selectable_label(!ed.pick_start, t().due_tab).clicked() {
+    const LEFT: f32 = 236.0;
+    const RIGHT: f32 = 236.0;
+    popup(response).width(LEFT + RIGHT + 25.0).show(|ui| {
+        ui.set_width(LEFT + RIGHT + 25.0);
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            ui.vertical(|ui| {
+                ui.set_width(LEFT);
+                if ed.draft.due.is_none() {
                     ed.pick_start = false;
                 }
-                if ui.selectable_label(ed.pick_start, t().start_date).clicked() {
-                    ed.pick_start = true;
+                // Which date the calendar below sets.
+                let mut tab = ed.pick_start as u8;
+                ui.add_enabled_ui(ed.draft.due.is_some(), |ui| {
+                    if segmented(ui, &[t().due_tab, t().start_date], &mut tab, p) {
+                        ed.pick_start = tab == 1;
+                    }
+                });
+                ui.add_space(4.0);
+                let shown = if ed.pick_start {
+                    ed.draft.start
+                } else {
+                    ed.draft.due
+                };
+                let mut picked = calendar(ui, &mut ed.month, shown, today, p);
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for (text, days) in [(t().today, 0), (t().tomorrow, 1), (t().one_week, 7)] {
+                        if ui.button(RichText::new(text).size(12.5)).clicked() {
+                            let day = today + Duration::days(days);
+                            ed.month = day.with_day(1).unwrap_or(day);
+                            picked = Some(day);
+                        }
+                    }
+                });
+                if let Some(day) = picked {
+                    set_date(ed, day);
                 }
             });
-        } else {
-            ed.pick_start = false;
-            heading(ui, t().due_date, p);
-        }
-        let shown = if ed.pick_start {
-            ed.draft.start
-        } else {
-            ed.draft.due
-        };
-        let mut picked = calendar(ui, &mut ed.month, shown, today, p);
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            for (text, days) in [(t().today, 0), (t().tomorrow, 1), (t().one_week, 7)] {
-                if ui.button(text).clicked() {
-                    let day = today + Duration::days(days);
-                    ed.month = day.with_day(1).unwrap_or(day);
-                    picked = Some(day);
+            ui.separator();
+            ui.vertical(|ui| {
+                ui.set_width(RIGHT);
+                if ed.draft.due.is_none() {
+                    caption(ui, t().pick_date_first, p);
+                    return;
                 }
-            }
-        });
-        if let Some(day) = picked {
-            set_date(ed, day);
-        }
-        if ed.draft.due.is_some() {
-            ui.add_space(4.0);
-            if ed.pick_start {
-                if ed.draft.start.is_some()
-                    && quiet_button(ui, t().remove_start, p.danger).clicked()
-                {
-                    ed.draft.start = None;
-                }
-            } else {
                 time_controls(ui, ed);
-                if quiet_button(ui, t().remove_date, p.danger).clicked() {
+                ui.add_space(8.0);
+                reminder_controls(ui, ed, p);
+                ui.add_space(8.0);
+                repeat_controls(ui, ed, p);
+                ui.add_space(8.0);
+                if ed.pick_start && ed.draft.start.is_some() {
+                    if quiet_button(ui, t().remove_start, p.danger).clicked() {
+                        ed.draft.start = None;
+                    }
+                } else if quiet_button(ui, t().remove_date, p.danger).clicked() {
                     ed.draft.due = None;
                     ed.draft.due_done = false;
                     ed.draft.due_time = None;
@@ -953,12 +992,8 @@ fn date_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette, today:
                     ed.draft.repeat = None;
                     ui.close();
                 }
-            }
-            ui.separator();
-            reminder_controls(ui, ed, p);
-            ui.add_space(6.0);
-            repeat_controls(ui, ed, p);
-        }
+            });
+        });
     });
 }
 
@@ -1022,7 +1057,7 @@ fn reminder_controls(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         if ui
-            .selectable_label(ed.draft.remind.is_none(), t().repeat_options[0])
+            .selectable_label(ed.draft.remind.is_none(), t().reminder_none)
             .clicked()
         {
             ed.draft.remind = None;
@@ -1107,14 +1142,23 @@ fn schedule_summary(ed: &CardEditor) -> Vec<(&'static str, String)> {
     parts
 }
 
-fn cover_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette) {
+fn cover_popup(
+    response: &egui::Response,
+    ed: &mut CardEditor,
+    image: bool,
+    p: Palette,
+    card_ops: &mut Vec<CardOp>,
+) {
     popup(response).width(250.0).show(|ui| {
         heading(ui, t().cover_color, p);
         color_grid(ui, ed.draft.cover, p, |color| ed.draft.cover = Some(color));
-        if ed.draft.cover.is_some() {
+        if ed.draft.cover.is_some() || image {
             ui.add_space(4.0);
             if quiet_button(ui, t().remove_cover, p.danger).clicked() {
                 ed.draft.cover = None;
+                if image {
+                    card_ops.push(CardOp::SetCoverImage(None));
+                }
             }
         }
     });

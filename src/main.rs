@@ -31,6 +31,7 @@ mod trello;
 mod update;
 mod welcome;
 mod widgets;
+mod window;
 
 fn main() -> eframe::Result {
     // Started by an update: the old version is still closing, so wait

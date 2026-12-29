@@ -7,10 +7,9 @@ use eframe::egui::{self, Align2, CursorIcon, Frame, Margin, RichText, Sense, Str
 
 use crate::app::LevhaApp;
 use crate::i18n::t;
-use crate::icons::icon;
 use crate::model::{Activity, Card, DueState, Project, format_day};
 use crate::theme::Palette;
-use crate::widgets::{due_colors, due_icon, medium, semibold};
+use crate::widgets::{badge, due_colors, due_icon, medium, semibold};
 
 const WEEKS: usize = 8;
 const MOST_OVERDUE: usize = 5;
@@ -109,7 +108,7 @@ pub(crate) fn stats(project: &Project, today: NaiveDate) -> Stats {
             .per_list
             .push((column.title.clone(), cards.clone().count()));
         for card in cards {
-            if index != last {
+            if index != last && !card.due_done {
                 stats.open += 1;
             }
             let Some(due) = card.due.filter(|_| !card.due_done) else {
@@ -155,6 +154,7 @@ impl LevhaApp {
         };
         let stats = stats(project, today);
         let mut open = None;
+        let mut filter_by = None;
 
         egui::ScrollArea::vertical()
             .id_salt(("summary", project_id))
@@ -177,34 +177,73 @@ impl LevhaApp {
                     (t().open_cards, stats.open, p.ink),
                     (t().due_this_week, stats.due_this_week, p.ink),
                 ];
+                let mut show = None;
                 let gap = 12.0;
-                let tile_width = ((width - 3.0 * gap) / 4.0).max(60.0);
-                ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = gap;
-                    for (label, value, color) in tiles {
-                        ui.allocate_ui_with_layout(
-                            vec2(tile_width, 78.0),
-                            egui::Layout::top_down(egui::Align::Min),
-                            |ui| {
-                                card_frame(p).show(ui, |ui| {
-                                    ui.set_min_size(vec2(tile_width - 34.0, 46.0));
-                                    ui.set_max_width(tile_width - 34.0);
-                                    ui.label(
-                                        RichText::new(value.to_string())
-                                            .font(semibold(26.0))
-                                            .color(color),
-                                    );
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(label).size(12.0).color(p.text_secondary),
-                                        )
-                                        .truncate(),
-                                    );
-                                });
-                            },
-                        );
-                    }
-                });
+                // Two by two where four in a row would cut the words short.
+                let in_row = if width < 860.0 { 2 } else { 4 };
+                let tile_width = (width + gap) / in_row as f32 - gap;
+                for row in 0..tiles.len() / in_row {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = gap;
+                        for (index, (label, value, color)) in tiles
+                            .into_iter()
+                            .enumerate()
+                            .skip(row * in_row)
+                            .take(in_row)
+                        {
+                            let tile = ui.allocate_ui_with_layout(
+                                vec2(tile_width, 78.0),
+                                egui::Layout::top_down(egui::Align::Min),
+                                |ui| {
+                                    card_frame(p).show(ui, |ui| {
+                                        ui.set_min_size(vec2(tile_width - 34.0, 46.0));
+                                        ui.set_max_width(tile_width - 34.0);
+                                        ui.label(
+                                            RichText::new(value.to_string())
+                                                .font(semibold(26.0))
+                                                .color(color),
+                                        );
+                                        ui.add(
+                                            egui::Label::new(
+                                                RichText::new(label)
+                                                    .size(12.0)
+                                                    .color(p.text_secondary),
+                                            )
+                                            .truncate(),
+                                        );
+                                    });
+                                },
+                            );
+                            // Late and coming cards open as a list of them.
+                            let query = match index {
+                                1 => "date:overdue",
+                                3 => "date:week",
+                                _ => continue,
+                            };
+                            if value == 0 {
+                                continue;
+                            }
+                            let tile = tile
+                                .response
+                                .interact(Sense::click())
+                                .on_hover_cursor(CursorIcon::PointingHand);
+                            if tile.hovered() {
+                                ui.painter().rect_stroke(
+                                    tile.rect,
+                                    10,
+                                    Stroke::new(1.0, p.line_strong),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            if tile.clicked() {
+                                show = Some(query);
+                            }
+                        }
+                    });
+                }
+                if let Some(query) = show {
+                    filter_by = Some(query);
+                }
 
                 // Done per week.
                 section(ui, p, width, t().done_per_week, |ui| {
@@ -227,7 +266,11 @@ impl LevhaApp {
                 // Most overdue.
                 section(ui, p, width, t().most_overdue, |ui| {
                     if stats.most_overdue.is_empty() {
-                        empty_line(ui, p);
+                        ui.label(
+                            RichText::new(t().nothing_overdue)
+                                .size(12.5)
+                                .color(p.text_secondary),
+                        );
                     }
                     for (id, title, due) in &stats.most_overdue {
                         if overdue_row(ui, p, title, *due, today) {
@@ -237,6 +280,11 @@ impl LevhaApp {
                 });
                 ui.add_space(16.0);
             });
+        if let Some(query) = filter_by {
+            self.filter.clear();
+            self.filter.text = query.to_owned();
+            self.board_mode = crate::app::BoardMode::Table;
+        }
         if let Some(id) = open {
             self.open_card(id);
         }
@@ -276,7 +324,7 @@ fn empty_line(ui: &mut egui::Ui, p: Palette) {
     ui.label(
         RichText::new(t().summary_empty)
             .size(12.5)
-            .color(p.text_tertiary),
+            .color(p.text_secondary),
     );
 }
 
@@ -394,22 +442,15 @@ fn overdue_row(
         ui.painter().rect_filled(rect, 6, p.hover);
     }
     let (fill, color) = due_colors(DueState::Overdue, p);
-    let text = format_day(due, today);
-    let chip_width = 44.0 + text.chars().count() as f32 * 7.0;
-    let chip = egui::Rect::from_min_size(
-        egui::pos2(rect.right() - chip_width - 6.0, rect.center().y - 11.0),
-        vec2(chip_width, 22.0),
-    );
-    ui.painter().rect_filled(chip, 4, fill);
-    let mut chip_ui = ui.new_child(
+    let mut right = ui.new_child(
         egui::UiBuilder::new()
-            .max_rect(chip)
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            .max_rect(rect.shrink2(vec2(6.0, 0.0)))
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
-    chip_ui.add_space(8.0);
-    chip_ui.spacing_mut().item_spacing.x = 4.0;
-    chip_ui.label(icon(due_icon(DueState::Overdue), 11.0, color));
-    chip_ui.label(RichText::new(text).size(12.0).color(color));
+    let text = RichText::new(format_day(due, today))
+        .size(12.0)
+        .color(color);
+    let chip = badge(&mut right, due_icon(DueState::Overdue), text, color, fill).rect;
     let title_rect = egui::Rect::from_min_max(
         egui::pos2(rect.left() + 8.0, rect.top()),
         egui::pos2(chip.left() - 8.0, rect.bottom()),
@@ -484,7 +525,7 @@ mod tests {
             card.due_done = true;
         }
         let stats = stats(&board.projects[&id], today());
-        assert_eq!(stats.open, 6);
+        assert_eq!(stats.open, 5, "the ticked card is done");
         // Overdue counts every list, as the status bar does: the card left
         // undone in the last list counts too.
         assert_eq!(stats.overdue, 3);

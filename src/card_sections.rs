@@ -102,7 +102,7 @@ pub(crate) fn description(
     ops: &mut Vec<CardOp>,
 ) {
     let empty = ed.draft.note.trim().is_empty();
-    let editing = ed.editing_note || empty;
+    let editing = ed.editing_note;
     ui.horizontal(|ui| {
         heading(ui, t().description, p);
         if !empty {
@@ -128,6 +128,25 @@ pub(crate) fn description(
             });
         }
     });
+    if empty && !editing {
+        // One line until it is needed.
+        let (rect, response) =
+            ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+        let ground = if response.hovered() { p.hover } else { p.chip };
+        ui.painter().rect_filled(rect, 6, ground);
+        ui.painter().text(
+            egui::pos2(rect.left() + 10.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            t().description_hint,
+            egui::FontId::proportional(13.5),
+            p.text_secondary,
+        );
+        if response.on_hover_cursor(CursorIcon::Text).clicked() {
+            ed.editing_note = true;
+            ed.focus_note = true;
+        }
+        return;
+    }
     if editing {
         let response = ui.add(
             TextEdit::multiline(&mut ed.draft.note)
@@ -141,13 +160,8 @@ pub(crate) fn description(
             response.request_focus();
             ed.focus_note = false;
         }
-        // Typing into an empty description keeps the field open; without
-        // this it would turn into the preview after the first letter.
-        if response.has_focus() {
-            ed.editing_note = true;
-        }
         // Leaving the field shows the result, as in Trello.
-        if response.lost_focus() && !ed.draft.note.trim().is_empty() {
+        if response.lost_focus() {
             ed.editing_note = false;
         }
         ui.label(
@@ -300,23 +314,14 @@ fn attachment_tile(
         vec2(24.0, 24.0),
     );
     let name_width = menu_rect.left() - text_left - 4.0;
-    let name = painter.layout(
-        attachment.name.clone(),
+    let name = crate::widgets::one_line(
+        painter,
+        &attachment.name,
         egui::FontId::proportional(12.5),
         p.ink,
         name_width,
     );
-    let first_row = name
-        .rows
-        .first()
-        .map(|row| row.rect().height())
-        .unwrap_or(16.0);
-    painter
-        .with_clip_rect(Rect::from_min_size(
-            egui::pos2(text_left, thumb.bottom() + 6.0),
-            vec2(name_width, first_row),
-        ))
-        .galley(egui::pos2(text_left, thumb.bottom() + 6.0), name, p.ink);
+    painter.galley(egui::pos2(text_left, thumb.bottom() + 5.0), name, p.ink);
     let detail = if present {
         let size = file_size(attachment.size);
         if is_cover {
@@ -325,10 +330,10 @@ fn attachment_tile(
             size
         }
     } else {
-        t().attachment_missing.to_owned()
+        t().file_missing.to_owned()
     };
     painter.with_clip_rect(rect).text(
-        egui::pos2(text_left, rect.bottom() - 10.0),
+        egui::pos2(text_left, rect.bottom() - 6.0),
         egui::Align2::LEFT_BOTTOM,
         detail,
         egui::FontId::proportional(11.0),
@@ -396,6 +401,11 @@ fn attachment_tile(
             }
         });
 
+    if !present {
+        response.clone().on_hover_text(t().attachment_missing);
+    } else {
+        response.clone().on_hover_text(&attachment.name);
+    }
     if response.clicked()
         && !menu.clicked()
         && let Some(path) = path.filter(|_| present)
@@ -444,8 +454,19 @@ pub(crate) fn activity(
     p: Palette,
     ops: &mut Vec<CardOp>,
 ) {
-    heading(ui, t().activity, p);
-    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        heading(ui, t().comments, p);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let text = if ed.show_history {
+                t().hide_history
+            } else {
+                t().show_history
+            };
+            if quiet_button(ui, text, p.text_secondary).clicked() {
+                ed.show_history = !ed.show_history;
+            }
+        });
+    });
     let response = ui.add(
         TextEdit::multiline(&mut ed.new_comment)
             .id_salt("card-comment")
@@ -466,15 +487,12 @@ pub(crate) fn activity(
     }
     ui.add_space(8.0);
 
-    let mut entries: Vec<Entry> = cx
-        .card
-        .comments
-        .iter()
-        .map(Entry::Comment)
-        .chain(cx.card.activity.iter().map(Entry::Event))
-        .collect();
+    let mut entries: Vec<Entry> = cx.card.comments.iter().map(Entry::Comment).collect();
+    if ed.show_history {
+        entries.extend(cx.card.activity.iter().map(Entry::Event));
+    }
     // Cards from some older imports have no creation time.
-    if cx.card.created_at > 0 {
+    if ed.show_history && cx.card.created_at > 0 {
         entries.push(Entry::Created(cx.card.created_at));
     }
     // Newest first; on equal times a comment stays above the event it follows.
@@ -529,11 +547,19 @@ pub(crate) fn activity(
                             caption(ui, &moment(comment.at, cx.today), p);
                             let hovered =
                                 ui.rect_contains_pointer(bubble.rect.union(ui.max_rect()));
-                            if hovered
-                                && quiet_button(ui, t().delete_comment, p.text_tertiary).clicked()
-                            {
-                                ops.push(CardOp::DeleteComment(comment.id));
-                            }
+                            // Its room is kept, so nothing moves as it shows.
+                            ui.scope(|ui| {
+                                ui.set_height(18.0);
+                                if !hovered {
+                                    ui.set_invisible();
+                                }
+                                let text = RichText::new(t().delete_comment)
+                                    .size(12.0)
+                                    .color(p.text_secondary);
+                                if ui.add(Button::new(text).frame(false)).clicked() {
+                                    ops.push(CardOp::DeleteComment(comment.id));
+                                }
+                            });
                         });
                     }
                     (entry, Some(text)) => {

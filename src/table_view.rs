@@ -10,12 +10,12 @@ use eframe::egui::{
 };
 use egui_extras::{Column, TableBuilder};
 
-use crate::app::LevhaApp;
+use crate::app::{CardCommand, LevhaApp, card_menu};
 use crate::i18n::{fill, t};
 use crate::icons::{self, icon};
 use crate::model::{Card, DueState, format_day};
 use crate::theme::{Palette, label_color};
-use crate::widgets::{due_colors, due_icon, semibold};
+use crate::widgets::{due_colors, due_icon, outline_icon_button, semibold};
 
 /// What the table is sorted by. `Position` is the order on the board.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -228,7 +228,9 @@ impl LevhaApp {
         });
         ui.add_space(4.0);
 
-        let mut open = None;
+        let mut asked = None;
+        let mut add = false;
+        let grouped = sort.group_by_list;
         let available = ui.available_rect_before_wrap();
         let frame_rect = egui::Rect::from_min_max(
             available.min,
@@ -245,7 +247,22 @@ impl LevhaApp {
                 if rows.is_empty() {
                     ui.add_space(24.0);
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new(t().table_empty).color(p.text_secondary));
+                        let none = project.column_order.iter().all(|id| {
+                            project
+                                .columns
+                                .get(id)
+                                .is_none_or(|column| column.card_ids.is_empty())
+                        });
+                        let text = if none {
+                            t().table_no_cards
+                        } else {
+                            t().table_empty
+                        };
+                        ui.label(RichText::new(text).color(p.text_secondary));
+                        if none && !project.column_order.is_empty() {
+                            ui.add_space(6.0);
+                            add = outline_icon_button(ui, icons::PLUS, t().add_card, p).clicked();
+                        }
                     });
                     return;
                 }
@@ -253,26 +270,26 @@ impl LevhaApp {
                 let header = |ui: &mut egui::Ui, key: SortKey, text: &str, sort: &mut TableSort| {
                     let on = sort.key == key;
                     let color = if on { p.ink } else { p.text_secondary };
-                    let response = ui
-                        .horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 4.0;
-                            ui.label(
-                                RichText::new(crate::i18n::upper(text))
-                                    .font(semibold(11.0))
-                                    .color(color),
-                            );
-                            if on && key != SortKey::Position {
-                                let glyph = if sort.descending {
-                                    icons::SORT_DOWN
-                                } else {
-                                    icons::SORT_UP
-                                };
-                                ui.label(icon(glyph, 11.0, color));
-                            }
-                        })
-                        .response
-                        .interact(Sense::click())
-                        .on_hover_cursor(CursorIcon::PointingHand);
+                    // The whole cell sorts, not only its words.
+                    let cell = ui.max_rect();
+                    let response = ui.interact(cell, ui.scope_id().with("sort"), Sense::click());
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        ui.label(
+                            RichText::new(crate::i18n::upper(text))
+                                .font(semibold(11.0))
+                                .color(color),
+                        );
+                        if on && key != SortKey::Position {
+                            let glyph = if sort.descending {
+                                icons::SORT_DOWN
+                            } else {
+                                icons::SORT_UP
+                            };
+                            ui.label(icon(glyph, 11.0, color));
+                        }
+                    });
+                    let response = response.on_hover_cursor(CursorIcon::PointingHand);
                     if response.clicked() {
                         if sort.key == key {
                             if sort.descending {
@@ -292,20 +309,29 @@ impl LevhaApp {
                     }
                 };
                 // Custom fields can make the table wider than the window.
-                let wide = 200.0 + 130.0 + 120.0 + 110.0 + 210.0 + 120.0 * field_names.len() as f32;
+                let wide = 260.0
+                    + if grouped { 0.0 } else { 130.0 }
+                    + 120.0
+                    + 110.0
+                    + 210.0
+                    + 120.0 * field_names.len() as f32;
                 egui::ScrollArea::horizontal()
                     .id_salt(("card-table-x", project_id))
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.set_min_width(wide);
                         let mut table = TableBuilder::new(ui)
-                            .id_salt(("card-table", project_id, field_names.len()))
+                            .id_salt(("card-table", project_id, field_names.len(), grouped))
                             .striped(false)
                             .resizable(true)
                             .sense(Sense::click())
                             .cell_layout(Layout::left_to_right(Align::Center))
-                            .column(Column::remainder().at_least(200.0).clip(true))
-                            .column(Column::initial(130.0).at_least(80.0).clip(true))
+                            .column(Column::remainder().at_least(260.0).clip(true));
+                        // The groups name the list already.
+                        if !grouped {
+                            table = table.column(Column::initial(130.0).at_least(80.0).clip(true));
+                        }
+                        table = table
                             .column(
                                 Column::initial((width * 0.2).clamp(120.0, 220.0))
                                     .at_least(80.0)
@@ -320,9 +346,11 @@ impl LevhaApp {
                             .column(Column::initial(100.0).at_least(80.0))
                             .header(32.0, |mut row| {
                                 row.col(|ui| header(ui, SortKey::Title, t().card, &mut sort));
-                                row.col(|ui| {
-                                    header(ui, SortKey::List, t().list_fallback, &mut sort)
-                                });
+                                if !grouped {
+                                    row.col(|ui| {
+                                        header(ui, SortKey::List, t().list_fallback, &mut sort)
+                                    });
+                                }
                                 row.col(|ui| {
                                     ui.label(
                                         RichText::new(crate::i18n::upper(t().labels))
@@ -346,8 +374,7 @@ impl LevhaApp {
                             .body(|mut body| {
                                 let mut last_list = None;
                                 for row_data in &rows {
-                                    if sort.group_by_list && last_list != Some(row_data.list_index)
-                                    {
+                                    if grouped && last_list != Some(row_data.list_index) {
                                         last_list = Some(row_data.list_index);
                                         let count = rows
                                             .iter()
@@ -364,50 +391,24 @@ impl LevhaApp {
                                                     .color(p.text_secondary),
                                                 );
                                             });
-                                            for _ in 0..5 + field_names.len() {
+                                            for _ in 0..4 + field_names.len() {
                                                 row.col(|_| {});
                                             }
                                         });
                                     }
                                     body.row(34.0, |mut row| {
                                         row.col(|ui| {
-                                            ui.add_space(if sort.group_by_list {
-                                                10.0
-                                            } else {
-                                                0.0
+                                            ui.add_space(if grouped { 10.0 } else { 0.0 });
+                                            title_cell(ui, row_data, p);
+                                        });
+                                        if !grouped {
+                                            row.col(|ui| {
+                                                let list = RichText::new(&row_data.list)
+                                                    .size(12.5)
+                                                    .color(p.text_secondary);
+                                                ui.add(egui::Label::new(list).truncate());
                                             });
-                                            ui.add(
-                                                egui::Label::new(
-                                                    RichText::new(&row_data.title)
-                                                        .size(13.0)
-                                                        .color(p.ink),
-                                                )
-                                                .truncate(),
-                                            );
-                                            for (glyph, count) in [
-                                                (icons::PAPERCLIP, row_data.attachments),
-                                                (icons::COMMENT, row_data.comments),
-                                            ] {
-                                                if count > 0 {
-                                                    ui.label(icon(glyph, 11.0, p.text_tertiary));
-                                                    ui.label(
-                                                        RichText::new(count.to_string())
-                                                            .size(11.5)
-                                                            .color(p.text_tertiary),
-                                                    );
-                                                }
-                                            }
-                                        });
-                                        row.col(|ui| {
-                                            ui.add(
-                                                egui::Label::new(
-                                                    RichText::new(&row_data.list)
-                                                        .size(12.5)
-                                                        .color(p.text_secondary),
-                                                )
-                                                .truncate(),
-                                            );
-                                        });
+                                        }
                                         row.col(|ui| {
                                             ui.spacing_mut().item_spacing.x = 8.0;
                                             for (name, color) in &row_data.labels {
@@ -501,18 +502,55 @@ impl LevhaApp {
                                             ui_cursor(&response);
                                         }
                                         if response.clicked() {
-                                            open = Some(row_data.id);
+                                            asked = Some((row_data.id, CardCommand::Open));
                                         }
+                                        response.context_menu(|ui| {
+                                            let id = row_data.id;
+                                            if let Some(command) =
+                                                card_menu(ui, project, id, today, p)
+                                            {
+                                                asked = Some((id, command));
+                                            }
+                                        });
                                     });
                                 }
                             });
                     });
             });
         self.table_sort = sort;
-        if let Some(id) = open {
-            self.open_card(id);
+        if let Some((id, command)) = asked {
+            let ctx = ui.ctx().clone();
+            self.run_card_command(&ctx, project_id, id, command);
+        }
+        if add {
+            self.open_quick_add(false);
         }
     }
+}
+
+/// The title, cut short where it has to be, and the counts after it.
+fn title_cell(ui: &mut egui::Ui, row: &Row, p: Palette) {
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        for (glyph, count) in [
+            (icons::COMMENT, row.comments),
+            (icons::PAPERCLIP, row.attachments),
+        ] {
+            if count > 0 {
+                ui.label(
+                    RichText::new(count.to_string())
+                        .size(11.5)
+                        .color(p.text_tertiary),
+                );
+                ui.label(icon(glyph, 11.0, p.text_tertiary));
+                ui.add_space(4.0);
+            }
+        }
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            let title = RichText::new(&row.title).size(13.0).color(p.ink);
+            ui.add(egui::Label::new(title).truncate());
+        });
+    });
 }
 
 fn ui_cursor(response: &egui::Response) {

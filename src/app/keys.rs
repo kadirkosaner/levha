@@ -39,7 +39,9 @@ impl LevhaApp {
         if sidebar {
             self.sidebar_hidden = !self.sidebar_hidden;
         }
-        if ctx.input(|input| input.key_pressed(Key::Escape)) {
+        // Escape closes an open menu first and leaves the rest alone.
+        let menu_open = egui::Popup::is_any_open(ctx);
+        if !menu_open && ctx.input(|input| input.key_pressed(Key::Escape)) {
             self.composer = None;
             self.list_composer = None;
             if !typing {
@@ -47,7 +49,7 @@ impl LevhaApp {
                 self.picked.clear();
             }
         }
-        if typing || self.view != View::Board || self.board_mode != BoardMode::Lists {
+        if typing || menu_open {
             return;
         }
         let help = ctx.input(|input| {
@@ -57,7 +59,7 @@ impl LevhaApp {
                 .any(|event| matches!(event, egui::Event::Text(text) if text == "?"))
         });
         if help {
-            self.dialog = Dialog::Shortcuts;
+            self.open_shortcuts();
             return;
         }
         let pressed = |key: Key, modifiers: Modifiers| {
@@ -65,6 +67,9 @@ impl LevhaApp {
         };
         if pressed(Key::N, Modifiers::NONE) {
             self.start_new_card();
+            return;
+        }
+        if self.view != View::Board || self.board_mode != BoardMode::Lists {
             return;
         }
         let ctrl = Modifiers::COMMAND;
@@ -92,13 +97,13 @@ impl LevhaApp {
                 {
                     self.selected = next;
                     self.touch();
-                    self.note(ctx, t().card_archived);
+                    self.note_undo(ctx, t().card_archived);
                 }
             }
         }
     }
 
-    /// Open, non-collapsed lists of the active project with their cards.
+    /// Open, non-collapsed lists of the active project with the cards showing.
     pub(super) fn visible_columns(&self) -> Vec<(u64, Vec<u64>)> {
         let Some(project) = self.board.active() else {
             return Vec::new();
@@ -108,7 +113,23 @@ impl LevhaApp {
             .iter()
             .filter_map(|id| project.columns.get(id))
             .filter(|column| !column.collapsed)
-            .map(|column| (column.id, column.card_ids.clone()))
+            .map(|column| {
+                let context = crate::filter::Context {
+                    labels: &project.labels,
+                    list: &column.title,
+                };
+                let shown = |id: &u64| {
+                    !self.filter.is_active()
+                        || project
+                            .cards
+                            .get(id)
+                            .is_some_and(|card| self.filter.matches(card, self.today, context))
+                };
+                (
+                    column.id,
+                    column.card_ids.iter().copied().filter(shown).collect(),
+                )
+            })
             .collect()
     }
 
