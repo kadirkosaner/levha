@@ -389,6 +389,7 @@ has:attachment · has:comment   no:attachment   no:comment",
     cards_per_list: "Karten pro Liste",
     most_overdue: "Am längsten überfällig",
     summary_empty: "Noch nichts vorhanden.",
+    save_file_locked: "Die Speicherdatei lässt sich nicht öffnen, vielleicht verwendet sie ein anderes Programm. Änderungen werden diesmal nicht gespeichert; schließen Sie das Programm und starten Sie Levha neu.",
 
     // Templates, portable mode, update check (1.7)
     save_as_template: "Als Vorlage speichern",

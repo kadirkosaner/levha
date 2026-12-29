@@ -586,6 +586,7 @@ pub struct Strings {
     pub move_to: &'static str,
     pub clear_selection: &'static str,
     pub cards_moved: &'static str,
+    pub save_file_locked: &'static str,
 
     // Summary view
     pub summary: &'static str,

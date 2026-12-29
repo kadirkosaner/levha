@@ -10,10 +10,33 @@ pub fn open_folder(path: &Path) {
     open_path(path);
 }
 
+/// Asks Windows to open something with its default program, the way a
+/// double-click would. Nothing goes through a command line, so names with
+/// spaces, commas or other odd characters can't be misread.
+#[cfg(target_os = "windows")]
+fn shell_open(target: &std::ffi::OsStr) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let wide = |text: &std::ffi::OsStr| text.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+    let (verb, file) = (wide("open".as_ref()), wide(target));
+    // SAFETY: both strings are NUL-terminated and outlive the call.
+    unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        );
+    }
+}
+
 /// Opens a file or folder with its default program.
 pub fn open_path(path: &Path) {
     #[cfg(target_os = "windows")]
-    let _ = Command::new("explorer").arg(path).spawn();
+    shell_open(path.as_os_str());
     #[cfg(target_os = "macos")]
     let _ = Command::new("open").arg(path).spawn();
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -22,11 +45,15 @@ pub fn open_path(path: &Path) {
 
 /// Shows a file selected in the file manager, where the system supports it.
 pub fn reveal(path: &Path) {
+    // Explorer reads /select,"path" as one piece only when written exactly
+    // so; Rust's own quoting would wrap "/select," too. Windows file names
+    // can't contain quotes, so this can't be broken out of.
     #[cfg(target_os = "windows")]
     {
-        let mut select = std::ffi::OsString::from("/select,");
-        select.push(path);
-        let _ = Command::new("explorer").arg(select).spawn();
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("explorer")
+            .raw_arg(format!("/select,\"{}\"", path.display()))
+            .spawn();
     }
     #[cfg(target_os = "macos")]
     let _ = Command::new("open").arg("-R").arg(path).spawn();
@@ -50,12 +77,10 @@ pub fn open_url(url: &str) {
         return;
     }
     let url = url.trim();
-    // Passed as a single argument, never through a shell, so characters
-    // such as & in the address can't run anything.
+    // Handed straight to Windows, never through a shell, so characters such
+    // as & in the address can't run anything.
     #[cfg(target_os = "windows")]
-    let _ = Command::new("rundll32")
-        .args(["url.dll,FileProtocolHandler", url])
-        .spawn();
+    shell_open(url.as_ref());
     #[cfg(target_os = "macos")]
     let _ = Command::new("open").arg(url).spawn();
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]

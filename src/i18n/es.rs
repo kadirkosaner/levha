@@ -402,6 +402,7 @@ has:attachment · has:comment   no:attachment   no:comment",
     cards_per_list: "Tarjetas por lista",
     most_overdue: "Más vencidas",
     summary_empty: "Aún no hay nada.",
+    save_file_locked: "No se puede abrir el archivo de guardado; quizá otro programa lo está usando. Esta vez no se guardarán los cambios; cierra ese programa y vuelve a abrir Levha.",
 
     // Templates, portable mode, update check (1.7)
     save_as_template: "Guardar como plantilla",

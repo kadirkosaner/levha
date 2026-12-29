@@ -592,6 +592,26 @@ impl Board {
 
     fn imported_card(&mut self, mut card: Card, labels: &[Label]) -> Card {
         card.id = self.alloc();
+        // Nothing is dropped for being too long: a long title is kept whole at
+        // the top of the description, and checklist items past the limit
+        // follow as task boxes there.
+        let title = card.title.trim().to_owned();
+        if title.chars().count() > MAX_TITLE {
+            card.note = format!("{title}\n\n{}", card.note);
+        }
+        if card.checklist.len() > MAX_CHECK_ITEMS {
+            let rest: Vec<String> = card.checklist[MAX_CHECK_ITEMS..]
+                .iter()
+                .map(|item| {
+                    format!(
+                        "- [{}] {}",
+                        if item.done { "x" } else { " " },
+                        item.text.trim()
+                    )
+                })
+                .collect();
+            card.note = format!("{}\n\n{}", card.note.trim_end(), rest.join("\n"));
+        }
         card.title = clean_title(&card.title, "…");
         card.note = trim_chars(card.note.trim(), MAX_NOTE);
         let mut seen = std::collections::BTreeSet::new();
@@ -2391,6 +2411,27 @@ mod tests {
         assert!(board.toggle_label_on(id, &[a, b], label));
         assert!(board.card(id, a).unwrap().labels.is_empty());
         assert!(!board.toggle_label_on(id, &[a], 999));
+    }
+
+    #[test]
+    fn imports_keep_long_titles_and_checklists_in_the_description() {
+        let mut board = Board::empty();
+        let long = "x".repeat(120);
+        let mut card = Card::imported(long.clone(), "notes".into(), 0);
+        card.checklist = (0..55)
+            .map(|n| CheckItem {
+                text: format!("item {n}"),
+                done: n == 52,
+            })
+            .collect();
+        let id = board.import_project("P", Vec::new(), vec![("L".into(), vec![card])], Vec::new());
+        let project = &board.projects[&id];
+        let card = project.cards.values().next().unwrap();
+        assert_eq!(card.title.chars().count(), MAX_TITLE);
+        assert!(card.note.starts_with(&long));
+        assert_eq!(card.checklist.len(), MAX_CHECK_ITEMS);
+        assert!(card.note.contains("- [ ] item 50") && card.note.contains("- [x] item 52"));
+        assert!(card.note.contains("notes"));
     }
 
     #[test]
