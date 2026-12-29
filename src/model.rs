@@ -9,6 +9,10 @@ pub const COLOR_COUNT: u8 = 10;
 /// Number of board grounds: Plain, Stone, Mist, Paper. 0 is the theme's own board color.
 pub const BACKGROUND_COUNT: u8 = 4;
 pub const MAX_LABELS: usize = 20;
+pub const MAX_FIELDS: usize = 20;
+pub const MAX_FIELD_NAME: usize = 30;
+pub const MAX_FIELD_VALUE: usize = 200;
+pub const MAX_FIELD_OPTIONS: usize = 30;
 pub const MAX_LABEL_NAME: usize = 30;
 pub const MAX_CHECK_ITEMS: usize = 50;
 pub const MAX_CHECK_TEXT: usize = 200;
@@ -18,6 +22,80 @@ pub const MAX_COMMENT: usize = 2000;
 pub const MAX_ATTACHMENTS: usize = 30;
 /// The oldest entries go first once a card has this many.
 const MAX_ACTIVITY: usize = 100;
+
+/// What a custom field holds.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldKind {
+    #[default]
+    Text,
+    Number,
+    /// One of the field's options.
+    Choice,
+}
+
+/// A field of the project's own, such as "Customer" or "Amount". Every card
+/// of the project can have a value for it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Field {
+    pub id: u64,
+    pub name: String,
+    #[serde(default)]
+    pub kind: FieldKind,
+    /// The choices of a `Choice` field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+}
+
+impl Field {
+    /// The value as it is kept, or None if this field can't hold it.
+    pub fn clean_value(&self, value: &str) -> Option<String> {
+        let value = trim_chars(value.trim(), MAX_FIELD_VALUE);
+        if value.is_empty() {
+            return None;
+        }
+        match self.kind {
+            FieldKind::Text => Some(value),
+            FieldKind::Number => parse_number(&value).map(|_| value),
+            FieldKind::Choice => self.options.contains(&value).then_some(value),
+        }
+    }
+}
+
+/// A number as people type it: "1500", "-3", "12.5" or "12,5".
+pub fn parse_number(text: &str) -> Option<f64> {
+    let text: String = text.trim().chars().filter(|c| *c != ' ').collect();
+    let text = if text.contains(',') && !text.contains('.') {
+        text.replace(',', ".")
+    } else {
+        text.replace(',', "")
+    };
+    text.parse::<f64>().ok().filter(|number| number.is_finite())
+}
+
+/// Options typed as "Low, Medium, High": trimmed, without repeats.
+pub fn parse_options(text: &str) -> Vec<String> {
+    let mut options: Vec<String> = Vec::new();
+    for option in text.split(',') {
+        let option = trim_chars(option.trim(), MAX_LABEL_NAME);
+        if !option.is_empty() && !options.contains(&option) {
+            options.push(option);
+        }
+    }
+    options.truncate(MAX_FIELD_OPTIONS);
+    options
+}
+
+/// Keeps a card's values that its project's fields can hold.
+fn clean_fields(values: &BTreeMap<u64, String>, fields: &[Field]) -> BTreeMap<u64, String> {
+    values
+        .iter()
+        .filter_map(|(id, value)| {
+            let field = fields.iter().find(|field| field.id == *id)?;
+            Some((*id, field.clean_value(value)?))
+        })
+        .collect()
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Label {
@@ -235,6 +313,9 @@ pub struct Card {
     pub snoozed_until: Option<i64>,
     #[serde(default)]
     pub repeat: Option<Repeat>,
+    /// Values of the project's custom fields, by field id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fields: BTreeMap<u64, String>,
 }
 
 impl Card {
@@ -265,6 +346,7 @@ impl Card {
             reminded: None,
             snoozed_until: None,
             repeat: None,
+            fields: BTreeMap::new(),
         }
     }
 
@@ -402,6 +484,9 @@ pub struct Project {
     /// Archived cards, newest first. They live in `cards` but in no column.
     #[serde(default)]
     pub archived: Vec<u64>,
+    /// Custom fields every card of the project can fill in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<Field>,
 }
 
 impl Project {
@@ -583,6 +668,7 @@ impl Board {
                 labels: default_labels(),
                 ground: 0,
                 archived: Vec::new(),
+                fields: Vec::new(),
             },
         );
         self.project_order.push(id);
@@ -631,6 +717,7 @@ impl Board {
             labels,
             ground: 0,
             archived: Vec::new(),
+            fields: Vec::new(),
         };
         let mut column_ids = Vec::new();
         for (title, cards) in lists {
@@ -1048,6 +1135,7 @@ impl Board {
             return false;
         };
         let label_ids: Vec<u64> = project.labels.iter().map(|label| label.id).collect();
+        let fields = clean_fields(&draft.fields, &project.fields);
         let Some(card) = project.cards.get_mut(&draft.id) else {
             return false;
         };
@@ -1071,6 +1159,7 @@ impl Board {
         next.checklist = clean_checklist(&draft.checklist);
         next.remind = draft.remind;
         next.repeat = draft.repeat;
+        next.fields = fields;
         next.tidy_schedule();
         if next.due != card.due || next.remind != card.remind {
             next.snoozed_until = None;
@@ -1209,6 +1298,93 @@ impl Board {
             return false;
         };
         card.snoozed_until = Some(until);
+        true
+    }
+
+    /// Adds a custom field to a project. Choice fields take their options
+    /// as "Low, Medium, High".
+    pub fn add_field(
+        &mut self,
+        project_id: u64,
+        name: &str,
+        kind: FieldKind,
+        options: &str,
+    ) -> Option<u64> {
+        let project = self.projects.get(&project_id)?;
+        let name = trim_chars(name.trim(), MAX_FIELD_NAME);
+        if project.fields.len() >= MAX_FIELDS || name.is_empty() {
+            return None;
+        }
+        let options = parse_options(options);
+        if kind == FieldKind::Choice && options.is_empty() {
+            return None;
+        }
+        // From the board's counter, so fields added on two synced computers
+        // at once don't share an id.
+        let id = self.alloc();
+        let project = self.projects.get_mut(&project_id)?;
+        project.fields.push(Field {
+            id,
+            name,
+            kind,
+            options: if kind == FieldKind::Choice {
+                options
+            } else {
+                Vec::new()
+            },
+        });
+        Some(id)
+    }
+
+    /// Renames a field and, for a choice field, sets its options. Values
+    /// that are no longer an option are cleared.
+    pub fn update_field(
+        &mut self,
+        project_id: u64,
+        field_id: u64,
+        name: &str,
+        options: &str,
+    ) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let Some(field) = project.fields.iter_mut().find(|field| field.id == field_id) else {
+            return false;
+        };
+        let name = trim_chars(name.trim(), MAX_FIELD_NAME);
+        let options = if field.kind == FieldKind::Choice {
+            parse_options(options)
+        } else {
+            Vec::new()
+        };
+        if name.is_empty() || (field.kind == FieldKind::Choice && options.is_empty()) {
+            return false;
+        }
+        if field.name == name && field.options == options {
+            return false;
+        }
+        field.name = name;
+        field.options = options;
+        let fields = project.fields.clone();
+        for card in project.cards.values_mut() {
+            card.fields = clean_fields(&card.fields, &fields);
+        }
+        true
+    }
+
+    /// Removes a field and its value from every card of the project.
+    pub fn delete_field(&mut self, project_id: u64, field_id: u64) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let before = project.fields.len();
+        project.fields.retain(|field| field.id != field_id);
+        if project.fields.len() == before {
+            return false;
+        }
+        for card in project.cards.values_mut() {
+            card.fields.remove(&field_id);
+        }
         true
     }
 
@@ -1827,7 +2003,20 @@ pub fn normalize(mut board: Board) -> Board {
         if project.ground >= BACKGROUND_COUNT {
             project.ground = 0;
         }
+        project.fields.truncate(MAX_FIELDS);
+        let mut field_ids = std::collections::BTreeSet::new();
+        project.fields.retain(|field| field_ids.insert(field.id));
+        for field in &project.fields {
+            max_id = max_id.max(field.id);
+        }
+        for field in &mut project.fields {
+            field.name = clean_title(&field.name, "?");
+            field.name = trim_chars(&field.name, MAX_FIELD_NAME);
+            field.options = parse_options(&field.options.join(","));
+        }
+        let fields = project.fields.clone();
         for card in project.cards.values_mut() {
+            card.fields = clean_fields(&card.fields, &fields);
             let mut seen = std::collections::BTreeSet::new();
             card.labels
                 .retain(|id| label_ids.contains(id) && seen.insert(*id));
@@ -2013,6 +2202,69 @@ pub fn format_long(date: NaiveDate) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_fields_keep_only_values_they_can_hold() {
+        let mut board = Board::empty();
+        let project = board.add_project("Shop");
+        let column = board.projects[&project].column_order[0];
+        let card = board.add_card(project, column, "Order", "", 0).unwrap();
+        let customer = board
+            .add_field(project, "Customer", FieldKind::Text, "")
+            .unwrap();
+        let amount = board
+            .add_field(project, "Amount", FieldKind::Number, "")
+            .unwrap();
+        let size = board
+            .add_field(project, "Size", FieldKind::Choice, "S, M, M, L,")
+            .unwrap();
+        assert_eq!(board.projects[&project].fields[2].options, ["S", "M", "L"]);
+        assert!(
+            board
+                .add_field(project, "Empty", FieldKind::Choice, " , ")
+                .is_none()
+        );
+
+        let mut draft = board.projects[&project].cards[&card].clone();
+        draft.fields.insert(customer, "  Acme ".into());
+        draft.fields.insert(amount, "12,5".into());
+        draft.fields.insert(size, "XL".into());
+        draft.fields.insert(99, "gone".into());
+        assert!(board.save_card(project, &draft));
+        let kept = &board.projects[&project].cards[&card].fields;
+        assert_eq!(kept.get(&customer).map(String::as_str), Some("Acme"));
+        assert_eq!(kept.get(&amount).map(String::as_str), Some("12,5"));
+        assert_eq!(kept.len(), 2, "XL isn't an option, 99 isn't a field");
+
+        draft.fields.insert(amount, "lots".into());
+        draft.fields.insert(size, "M".into());
+        board.save_card(project, &draft);
+        let kept = &board.projects[&project].cards[&card].fields;
+        assert!(!kept.contains_key(&amount));
+        assert_eq!(kept.get(&size).map(String::as_str), Some("M"));
+
+        // Dropping M from the options clears it; deleting a field clears it too.
+        assert!(board.update_field(project, size, "Size", "S, L"));
+        assert!(
+            !board.projects[&project].cards[&card]
+                .fields
+                .contains_key(&size)
+        );
+        assert!(board.delete_field(project, customer));
+        assert!(board.projects[&project].cards[&card].fields.is_empty());
+        assert_eq!(board.projects[&project].fields.len(), 2);
+    }
+
+    #[test]
+    fn numbers_read_the_way_people_type_them() {
+        assert_eq!(parse_number("1500"), Some(1500.0));
+        assert_eq!(parse_number("12,5"), Some(12.5));
+        assert_eq!(parse_number("1,500.25"), Some(1500.25));
+        assert_eq!(parse_number(" -3 "), Some(-3.0));
+        assert_eq!(parse_number("1 000"), Some(1000.0));
+        assert_eq!(parse_number("abc"), None);
+        assert_eq!(parse_number("inf"), None);
+    }
 
     #[test]
     fn a_new_project_starts_with_three_columns() {

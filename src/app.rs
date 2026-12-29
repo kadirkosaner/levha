@@ -100,6 +100,7 @@ pub(crate) struct CardEditor {
     /// The date popup's calendar sets the start date instead of the due date.
     pub pick_start: bool,
     pub label_edit: Option<LabelEdit>,
+    pub field_edit: Option<crate::card_fields::FieldEdit>,
     pub confirm_delete: bool,
     /// The description shows as rendered Markdown until this is set.
     pub editing_note: bool,
@@ -119,6 +120,7 @@ impl CardEditor {
             month,
             pick_start: false,
             label_edit: None,
+            field_edit: None,
             confirm_delete: false,
             editing_note: false,
             focus_note: false,

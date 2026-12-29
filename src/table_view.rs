@@ -27,6 +27,8 @@ pub(crate) enum SortKey {
     Due,
     Progress,
     Created,
+    /// The project's custom field at this place.
+    Field(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -64,6 +66,8 @@ struct Row {
     attachments: usize,
     comments: usize,
     created: i64,
+    /// One per custom field: the value, and the number for a number field.
+    fields: Vec<(String, Option<f64>)>,
 }
 
 impl Row {
@@ -73,6 +77,7 @@ impl Row {
         list_index: usize,
         position: usize,
         labels: &[crate::model::Label],
+        fields: &[crate::model::Field],
         today: NaiveDate,
     ) -> Self {
         Self {
@@ -95,6 +100,16 @@ impl Row {
             attachments: card.attachments.len(),
             comments: card.comments.len(),
             created: card.created_at,
+            fields: fields
+                .iter()
+                .map(|field| {
+                    let value = card.fields.get(&field.id).cloned().unwrap_or_default();
+                    let number = (field.kind == crate::model::FieldKind::Number)
+                        .then(|| crate::model::parse_number(&value))
+                        .flatten();
+                    (value, number)
+                })
+                .collect(),
         }
     }
 }
@@ -120,6 +135,18 @@ fn sort_rows(rows: &mut [Row], sort: TableSort) {
                 (None, Some(_)) => return Ordering::Greater,
                 (None, None) => None,
             },
+            SortKey::Field(index) => {
+                fn value(row: &Row, index: usize) -> Option<&(String, Option<f64>)> {
+                    row.fields.get(index).filter(|(text, _)| !text.is_empty())
+                }
+                match (value(a, index), value(b, index)) {
+                    (Some((_, Some(x))), Some((_, Some(y)))) => Some(x.total_cmp(y)),
+                    (Some((x, _)), Some((y, _))) => Some(fold(x).cmp(&fold(y))),
+                    (Some(_), None) => return Ordering::Less,
+                    (None, Some(_)) => return Ordering::Greater,
+                    (None, None) => None,
+                }
+            }
             SortKey::Progress => {
                 let share = |p: Option<(usize, usize)>| {
                     p.map(|(done, total)| done as f64 / total.max(1) as f64)
@@ -171,12 +198,21 @@ impl LevhaApp {
                         list_index,
                         position,
                         &project.labels,
+                        &project.fields,
                         today,
                     ));
                 }
             }
         }
+        let field_names: Vec<String> = project
+            .fields
+            .iter()
+            .map(|field| field.name.clone())
+            .collect();
         let mut sort = self.table_sort;
+        if matches!(sort.key, SortKey::Field(index) if index >= field_names.len()) {
+            sort.key = SortKey::Position;
+        }
         sort_rows(&mut rows, sort);
 
         // Count and grouping above the table.
@@ -255,158 +291,221 @@ impl LevhaApp {
                         }
                     }
                 };
-                TableBuilder::new(ui)
-                    .id_salt(("card-table", project_id))
-                    .striped(false)
-                    .resizable(true)
-                    .sense(Sense::click())
-                    .cell_layout(Layout::left_to_right(Align::Center))
-                    .column(Column::remainder().at_least(200.0).clip(true))
-                    .column(Column::initial(130.0).at_least(80.0).clip(true))
-                    .column(
-                        Column::initial((width * 0.2).clamp(120.0, 220.0))
-                            .at_least(80.0)
-                            .clip(true),
-                    )
-                    .column(Column::initial(110.0).at_least(80.0))
-                    .column(Column::initial(110.0).at_least(70.0))
-                    .column(Column::initial(100.0).at_least(80.0))
-                    .header(32.0, |mut row| {
-                        row.col(|ui| header(ui, SortKey::Title, t().card, &mut sort));
-                        row.col(|ui| header(ui, SortKey::List, t().list_fallback, &mut sort));
-                        row.col(|ui| {
-                            ui.label(
-                                RichText::new(crate::i18n::upper(t().labels))
-                                    .font(semibold(11.0))
-                                    .color(p.text_secondary),
-                            );
-                        });
-                        row.col(|ui| header(ui, SortKey::Due, t().due_date, &mut sort));
-                        row.col(|ui| header(ui, SortKey::Progress, t().checklist, &mut sort));
-                        row.col(|ui| header(ui, SortKey::Created, t().created_column, &mut sort));
-                    })
-                    .body(|mut body| {
-                        let mut last_list = None;
-                        for row_data in &rows {
-                            if sort.group_by_list && last_list != Some(row_data.list_index) {
-                                last_list = Some(row_data.list_index);
-                                let count = rows
-                                    .iter()
-                                    .filter(|r| r.list_index == row_data.list_index)
-                                    .count();
-                                body.row(30.0, |mut row| {
+                // Custom fields can make the table wider than the window.
+                let wide = 200.0 + 130.0 + 120.0 + 110.0 + 210.0 + 120.0 * field_names.len() as f32;
+                egui::ScrollArea::horizontal()
+                    .id_salt(("card-table-x", project_id))
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.set_min_width(wide);
+                        let mut table = TableBuilder::new(ui)
+                            .id_salt(("card-table", project_id, field_names.len()))
+                            .striped(false)
+                            .resizable(true)
+                            .sense(Sense::click())
+                            .cell_layout(Layout::left_to_right(Align::Center))
+                            .column(Column::remainder().at_least(200.0).clip(true))
+                            .column(Column::initial(130.0).at_least(80.0).clip(true))
+                            .column(
+                                Column::initial((width * 0.2).clamp(120.0, 220.0))
+                                    .at_least(80.0)
+                                    .clip(true),
+                            )
+                            .column(Column::initial(110.0).at_least(80.0));
+                        for _ in &field_names {
+                            table = table.column(Column::initial(120.0).at_least(60.0).clip(true));
+                        }
+                        table
+                            .column(Column::initial(110.0).at_least(70.0))
+                            .column(Column::initial(100.0).at_least(80.0))
+                            .header(32.0, |mut row| {
+                                row.col(|ui| header(ui, SortKey::Title, t().card, &mut sort));
+                                row.col(|ui| {
+                                    header(ui, SortKey::List, t().list_fallback, &mut sort)
+                                });
+                                row.col(|ui| {
+                                    ui.label(
+                                        RichText::new(crate::i18n::upper(t().labels))
+                                            .font(semibold(11.0))
+                                            .color(p.text_secondary),
+                                    );
+                                });
+                                row.col(|ui| header(ui, SortKey::Due, t().due_date, &mut sort));
+                                for (index, name) in field_names.iter().enumerate() {
                                     row.col(|ui| {
-                                        ui.label(
-                                            RichText::new(format!("{} · {count}", row_data.list))
-                                                .font(semibold(12.5))
-                                                .color(p.text_secondary),
-                                        );
+                                        header(ui, SortKey::Field(index), name, &mut sort)
                                     });
-                                    for _ in 0..5 {
-                                        row.col(|_| {});
-                                    }
-                                });
-                            }
-                            body.row(34.0, |mut row| {
+                                }
                                 row.col(|ui| {
-                                    ui.add_space(if sort.group_by_list { 10.0 } else { 0.0 });
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(&row_data.title).size(13.0).color(p.ink),
-                                        )
-                                        .truncate(),
-                                    );
-                                    for (glyph, count) in [
-                                        (icons::PAPERCLIP, row_data.attachments),
-                                        (icons::COMMENT, row_data.comments),
-                                    ] {
-                                        if count > 0 {
-                                            ui.label(icon(glyph, 11.0, p.text_tertiary));
-                                            ui.label(
-                                                RichText::new(count.to_string())
-                                                    .size(11.5)
-                                                    .color(p.text_tertiary),
+                                    header(ui, SortKey::Progress, t().checklist, &mut sort)
+                                });
+                                row.col(|ui| {
+                                    header(ui, SortKey::Created, t().created_column, &mut sort)
+                                });
+                            })
+                            .body(|mut body| {
+                                let mut last_list = None;
+                                for row_data in &rows {
+                                    if sort.group_by_list && last_list != Some(row_data.list_index)
+                                    {
+                                        last_list = Some(row_data.list_index);
+                                        let count = rows
+                                            .iter()
+                                            .filter(|r| r.list_index == row_data.list_index)
+                                            .count();
+                                        body.row(30.0, |mut row| {
+                                            row.col(|ui| {
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{} · {count}",
+                                                        row_data.list
+                                                    ))
+                                                    .font(semibold(12.5))
+                                                    .color(p.text_secondary),
+                                                );
+                                            });
+                                            for _ in 0..5 + field_names.len() {
+                                                row.col(|_| {});
+                                            }
+                                        });
+                                    }
+                                    body.row(34.0, |mut row| {
+                                        row.col(|ui| {
+                                            ui.add_space(if sort.group_by_list {
+                                                10.0
+                                            } else {
+                                                0.0
+                                            });
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(&row_data.title)
+                                                        .size(13.0)
+                                                        .color(p.ink),
+                                                )
+                                                .truncate(),
                                             );
+                                            for (glyph, count) in [
+                                                (icons::PAPERCLIP, row_data.attachments),
+                                                (icons::COMMENT, row_data.comments),
+                                            ] {
+                                                if count > 0 {
+                                                    ui.label(icon(glyph, 11.0, p.text_tertiary));
+                                                    ui.label(
+                                                        RichText::new(count.to_string())
+                                                            .size(11.5)
+                                                            .color(p.text_tertiary),
+                                                    );
+                                                }
+                                            }
+                                        });
+                                        row.col(|ui| {
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(&row_data.list)
+                                                        .size(12.5)
+                                                        .color(p.text_secondary),
+                                                )
+                                                .truncate(),
+                                            );
+                                        });
+                                        row.col(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 8.0;
+                                            for (name, color) in &row_data.labels {
+                                                ui.horizontal(|ui| {
+                                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                                    let (dot, _) = ui.allocate_exact_size(
+                                                        vec2(7.0, 7.0),
+                                                        Sense::hover(),
+                                                    );
+                                                    ui.painter().circle_filled(
+                                                        dot.center(),
+                                                        3.5,
+                                                        label_color(*color),
+                                                    );
+                                                    ui.label(
+                                                        RichText::new(name)
+                                                            .size(12.0)
+                                                            .color(p.text_secondary),
+                                                    );
+                                                });
+                                            }
+                                        });
+                                        row.col(|ui| {
+                                            if let (Some(_), Some(state)) =
+                                                (row_data.due, row_data.state)
+                                            {
+                                                let (fill, color) = due_colors(state, p);
+                                                Frame::new()
+                                                    .fill(fill)
+                                                    .corner_radius(4)
+                                                    .inner_margin(Margin::symmetric(
+                                                        if fill == Color32::TRANSPARENT {
+                                                            0
+                                                        } else {
+                                                            6
+                                                        },
+                                                        1,
+                                                    ))
+                                                    .show(ui, |ui| {
+                                                        ui.horizontal(|ui| {
+                                                            ui.spacing_mut().item_spacing.x = 4.0;
+                                                            ui.label(icon(
+                                                                due_icon(state),
+                                                                11.0,
+                                                                color,
+                                                            ));
+                                                            ui.label(
+                                                                RichText::new(&row_data.due_text)
+                                                                    .size(12.0)
+                                                                    .color(color),
+                                                            );
+                                                        });
+                                                    });
+                                            } else {
+                                                ui.label(RichText::new("·").color(p.text_tertiary));
+                                            }
+                                        });
+                                        for (value, _) in &row_data.fields {
+                                            row.col(|ui| {
+                                                let (text, color) = if value.is_empty() {
+                                                    ("·", p.text_tertiary)
+                                                } else {
+                                                    (value.as_str(), p.ink)
+                                                };
+                                                ui.add(
+                                                    egui::Label::new(
+                                                        RichText::new(text).size(12.5).color(color),
+                                                    )
+                                                    .truncate(),
+                                                );
+                                            });
                                         }
-                                    }
-                                });
-                                row.col(|ui| {
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(&row_data.list)
-                                                .size(12.5)
-                                                .color(p.text_secondary),
-                                        )
-                                        .truncate(),
-                                    );
-                                });
-                                row.col(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 8.0;
-                                    for (name, color) in &row_data.labels {
-                                        ui.horizontal(|ui| {
-                                            ui.spacing_mut().item_spacing.x = 4.0;
-                                            let (dot, _) = ui.allocate_exact_size(
-                                                vec2(7.0, 7.0),
-                                                Sense::hover(),
-                                            );
-                                            ui.painter().circle_filled(
-                                                dot.center(),
-                                                3.5,
-                                                label_color(*color),
-                                            );
+                                        row.col(|ui| progress_cell(ui, row_data.progress, p));
+                                        row.col(|ui| {
+                                            let created = if row_data.created > 0 {
+                                                format_day(
+                                                    crate::model::date_of(row_data.created),
+                                                    today,
+                                                )
+                                            } else {
+                                                "·".to_owned()
+                                            };
                                             ui.label(
-                                                RichText::new(name)
+                                                RichText::new(created)
                                                     .size(12.0)
                                                     .color(p.text_secondary),
                                             );
                                         });
-                                    }
-                                });
-                                row.col(|ui| {
-                                    if let (Some(_), Some(state)) = (row_data.due, row_data.state) {
-                                        let (fill, color) = due_colors(state, p);
-                                        Frame::new()
-                                            .fill(fill)
-                                            .corner_radius(4)
-                                            .inner_margin(Margin::symmetric(
-                                                if fill == Color32::TRANSPARENT { 0 } else { 6 },
-                                                1,
-                                            ))
-                                            .show(ui, |ui| {
-                                                ui.horizontal(|ui| {
-                                                    ui.spacing_mut().item_spacing.x = 4.0;
-                                                    ui.label(icon(due_icon(state), 11.0, color));
-                                                    ui.label(
-                                                        RichText::new(&row_data.due_text)
-                                                            .size(12.0)
-                                                            .color(color),
-                                                    );
-                                                });
-                                            });
-                                    } else {
-                                        ui.label(RichText::new("·").color(p.text_tertiary));
-                                    }
-                                });
-                                row.col(|ui| progress_cell(ui, row_data.progress, p));
-                                row.col(|ui| {
-                                    let created = if row_data.created > 0 {
-                                        format_day(crate::model::date_of(row_data.created), today)
-                                    } else {
-                                        "·".to_owned()
-                                    };
-                                    ui.label(
-                                        RichText::new(created).size(12.0).color(p.text_secondary),
-                                    );
-                                });
-                                let response = row.response();
-                                if response.hovered() {
-                                    ui_cursor(&response);
-                                }
-                                if response.clicked() {
-                                    open = Some(row_data.id);
+                                        let response = row.response();
+                                        if response.hovered() {
+                                            ui_cursor(&response);
+                                        }
+                                        if response.clicked() {
+                                            open = Some(row_data.id);
+                                        }
+                                    });
                                 }
                             });
-                        }
                     });
             });
         self.table_sort = sort;
@@ -464,6 +563,7 @@ mod tests {
             attachments: 0,
             comments: 0,
             created,
+            fields: Vec::new(),
         }
     }
 

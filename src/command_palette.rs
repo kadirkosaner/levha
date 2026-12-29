@@ -22,6 +22,7 @@ pub(crate) struct PaletteState {
 pub(crate) enum Command {
     NewProject,
     QuickAdd,
+    ExportCsv,
     NewCard,
     Today,
     Archive,
@@ -77,6 +78,7 @@ impl LevhaApp {
                 "Ctrl+Alt+Space",
                 Command::QuickAdd,
             ),
+            command(icons::TABLE, s.csv_button, "", Command::ExportCsv),
             command(icons::TODAY, s.today, "", Command::Today),
             command(icons::ARCHIVE, s.archive, "", Command::Archive),
             command(
@@ -364,6 +366,7 @@ impl LevhaApp {
         match command {
             Command::NewProject => self.open_new_project(),
             Command::QuickAdd => self.open_quick_add(false),
+            Command::ExportCsv => self.start_csv_export(ctx),
             Command::NewCard => self.start_new_card(),
             Command::Today => self.show_today(),
             Command::Archive => self.open_archive(),
