@@ -96,6 +96,7 @@ pub const PT: Strings = Strings {
     show_sidebar: "Mostrar barra lateral (Ctrl+B)",
 
     rename: "Renomear",
+    cannot_draw: "O Levha não conseguiu abrir a janela. Ele precisa de um driver de vídeo com OpenGL 2.0 ou mais recente; instalar o driver mais novo da placa de vídeo costuma resolver. Seus cartões não foram afetados.\n\nDetalhes: {}",
     item_deleted: "Item excluído.",
     cards_hidden: "Mais cartões: {}",
     add_on_day: "Adicionar cartão para: {}",

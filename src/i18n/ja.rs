@@ -64,6 +64,7 @@ pub const JA: Strings = Strings {
     show_sidebar: "サイドバーを表示 (Ctrl+B)",
 
     rename: "名前を変更",
+    cannot_draw: "Levha のウィンドウを開けませんでした。OpenGL 2.0 以降に対応したグラフィックドライバーが必要です。最新のドライバーをインストールすると、多くの場合解決します。カードには影響ありません。\n\n詳細: {}",
     item_deleted: "項目を削除しました。",
     cards_hidden: "他 {} 枚のカード",
     add_on_day: "{}のカードを追加",

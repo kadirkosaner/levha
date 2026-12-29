@@ -13,8 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { script: tour, version: 2.2.2 }
-          - { script: update, version: 2.2.1 }
+          - { script: fixed, version: 2.2.2 }
     env:
       GALLIUM_DRIVER: llvmpipe
     steps:
@@ -29,6 +28,11 @@ jobs:
           gh release download -R pal1000/mesa-dist-win -p 'mesa3d-*-release-msvc.7z' -O mesa.7z
           7z x mesa.7z -omesa | Out-Null
           Copy-Item mesa/x64/opengl32.dll, mesa/x64/libgallium_wgl.dll run
+      - name: Build this branch
+        run: |
+          cargo build
+          Copy-Item target/debug/Levha.exe run/Levha.exe
+        shell: pwsh
       - name: Drive it
         shell: powershell
         run: .github/ui/${{ matrix.script }}.ps1

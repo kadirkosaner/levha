@@ -53,9 +53,19 @@ fn main() -> eframe::Result {
         viewport,
         ..Default::default()
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "Levha",
         options,
         Box::new(|cc| Ok(Box::new(app::LevhaApp::new(cc)))),
-    )
+    );
+    // A Windows program has no console, so without this it would just vanish.
+    if let Err(error) = &result {
+        let text = i18n::fill(i18n::Lang::from_system().strings().cannot_draw, &[error]);
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("Levha")
+            .set_description(text)
+            .show();
+    }
+    result
 }

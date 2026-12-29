@@ -283,6 +283,7 @@ pub struct Strings {
 
     // Shared words
     pub rename: &'static str,
+    pub cannot_draw: &'static str,
     pub item_deleted: &'static str,
     pub cards_hidden: &'static str,
     pub add_on_day: &'static str,
@@ -767,7 +768,8 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 41] = [
+        let templates: [fn(&Strings) -> &'static str; 42] = [
+            |s| s.cannot_draw,
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
