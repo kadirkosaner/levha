@@ -6,6 +6,9 @@ Levha'daki önemli değişiklikler. Türkçe notlar 2.2.0 ile başlar; önceki s
 
 ## [2.2.3] - 2026-12-29
 
+### Eklendi
+- Altı yeni arayüz dili: Ukraynaca, Çekçe, Felemenkçe, İsveççe, Endonezce ve Vietnamca. Levha artık 18 dilde.
+
 ### Düzeltildi
 - Windows'ta arayüz Korece değilken Korece yazılar kutucuk olarak görünüyordu; ilk açılıştaki dil listesinde de öyleydi.
 - Ekran kartı sürücüsü eksik ya da çok eski olan bilgisayarda Levha hiçbir şey söylemeden kapanıyordu. Artık sorunu ve genelde işe yarayan çözümü söylüyor.
