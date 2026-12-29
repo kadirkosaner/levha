@@ -2,7 +2,7 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [2.1.0] - Unreleased
+## [2.1.0] - 2026-12-29
 
 ### Added
 - **Quick add**: Ctrl+Alt+Space opens a small window from anywhere in Windows, even while Levha waits in the tray. Type the card, pick the project and list (the open project's first list is already chosen), press Enter. If Levha was in the tray it goes back there. Also in the tray menu and the command palette.
