@@ -86,6 +86,7 @@ pub const PL: Strings = Strings {
     show_sidebar: "Pokaż pasek boczny (Ctrl+B)",
 
     rename: "Zmień nazwę",
+    item_deleted: "Pozycja usunięta.",
     cards_hidden: "Pozostałe karty: {}",
     add_on_day: "Dodaj kartę na dzień: {}",
     table_no_cards: "W tym projekcie nie ma jeszcze kart.",

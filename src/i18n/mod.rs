@@ -283,6 +283,7 @@ pub struct Strings {
 
     // Shared words
     pub rename: &'static str,
+    pub item_deleted: &'static str,
     pub cards_hidden: &'static str,
     pub add_on_day: &'static str,
     pub table_no_cards: &'static str,

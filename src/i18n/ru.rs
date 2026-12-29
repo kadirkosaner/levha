@@ -97,6 +97,7 @@ pub const RU: Strings = Strings {
     show_sidebar: "Показать боковую панель (Ctrl+B)",
 
     rename: "Переименовать",
+    item_deleted: "Пункт удалён.",
     cards_hidden: "Ещё карточек: {}",
     add_on_day: "Добавить карточку на дату: {}",
     table_no_cards: "В этом проекте пока нет карточек.",

@@ -106,7 +106,7 @@ impl LevhaApp {
         let mut archive = false;
         let mut save_template = false;
         let mut edit_fields = false;
-        let mut checklist_deleted = false;
+        let mut deleted = None;
         let mut ops = Vec::new();
 
         let screen = ctx.content_rect();
@@ -205,7 +205,7 @@ impl LevhaApp {
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                             ui.set_width(inside - 14.0);
-                            checklist_deleted = body(
+                            deleted = body(
                                 ui,
                                 ed,
                                 &labels,
@@ -396,8 +396,8 @@ impl LevhaApp {
             return false;
         }
         if self.board.save_card(project_id, &ed.draft) {
-            if checklist_deleted {
-                self.note_undo(ctx, t().checklist_deleted);
+            if let Some(text) = deleted {
+                self.note_undo(ctx, text);
             }
             self.touch();
             // Completing a repeating card hands its repeat on to the next
@@ -573,7 +573,7 @@ fn body(
     ops: &mut Vec<LabelOp>,
     cx: &CardContext,
     card_ops: &mut Vec<CardOp>,
-) -> bool {
+) -> Option<&'static str> {
     const GAP: f32 = 18.0;
     if !ed.draft.labels.is_empty() {
         let worn: Vec<Label> = ed
@@ -601,7 +601,7 @@ fn body(
     card_sections::description(ui, ed, cx, p, card_ops);
     ui.add_space(GAP);
 
-    let mut deleted = false;
+    let mut deleted = None;
     if ed.show_checklist || !ed.draft.checklist.is_empty() {
         deleted = checklist(ui, ed, p);
         ui.add_space(GAP);
@@ -669,7 +669,8 @@ fn add_item(ed: &mut CardEditor) {
     }
 }
 
-fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> bool {
+/// The checklist. Returns what to say when something was deleted from it.
+fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'static str> {
     let total = ed.draft.checklist.len();
     let done = ed.draft.checklist.iter().filter(|item| item.done).count();
     let mut deleted = false;
@@ -689,7 +690,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> bool {
         ed.draft.checklist.clear();
         ed.new_item.clear();
         ed.show_checklist = false;
-        return total > 0;
+        return (total > 0).then_some(t().checklist_deleted);
     }
     if total > 0 {
         let color = if done == total { p.success } else { p.ink };
@@ -754,9 +755,10 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> bool {
             ed.focus_new_item = true;
         }
     }
-    if let Some(index) = remove {
+    let deleted = remove.map(|index| {
         ed.draft.checklist.remove(index);
-    }
+        t().item_deleted
+    });
     if total < MAX_CHECK_ITEMS {
         ui.add_space(4.0);
         let mut add = false;
@@ -784,7 +786,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> bool {
             ed.focus_new_item = true;
         }
     }
-    false
+    deleted
 }
 
 fn check_item_id(index: usize) -> Id {

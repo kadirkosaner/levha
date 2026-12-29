@@ -582,6 +582,10 @@ impl LevhaApp {
         // The restored board is written as is; it is not a new undo step.
         self.saved_board = self.board.clone();
         self.dirty = true;
+        // What the notice offers to undo may just have been undone.
+        if self.notice.as_ref().is_some_and(|notice| notice.undo) {
+            self.notice = None;
+        }
         self.composer = None;
         if self
             .selected
