@@ -487,16 +487,35 @@ pub fn quiet_icon(ui: &mut egui::Ui, glyph: &str, p: Palette) -> egui::Response 
 }
 
 pub fn overflow_menu(ui: &mut egui::Ui, p: Palette, add_contents: impl FnOnce(&mut egui::Ui)) {
-    let button = Button::new(icon(icons::MORE, 16.0, p.text_secondary))
+    let button = Button::new("")
         .frame_when_inactive(false)
         .stroke(Stroke::NONE)
         .corner_radius(6)
         .min_size(vec2(26.0, 24.0));
-    egui::menu::MenuButton::from_button(button).ui(ui, |ui| {
+    let (response, _) = egui::menu::MenuButton::from_button(button).ui(ui, |ui| {
         ui.visuals_mut().override_text_color = Some(p.ink);
         ui.set_min_width(180.0);
         add_contents(ui);
     });
+    more_dots(ui.painter(), response.rect.center(), p.text_secondary);
+}
+
+/// Three dots for a "more" button. Drawn rather than taken from the icon
+/// font, whose ellipsis turns into faint specks at this size.
+pub fn more_dots(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
+    for dx in [-5.0, 0.0, 5.0] {
+        painter.circle_filled(center + vec2(dx, 0.0), 1.6, color);
+    }
+}
+
+/// A project's color as a small rounded square, centred on the text line.
+pub fn project_swatch(ui: &mut egui::Ui, color: Color32, size: f32, row_height: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(size + 4.0, row_height), Sense::hover());
+    ui.painter().rect_filled(
+        egui::Rect::from_center_size(rect.center(), vec2(size, size)),
+        (size / 4.0) as u8,
+        color,
+    );
 }
 
 /// A menu row in the danger color.
@@ -672,4 +691,42 @@ pub fn setting_row(
         Stroke::new(1.0, p.line),
     );
     ui.add_space(9.0);
+}
+
+/// Like `Ui::dnd_drag_source`, but a press alone doesn't lift the card:
+/// it starts moving only once the pointer has really moved (or is held), and
+/// then stays where it was grabbed instead of jumping to its centre.
+pub fn drag_source<Payload, R>(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    payload: Payload,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R>
+where
+    Payload: std::any::Any + Send + Sync,
+{
+    let ctx = ui.ctx().clone();
+    let dragging =
+        ctx.is_being_dragged(id) && ctx.input(|input| input.pointer.is_decidedly_dragging());
+    if dragging {
+        egui::DragAndDrop::set_payload(&ctx, payload);
+        let layer_id = egui::LayerId::new(egui::Order::Tooltip, id);
+        let inner = ui.scope_builder(egui::UiBuilder::new().layer_id(layer_id), add_contents);
+        if let (Some(origin), Some(pointer)) = (
+            ctx.input(|input| input.pointer.press_origin()),
+            ctx.pointer_interact_pos(),
+        ) {
+            ctx.transform_layer_shapes(
+                layer_id,
+                egui::emath::TSTransform::from_translation(pointer - origin),
+            );
+        }
+        inner
+    } else {
+        let egui::InnerResponse { inner, response } = ui.scope(add_contents);
+        let drag = ui
+            .interact(response.rect, id, egui::Sense::drag())
+            .on_hover_cursor(egui::CursorIcon::Grab);
+        egui::InnerResponse::new(inner, drag | response)
+    }
 }
