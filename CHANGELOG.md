@@ -2,7 +2,7 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-29
 
 ### Added
 - **Time on the due date**: tick **Time** in the date popup and pick the hour and minute. It shows beside the date on the card, in the card window, in the table and on the calendar, where timed cards come first on their day. A new reminder starts at that time.
