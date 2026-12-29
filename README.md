@@ -285,6 +285,19 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 
 Levha is written in Rust with [egui](https://github.com/emilk/egui).
 
+## Code signing policy
+
+Releases up to now are not signed. Signed releases will use: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [kadirkosaner](https://github.com/kadirkosaner)
+- Approvers: [kadirkosaner](https://github.com/kadirkosaner)
+
+Only `Levha.exe` built from this repository by the [Release workflow](.github/workflows/release.yml) is signed, and every request is approved by hand. How it is set up: [docs/SIGNING.md](docs/SIGNING.md).
+
+### Privacy
+
+Levha has no account, analytics or telemetry. Boards stay in files on your computer, or in the sync folder you choose. This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Opening **Settings → About** asks GitHub for the number of the latest release, and **Update and restart** downloads it from there; the check can be turned off in Settings. No board data is sent.
+
 ## License
 
 Levha is released under the [MIT License](LICENSE).

@@ -291,6 +291,17 @@ impl Palette {
                 style.spacing.item_spacing = vec2(8.0, 8.0);
                 style.spacing.button_padding = vec2(10.0, 5.0);
                 style.spacing.scroll = egui::style::ScrollStyle::floating();
+                // A slim bar in a lane of its own: it never covers the text
+                // fields and buttons at the right edge of what it scrolls.
+                style.spacing.scroll.bar_width = 6.0;
+                style.spacing.scroll.floating_width = 6.0;
+                style.spacing.scroll.floating_allocated_width = 10.0;
+                // The text colour, softened, so it shows in both themes
+                // without turning into a bright block.
+                style.spacing.scroll.active_handle_opacity = 0.3;
+                style.spacing.scroll.interact_handle_opacity = 0.5;
+                style.spacing.scroll.active_background_opacity = 0.0;
+                style.spacing.scroll.interact_background_opacity = 0.0;
                 // Bars stay hidden until the pointer is over the scroll area.
                 style.spacing.scroll.dormant_background_opacity = 0.0;
                 style.spacing.scroll.dormant_handle_opacity = 0.0;
