@@ -240,7 +240,8 @@ impl LevhaApp {
             ui.add_space(8.0);
             overline(ui, t().projects, p);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if quiet_icon(ui, "+", p)
+                // The icon font has no plain "+"; its plus icon is the one.
+                if quiet_icon(ui, icons::PLUS, p)
                     .on_hover_text(t().new_project)
                     .clicked()
                 {
@@ -283,6 +284,19 @@ impl LevhaApp {
                     }
                     for (id, name, count, active) in projects {
                         self.project_row(ui, id, &name, count, active);
+                    }
+                    // Also at the foot of the list, where people look for it.
+                    let add = ui.add(
+                        Button::new((
+                            icon(icons::PLUS, 13.0, p.text_secondary),
+                            RichText::new(t().new_project).color(p.text_secondary),
+                        ))
+                        .frame_when_inactive(false)
+                        .stroke(Stroke::NONE)
+                        .min_size(vec2(ui.available_width(), 30.0)),
+                    );
+                    if add.clicked() {
+                        self.open_new_project();
                     }
                     self.template_rows(ui);
                     self.card_template_rows(ui);
