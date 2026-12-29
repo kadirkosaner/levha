@@ -13,7 +13,7 @@ The interface is available in 12 languages: English, Türkçe, Deutsch, Español
 **Boards and lists**
 
 - Pick a project on the left or create a new one. Each project starts with three lists: To do, Doing, Done.
-- Add lists from the **Add a list** box on the right, or to the left or right of any list from its `···` menu. Lists can be renamed and moved.
+- Add lists from the **Add a list** box on the right, or to the left or right of any list from its `···` menu. Click a list's title to rename it; move it from the same menu.
 - Drag cards between lists or within a list. While you drag, a dashed slot opens where the card will land.
 - Type or paste several lines while adding a card and each line becomes its own card (Shift+Enter starts a new line).
 - From a list's `···` menu:
@@ -25,16 +25,17 @@ The interface is available in 12 languages: English, Türkçe, Deutsch, Español
 
 Click a card to open it:
 
+- The buttons under the title add a label, a date, a checklist, a file or a cover. The `···` in the corner saves the card as a template, archives or deletes it.
 - **Labels**: each project starts with six (Easy, Waiting, Important, Urgent, Idea, Info). On the card they show as a small colored dot and a name. Rename them, recolor them or add your own.
 - **Due date** from a calendar, with an optional **time** and **start date**. A date turns yellow when it is close and red when it is late; a green check marks it done.
 - **Reminder** on the day or 1, 2 or 7 days before the due date, at a time you pick, and **Repeat** every day, week or month. When a repeating card is done, the next one opens below it.
 - **Cover**: a soft colored band, or one of the card's images.
 - **Checklist** with progress on the card, such as `☑ 2/4`.
 - **Description** in Markdown: headings, **bold**, *italic*, lists, task boxes you can tick (`- [ ]`), quotes, `code` and links. `[[Card title]]` links to another card in the project. Click the description to edit it.
-- **Attachments**: add files with the Attachment button or drop them onto the card window. Images show a thumbnail. Files are copied into Levha's data folder, so the card keeps them even if the original moves.
-- **Activity**: comments, and the card's history: when it was created, moved, archived, restored or marked done.
+- **Attachments**: add files with the **Attachment** button or drop them onto the card window. Images show a thumbnail. Files are copied into Levha's data folder, so the card keeps them even if the original moves.
+- **Comments**, and behind **Show history** when the card was created, moved, archived, restored or marked done.
 
-Changes are saved as you make them. Close the card with Esc, the × button or a click outside.
+Changes are saved as you make them. Close the card with Esc, the × button or a click outside. Right-click a card, on the board or in any other view, to label it, date it, move it, copy it or archive it without opening it.
 
 ![The card window](docs/card.png)
 
@@ -42,25 +43,25 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 
 - **Search** (Ctrl+F) looks through card titles, descriptions, checklist items, comments and attachment names. I, ı, İ and i all match each other, so search works the same whatever language the cards are in.
 - **Search terms** narrow things down: `label:urgent`, `list:doing`, `date:overdue` (or `today`, `tomorrow`, `week`, `done`), `no:date`, `no:label`, and `-` in front of a term to leave it out. Turkish keys work as well (`etiket:acil`, `tarih:gecikti`). They work in the command palette too. Keep a search you use often with the bookmark button beside the search box; it appears under **Saved searches** in the sidebar.
-- **Filter** by label or by due state. Cards that don't match fade out instead of disappearing, so the board keeps its shape.
-- **Today** in the sidebar gathers late cards and cards due today or tomorrow from every project.
+- **Filter** by label or by due state, including cards with no label or no date. Lists show only the cards that match, and the status bar says how many there are.
+- **Today** in the sidebar gathers late cards and cards due in the next seven days from every project. Tick the circle to mark one done.
 - **Table**, the third tab, lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort; cards can be grouped by list.
-- **Summary**, the fourth tab, shows number tiles (done this week, overdue, open, due this week), a bar chart of cards finished per week, cards per list and the most overdue cards.
-- **Calendar**, the tab beside Board, shows the month with each card on its due date, or on every day from its start date to its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day.
+- **Summary**, the fourth tab, shows number tiles (finished in the last seven days, overdue, open, due in the next seven days; click overdue or due to see those cards), a bar chart of cards finished per week, cards per list and the most overdue cards.
+- **Calendar**, the tab beside Board, shows the month with each card on its due date, or on every day from its start date to its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day. Click a day to add a card due then.
 
 **Safety**
 
 - **Undo** with Ctrl+Z and **redo** with Ctrl+Y, up to 50 steps.
-- **Archive** a card instead of deleting it (Archive in the card window, or Delete on a selected card). Restore it from **Archive** in the board's `···` menu.
-- A **daily backup** of the save file and attachments is kept for 10 days (JSON plus a sibling `-files` folder). Back up by hand or restore any copy under **Settings → Files and backups**; a restore can itself be undone with Ctrl+Z.
-- **Export board…** saves the board and settings as a JSON file wherever you choose. **Restore from file…** opens that file (or a backup) again; Ctrl+Z undoes it. A backup's `-files` folder restores attachments when present; a plain export JSON does not include them.
+- **Archive** a card instead of deleting it (right-click it, or press Delete on a selected card). Restore it from **Archive** in the project's `···` menu. Deleting asks no question; the notice that appears has an **Undo** button.
+- A **daily backup** of the save file and attachments is kept for 10 days (JSON plus a sibling `-files` folder). Back up by hand or restore any copy under **Settings → Backup and sync**; a restore can itself be undone with Ctrl+Z.
+- **Settings → Import and export** saves the board and settings as a JSON file wherever you choose. **Restore from file** opens that file (or a backup) again; Ctrl+Z undoes it. A backup's `-files` folder restores attachments when present; a plain export JSON does not include them.
 - If the save file can't be read, Levha does not overwrite it. It moves it aside as `levha-corrupt-<time>.json` and opens with a sample board.
 
 **Getting around**
 
-- The **ribbon** on the far left switches between the board and Today, and opens search, the command palette, the archive, keyboard shortcuts and settings.
-- The **command palette** (Ctrl+P or Ctrl+K) finds any command, project or card from one box.
-- The **status bar** at the bottom shows the open project, how many cards are late and when the board was last saved. Click the theme or language there to switch.
+- The **sidebar** holds search, Today, your projects and settings. Drag projects to put them in order; right-click one, or use its `···`, for its menu. Ctrl+B folds the sidebar into a narrow strip of icons.
+- **Search everything** (Ctrl+P or Ctrl+K) finds any command, project or card from one box.
+- The **status bar** at the bottom shows how many cards the project has, how many are late in all projects (click it to see them) and when the board was last saved.
 
 ![The calendar](docs/calendar.png)
 
@@ -72,19 +73,19 @@ Press **Ctrl+Alt+Space** anywhere in Windows, even while Levha is in the tray, t
 
 **Project settings**
 
-The ⋯ menu of a project, in the sidebar or above the board, opens **Project settings**: its name and colour, the board background, labels, custom fields and the archive in one place.
+The ⋯ menu of a project, in the sidebar or above the board, opens **Project settings**: its name, colour and background, its labels, its custom fields and its archive, each in a section of its own.
 
 **Custom fields**
 
-In the card window, **Fields** adds fields of your own to the project: text, a number, or a choice from a list such as "Low, Medium, High". Every card of the project can fill them in; the table view shows them as sortable columns, and search finds their values.
+**Project settings → Fields** adds fields of your own to the project: text, a number, or a choice from a list such as "Low, Medium, High". Every card of the project can fill them in; the table view shows them as sortable columns, and search finds their values.
 
 **Spreadsheet export**
 
-Settings → Files and backups → **Export CSV** saves the open project's cards for Excel or Google Sheets, custom fields included.
+Settings → Import and export → **Spreadsheet (CSV)** saves the open project's cards for Excel or Google Sheets, custom fields included.
 
 **Sync between computers**
 
-Under **Settings → Files and backups → Sync folder**, choose a folder that OneDrive, Dropbox or Google Drive keeps in step, then choose the same folder on your other computers. The board and its attachments move there. Levha looks at the file every few seconds; when another computer changed it, both sets of changes are merged, and where both changed the same thing, the computer you're on wins. Copies that a sync app leaves after two computers wrote at once ("conflicted copy") are merged in and moved to `backups/`. If the folder can't be found at start, for example because the drive isn't connected, Levha opens this computer's own copy and says so. **Stop syncing** brings the board back to this computer.
+Under **Settings → Backup and sync → Sync folder**, choose a folder that OneDrive, Dropbox or Google Drive keeps in step, then choose the same folder on your other computers. The board and its attachments move there. Levha looks at the file every few seconds; when another computer changed it, both sets of changes are merged, and where both changed the same thing, the computer you're on wins. Copies that a sync app leaves after two computers wrote at once ("conflicted copy") are merged in and moved to `backups/`. If the folder can't be found at start, for example because the drive isn't connected, Levha opens this computer's own copy and says so. **Stop syncing** brings the board back to this computer.
 
 **Reminders**
 
@@ -102,18 +103,18 @@ Press `?` for the full list. Arrows move between cards, Enter opens one, Ctrl+ar
 
 **Settings**
 
-The interface is quiet on purpose: color appears only when it means something. Settings (the gear in the ribbon, or Ctrl+,) are grouped like in other modern apps:
+The interface is quiet on purpose: color appears only when it means something. Settings (at the foot of the sidebar, or Ctrl+,) are grouped like in other modern apps:
 
 - **General**: language, whether to open on Today, and on Windows the tray and reminder notifications.
-- **Appearance**: one of four themes (Light, Sand, Dark, Graphite), interface size, compact view, label names on cards, the status bar.
-- **Board**: list width.
+- **Appearance**: one of four themes (Light, Sand, Dark, Graphite), interface size, list width, compact view, label names on cards, the status bar.
 - **Hotkeys**: every keyboard shortcut.
-- **Files and backups**: the data folder, **Import from Trello…**, **Export board…**, **Restore from file…**, a "Back up now" button and the list of backups, each with **Restore**.
+- **Backup and sync**: a "Back up now" button and the list of backups, each with **Restore**; the sync folder and the data folder.
+- **Import and export**: a Trello board, the whole board as a file, or the open project as a spreadsheet.
 - **About**: version and credits, and a check for a newer release. On Windows, **Update and restart** downloads it, checks its SHA-256 and restarts into it.
 
 ![Settings](docs/settings.png)
 
-Each board can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
+Each project can also get a soft **Background** tone: Plain, Stone, Mist or Paper.
 
 ![Levha in the Dark theme](docs/board-dark.png)
 
@@ -133,13 +134,13 @@ Compare the hash with the contents of `Levha.exe.sha256`.
 
 Levha is not code-signed yet, so Windows may warn the first time you open it. Choose **More info**, then **Run anyway**. The warning is about the missing publisher signature, not about the file being changed; the checksum above confirms you have the release build.
 
-On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of the twelve). The sample board is made in the language you pick. Change it any time under **Settings → General**, or by clicking the language in the status bar.
+On first start Levha asks which language to use, with your computer's language already chosen (English if it isn't one of the twelve). The sample board is made in the language you pick. Change it any time under **Settings → General**.
 
 Chinese, Japanese and Korean use a font that comes with the operating system (Microsoft YaHei, Yu Gothic and Malgun Gothic on Windows), so the program stays small. Text in these scripts typed into cards shows in every interface language. Lists, labels and the sample board are named in the language that was active when they were made; switching languages later doesn't rename them.
 
 ## Moving from Trello
 
-In Trello, open the board's menu, choose **Print, export and share**, then **Export as JSON**, and save the file. In Levha choose **Import from Trello…** (Settings → Files and backups, or the command palette) and pick that file. A preview shows the board's lists and how many cards, checklist items and comments it has before anything changes.
+In Trello, open the board's menu, choose **Print, export and share**, then **Export as JSON**, and save the file. In Levha choose **Import from Trello…** (Settings → Import and export, or Ctrl+P) and pick that file. A preview shows the board's lists and how many cards, checklist items and comments it has before anything changes.
 
 The board becomes a new project. Lists, cards, labels and their colors, due dates and whether they are done, cover colors, descriptions, checklists and comments come along. A card with several checklists gets one, with each list's name as a heading item. Trello attachments stay on Trello's servers; they become links at the end of the card's description. Archived cards can be brought into the project's archive. Ctrl+Z undoes the whole import.
 
@@ -151,7 +152,7 @@ Everything is in one file on your computer. On Windows:
 %APPDATA%\Levha\levha.json
 ```
 
-All settings are stored in the same file. Attachments are copied to `%APPDATA%\Levha\attachments\`, one folder per card; a copy that no card uses any more is deleted the next time Levha starts. On the first start of each day a copy of the save file goes to `%APPDATA%\Levha\backups\` as `levha-YYYY-MM-DD.json`, with attachments in a sibling `levha-YYYY-MM-DD-files\` folder; the last 10 backups are kept. **Open folder** under **Settings → Files and backups** opens the data folder.
+All settings are stored in the same file. Attachments are copied to `%APPDATA%\Levha\attachments\`, one folder per card; a copy that no card uses any more is deleted the next time Levha starts. On the first start of each day a copy of the save file goes to `%APPDATA%\Levha\backups\` as `levha-YYYY-MM-DD.json`, with attachments in a sibling `levha-YYYY-MM-DD-files\` folder; the last 10 backups are kept. **Open folder** under **Settings → Backup and sync** opens the data folder.
 
 Files from older versions open unchanged. Earlier theme names map to the closest current theme, gradient backgrounds become the plain background, and new fields start empty. Backups from versions before 1.1 (in `yedekler\`) are moved to `backups\` on first start.
 
@@ -246,10 +247,11 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 |---|---|
 | `src/app.rs` | The app's state, startup, saving, undo and the frame loop |
 | `src/app/board_view.rs` | The board: header and tabs, lists, cards, dragging |
-| `src/app/chrome.rs` | The ribbon, the sidebar and the status bar |
+| `src/app/chrome.rs` | The sidebar, the notices and the status bar |
 | `src/app/keys.rs` | Keyboard shortcuts and moving the highlighted card |
 | `src/app/today_view.rs` | The Today view |
-| `src/app/dialog_host.rs` | Showing the open window, and the archive |
+| `src/app/dialog_host.rs` | Showing whichever window is open |
+| `src/app/card_menu.rs` | The right-click menu of a card, and what it does |
 | `src/card_fields.rs` | Custom fields in the card window |
 | `src/app/project_settings.rs` | The project settings window |
 | `src/app/quick_add.rs` | The quick-add window (Ctrl+Alt+Space, tray, palette) |
@@ -258,15 +260,17 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 | `src/card_modal.rs` | The card window |
 | `src/calendar_view.rs` | The calendar view |
 | `src/table_view.rs` | The table view |
+| `src/summary_view.rs` | The summary view |
 | `src/selection.rs` | Picking several cards and the bar that acts on them |
 | `src/welcome.rs` | The first-start language window |
 | `src/reminders.rs` | The reminder banner and closing to the tray |
 | `src/desktop.rs` | Windows tray icon and system notifications |
-| `src/card_sections.rs` | The card window's description, attachments and activity |
+| `src/card_sections.rs` | The card window's description, attachments and comments |
 | `src/trello.rs` | Reading a Trello board export |
 | `src/import_dialog.rs` | The import preview window |
 | `src/export.rs` | Exporting the board as JSON and restoring one from a file |
-| `src/dialogs.rs` | Text, confirm, shortcuts and empty-board modals |
+| `src/dialogs.rs` | Text, confirm and empty-board modals |
+| `src/window.rs` | The frame shared by Settings and Project settings |
 | `src/markdown.rs` | Markdown for descriptions and comments |
 | `src/system.rs` | Opening files, folders and web links |
 | `src/settings.rs` | The settings window |

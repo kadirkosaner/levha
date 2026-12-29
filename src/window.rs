@@ -2,14 +2,14 @@
 //! the chosen one on the right. It shrinks to fit a small window.
 
 use eframe::egui::{
-    self, Align, Button, Color32, CornerRadius, Id, Layout, Rect, RichText, ScrollArea, Sense,
-    Stroke, UiBuilder, pos2, vec2,
+    self, Align, CornerRadius, Id, Layout, Rect, RichText, ScrollArea, Sense, Stroke, UiBuilder,
+    pos2, vec2,
 };
 
 use crate::i18n::t;
-use crate::icons::{self, icon};
+use crate::icons;
 use crate::theme::Palette;
-use crate::widgets::{medium, modal_frame, quiet_icon, semibold};
+use crate::widgets::{medium, modal_frame, one_line, quiet_icon, semibold};
 
 const WIDTH: f32 = 860.0;
 const HEIGHT: f32 = 580.0;
@@ -134,26 +134,33 @@ fn nav_item(
     selected: bool,
     p: Palette,
 ) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    let painter = ui.painter();
+    if selected {
+        painter.rect_filled(rect, 6, p.sidebar_active);
+        if !p.dark {
+            let line = Stroke::new(1.0, p.line);
+            painter.rect_stroke(rect, 6, line, egui::StrokeKind::Inside);
+        }
+    } else if response.hovered() {
+        painter.rect_filled(rect, 6, p.hover);
+    }
     let color = if selected { p.ink } else { p.text_secondary };
-    let text = if selected {
-        RichText::new(title).font(medium(13.0)).color(color)
+    let y = rect.center().y;
+    painter.text(
+        pos2(rect.left() + 18.0, y),
+        egui::Align2::CENTER_CENTER,
+        glyph,
+        icons::font(15.0),
+        color,
+    );
+    let font = if selected {
+        medium(13.0)
     } else {
-        RichText::new(title).size(13.0).color(color)
+        egui::FontId::proportional(13.0)
     };
-    let button = Button::new((icon(glyph, 15.0, color), text))
-        .fill(if selected {
-            p.sidebar_active
-        } else {
-            Color32::TRANSPARENT
-        })
-        .stroke(if selected && !p.dark {
-            Stroke::new(1.0, p.line)
-        } else {
-            Stroke::NONE
-        })
-        .frame_when_inactive(selected)
-        .corner_radius(6)
-        .truncate()
-        .min_size(vec2(ui.available_width(), 32.0));
-    ui.add(button)
+    let left = rect.left() + 34.0;
+    let text = one_line(painter, title, font, color, rect.right() - left - 8.0);
+    painter.galley(pos2(left, y - text.size().y / 2.0), text, color);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

@@ -179,58 +179,68 @@ impl LevhaApp {
                 ];
                 let mut show = None;
                 let gap = 12.0;
-                let tile_width = ((width - 3.0 * gap) / 4.0).max(60.0);
-                ui.horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = gap;
-                    for (index, (label, value, color)) in tiles.into_iter().enumerate() {
-                        let tile = ui.allocate_ui_with_layout(
-                            vec2(tile_width, 78.0),
-                            egui::Layout::top_down(egui::Align::Min),
-                            |ui| {
-                                card_frame(p).show(ui, |ui| {
-                                    ui.set_min_size(vec2(tile_width - 34.0, 46.0));
-                                    ui.set_max_width(tile_width - 34.0);
-                                    ui.label(
-                                        RichText::new(value.to_string())
-                                            .font(semibold(26.0))
-                                            .color(color),
-                                    );
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(label).size(12.0).color(p.text_secondary),
-                                        )
-                                        .truncate(),
-                                    );
-                                });
-                            },
-                        );
-                        // Late and coming cards open as a list of them.
-                        let query = match index {
-                            1 => "date:overdue",
-                            3 => "date:week",
-                            _ => continue,
-                        };
-                        if value == 0 {
-                            continue;
-                        }
-                        let tile = tile
-                            .response
-                            .interact(Sense::click())
-                            .on_hover_cursor(CursorIcon::PointingHand);
-                        if tile.hovered() {
-                            ui.painter().rect_stroke(
-                                tile.rect,
-                                10,
-                                Stroke::new(1.0, p.line_strong),
-                                egui::StrokeKind::Inside,
+                // Two by two where four in a row would cut the words short.
+                let in_row = if width < 860.0 { 2 } else { 4 };
+                let tile_width = (width + gap) / in_row as f32 - gap;
+                for row in 0..tiles.len() / in_row {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = gap;
+                        for (index, (label, value, color)) in tiles
+                            .into_iter()
+                            .enumerate()
+                            .skip(row * in_row)
+                            .take(in_row)
+                        {
+                            let tile = ui.allocate_ui_with_layout(
+                                vec2(tile_width, 78.0),
+                                egui::Layout::top_down(egui::Align::Min),
+                                |ui| {
+                                    card_frame(p).show(ui, |ui| {
+                                        ui.set_min_size(vec2(tile_width - 34.0, 46.0));
+                                        ui.set_max_width(tile_width - 34.0);
+                                        ui.label(
+                                            RichText::new(value.to_string())
+                                                .font(semibold(26.0))
+                                                .color(color),
+                                        );
+                                        ui.add(
+                                            egui::Label::new(
+                                                RichText::new(label)
+                                                    .size(12.0)
+                                                    .color(p.text_secondary),
+                                            )
+                                            .truncate(),
+                                        );
+                                    });
+                                },
                             );
+                            // Late and coming cards open as a list of them.
+                            let query = match index {
+                                1 => "date:overdue",
+                                3 => "date:week",
+                                _ => continue,
+                            };
+                            if value == 0 {
+                                continue;
+                            }
+                            let tile = tile
+                                .response
+                                .interact(Sense::click())
+                                .on_hover_cursor(CursorIcon::PointingHand);
+                            if tile.hovered() {
+                                ui.painter().rect_stroke(
+                                    tile.rect,
+                                    10,
+                                    Stroke::new(1.0, p.line_strong),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            if tile.clicked() {
+                                show = Some(query);
+                            }
                         }
-                        if tile.clicked() {
-                            show = Some(query);
-                        }
-                    }
-                });
-
+                    });
+                }
                 if let Some(query) = show {
                     filter_by = Some(query);
                 }
