@@ -43,6 +43,7 @@ mod board_view;
 mod chrome;
 mod dialog_host;
 mod keys;
+mod project_settings;
 mod quick_add;
 mod sync_host;
 mod today_view;
@@ -158,6 +159,7 @@ pub(crate) enum Dialog {
     },
     Card(Box<CardEditor>),
     QuickAdd(quick_add::QuickAdd),
+    ProjectSettings(Box<project_settings::ProjectSettings>),
     DeleteProject {
         id: u64,
     },

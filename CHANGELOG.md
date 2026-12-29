@@ -8,6 +8,7 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 - **Quick add**: Ctrl+Alt+Space opens a small window from anywhere in Windows, even while Levha waits in the tray. Type the card, pick the project and list (the open project's first list is already chosen), press Enter. If Levha was in the tray it goes back there. Also in the tray menu and the command palette.
 - **Custom fields**: give a project its own fields, such as Customer (text), Amount (number) or Priority (a choice of options). Add and change them from **Fields** in the card window; every card of the project can then fill them in. In the table view each field is a column you can sort by, numbers by value. Search finds field values too.
 - **Export as CSV** (Settings → Files and backups, or the command palette): the open project's cards in a spreadsheet, with custom fields as columns. It uses a semicolon where Excel expects one (languages that write decimals with a comma) and opens with the right letters in Excel.
+- **Project settings** (the project's ⋯ menu in the sidebar or on the board, or the command palette): the name, a colour of its own for the sidebar, the board background, labels, custom fields and the archive in one window, with deleting the project at the foot.
 - **Search in the archive**: the archive window has a search box for titles and descriptions.
 
 ### Fixed

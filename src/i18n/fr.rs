@@ -377,6 +377,10 @@ pub const FR: Strings = Strings {
     csv_button: "Exporter en CSV",
     archive_search: "Rechercher dans les Archives",
     archive_no_match: "Aucune carte archivée ne correspond.",
+    project_settings: "Paramètres du projet",
+    project_color: "Couleur",
+    archived_count: "Cartes archivées : {}",
+    open_archive: "Ouvrir l’archive",
     notifications_title: "Notifications de rappel",
     notifications_desc: "Affiche une notification système quand un rappel se déclenche.",
     reminder_options: [

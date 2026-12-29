@@ -358,6 +358,10 @@ pub const DE: Strings = Strings {
     csv_button: "CSV exportieren",
     archive_search: "Archiv durchsuchen",
     archive_no_match: "Keine archivierte Karte passt.",
+    project_settings: "Projekteinstellungen",
+    project_color: "Farbe",
+    archived_count: "Archivierte Karten: {}",
+    open_archive: "Archiv öffnen",
     notifications_title: "Benachrichtigungen für Erinnerungen",
     notifications_desc: "Zeigt eine Systembenachrichtigung an, wenn eine Erinnerung fällig ist.",
     reminder_options: [

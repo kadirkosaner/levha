@@ -21,6 +21,7 @@ pub(crate) struct PaletteState {
 #[derive(Clone, Copy)]
 pub(crate) enum Command {
     NewProject,
+    ProjectSettings,
     QuickAdd,
     ExportCsv,
     NewCard,
@@ -72,6 +73,12 @@ impl LevhaApp {
         let mut entries = vec![
             command(icons::PLUS, s.cmd_new_card, "N", Command::NewCard),
             command(icons::PROJECT, s.new_project, "", Command::NewProject),
+            command(
+                icons::SETTINGS,
+                s.project_settings,
+                "",
+                Command::ProjectSettings,
+            ),
             command(
                 icons::PLUS,
                 s.quick_add,
@@ -365,6 +372,11 @@ impl LevhaApp {
     pub(crate) fn run_command(&mut self, ctx: &egui::Context, command: Command) {
         match command {
             Command::NewProject => self.open_new_project(),
+            Command::ProjectSettings => {
+                if let Some(id) = self.board.active_project_id {
+                    self.open_project_settings(id);
+                }
+            }
             Command::QuickAdd => self.open_quick_add(false),
             Command::ExportCsv => self.start_csv_export(ctx),
             Command::NewCard => self.start_new_card(),

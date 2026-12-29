@@ -561,6 +561,10 @@ pub struct Strings {
     pub csv_button: &'static str,
     pub archive_search: &'static str,
     pub archive_no_match: &'static str,
+    pub project_settings: &'static str,
+    pub project_color: &'static str,
+    pub archived_count: &'static str,
+    pub open_archive: &'static str,
     pub notifications_title: &'static str,
     pub notifications_desc: &'static str,
     /// The day, 1, 2 and 7 days before the due date.
@@ -740,7 +744,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 39] = [
+        let templates: [fn(&Strings) -> &'static str; 40] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -768,6 +772,7 @@ mod tests {
             |s| s.comments_count,
             |s| s.more_cards,
             |s| s.quick_added,
+            |s| s.archived_count,
             |s| s.sync_on,
             |s| s.sync_started,
             |s| s.sync_missing,
