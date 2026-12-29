@@ -63,7 +63,7 @@ pub const EN: Strings = Strings {
     ground_names: ["Plain", "Stone", "Mist", "Paper"],
 
     save_file_unreadable: "The save file could not be read. The old file was moved to: {}",
-    save_failed: "The board could not be saved.",
+    save_failed: "The board could not be saved. Trying again in a few seconds.",
     nothing_to_undo: "Nothing to undo.",
     nothing_to_redo: "Nothing to redo.",
     card_archived: "Card archived. Ctrl+Z brings it back.",
@@ -379,4 +379,5 @@ pub const EN: Strings = Strings {
     cards_per_list: "Cards per list",
     most_overdue: "Most overdue",
     summary_empty: "Nothing here yet.",
+    save_file_locked: "The save file can't be opened, maybe another program is using it. Changes won't be saved this time; close that program and start Levha again.",
 };

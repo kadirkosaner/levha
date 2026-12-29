@@ -358,4 +358,5 @@ pub const ZH: Strings = Strings {
     cards_per_list: "各列表卡片数",
     most_overdue: "逾期最久",
     summary_empty: "暂无内容。",
+    save_file_locked: "无法打开保存文件，可能有其他程序正在使用它。本次的更改不会被保存；请关闭该程序后重新启动 Levha。",
 };

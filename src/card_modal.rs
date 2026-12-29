@@ -301,6 +301,15 @@ impl LevhaApp {
         }
         if self.board.save_card(project_id, &ed.draft) {
             self.touch();
+            // Completing a repeating card hands its repeat on to the next
+            // copy. The draft has to follow, or the next frame's save would
+            // put the repeat back and a second tick would copy it again.
+            if let Some(card) = self.board.card(project_id, ed.id)
+                && card.due_done
+                && card.repeat.is_none()
+            {
+                ed.draft.repeat = None;
+            }
         }
         if ed.draft.cover.is_some()
             && card_now.cover_image.is_some()
@@ -622,26 +631,18 @@ fn side_column(
     archive: &mut bool,
     card_ops: &mut Vec<CardOp>,
 ) {
-    // Only what the card doesn't have yet; what it has is edited on the left.
-    // Attachments can always be added, so this group always shows.
-    let missing_labels = ed.draft.labels.is_empty();
-    let missing_due = ed.draft.due.is_none();
-    let missing_cover = ed.draft.cover.is_none();
+    // Label, due date and cover always have their button here, even once
+    // the card has them: a popup belongs to the button that opened it, and
+    // would vanish with it after the first choice.
     let missing_checklist = !ed.show_checklist && ed.draft.checklist.is_empty();
     {
         overline(ui, t().add_to_card, p);
-        if missing_labels {
-            let response = side_button(ui, icons::TAG, t().side_label, p);
-            labels_popup(&response, ed, labels, p, ops);
-        }
-        if missing_due {
-            let response = side_button(ui, icons::CLOCK, t().side_due, p);
-            date_popup(&response, ed, p, today);
-        }
-        if missing_cover {
-            let response = side_button(ui, icons::COVER, t().side_cover, p);
-            cover_popup(&response, ed, p);
-        }
+        let response = side_button(ui, icons::TAG, t().side_label, p);
+        labels_popup(&response, ed, labels, p, ops);
+        let response = side_button(ui, icons::CLOCK, t().side_due, p);
+        date_popup(&response, ed, p, today);
+        let response = side_button(ui, icons::COVER, t().side_cover, p);
+        cover_popup(&response, ed, p);
         if missing_checklist && side_button(ui, icons::CHECKLIST, t().side_checklist, p).clicked() {
             ed.show_checklist = true;
             ed.focus_new_item = true;
@@ -658,10 +659,6 @@ fn side_column(
         ui.add_space(14.0);
     }
     overline(ui, t().card, p);
-    if !missing_cover {
-        let response = side_button(ui, icons::COVER, t().side_cover, p);
-        cover_popup(&response, ed, p);
-    }
     if side_button(ui, icons::ARCHIVE, t().archive_card, p)
         .on_hover_text(t().archive_card_hint)
         .clicked()

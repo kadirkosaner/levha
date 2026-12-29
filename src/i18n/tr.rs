@@ -52,7 +52,7 @@ pub const TR: Strings = Strings {
     ground_names: ["Düz", "Taş", "Sis", "Kâğıt"],
 
     save_file_unreadable: "Kayıt dosyası okunamadı. Eski dosya şuraya taşındı: {}",
-    save_failed: "Tahta kaydedilemedi.",
+    save_failed: "Tahta kaydedilemedi; birkaç saniye içinde yeniden denenecek.",
     nothing_to_undo: "Geri alınacak bir şey yok.",
     nothing_to_redo: "Yinelenecek bir şey yok.",
     card_archived: "Kart arşivlendi. Ctrl+Z geri alır.",
@@ -363,4 +363,5 @@ pub const TR: Strings = Strings {
     cards_per_list: "Listelerdeki kartlar",
     most_overdue: "En çok geciken",
     summary_empty: "Henüz bir şey yok.",
+    save_file_locked: "Kayıt dosyası açılamıyor; başka bir program kullanıyor olabilir. Bu oturumdaki değişiklikler kaydedilmeyecek. O programı kapatıp Levha'yı yeniden başlat.",
 };

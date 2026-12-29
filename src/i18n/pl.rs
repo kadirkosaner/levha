@@ -388,4 +388,5 @@ pub const PL: Strings = Strings {
     cards_per_list: "Karty według list",
     most_overdue: "Najbardziej opóźnione",
     summary_empty: "Na razie nic.",
+    save_file_locked: "Nie można otworzyć pliku zapisu; może używa go inny program. Tym razem zmiany nie zostaną zapisane; zamknij ten program i uruchom Levha ponownie.",
 };

@@ -401,4 +401,5 @@ pub const IT: Strings = Strings {
     cards_per_list: "Schede per lista",
     most_overdue: "Più in ritardo",
     summary_empty: "Ancora niente.",
+    save_file_locked: "Impossibile aprire il file di salvataggio; forse un altro programma lo sta usando. Questa volta le modifiche non verranno salvate; chiudi quel programma e riavvia Levha.",
 };

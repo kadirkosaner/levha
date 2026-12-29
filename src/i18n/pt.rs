@@ -393,4 +393,5 @@ pub const PT: Strings = Strings {
     cards_per_list: "Cartões por lista",
     most_overdue: "Mais atrasados",
     summary_empty: "Ainda não há nada.",
+    save_file_locked: "Não foi possível abrir o arquivo salvo; talvez outro programa o esteja usando. Desta vez as alterações não serão salvas; feche esse programa e abra o Levha de novo.",
 };
