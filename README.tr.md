@@ -6,7 +6,7 @@
 
 Windows için, Trello tarzında bir proje tahtası. Tek, küçük bir program olarak çalışır: `Levha.exe` dosyasına çift tıkla, açılır. Tarayıcı, hesap, internet gerekmez. Kartların kendi bilgisayarında kalır.
 
-Arayüz 12 dilde kullanılabilir: English, Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, Polski, 日本語, 简体中文 ve 한국어.
+Arayüz 18 dilde kullanılabilir: English, Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, Polski, Українська, Čeština, Nederlands, Svenska, Bahasa Indonesia, Tiếng Việt, 日本語, 简体中文 ve 한국어.
 
 ![Açık temada Levha tahtası](docs/tr/board-light.png)
 
@@ -138,7 +138,7 @@ Levha henüz kod imzalı değil, bu yüzden Windows ilk açışta uyarı verebil
 
 ### Dil
 
-Levha ilk açılışta hangi dilin kullanılacağını sorar; bilgisayarının dili seçili gelir (on iki dilden biri değilse İngilizce). Örnek tahta seçtiğin dilde oluşturulur. Dili istediğin zaman **Ayarlar → Genel** altından değiştirebilirsin.
+Levha ilk açılışta hangi dilin kullanılacağını sorar; bilgisayarının dili seçili gelir (on sekiz dilden biri değilse İngilizce). Örnek tahta seçtiğin dilde oluşturulur. Dili istediğin zaman **Ayarlar → Genel** altından değiştirebilirsin.
 
 Çince, Japonca ve Korece için işletim sistemiyle gelen bir yazı tipi kullanılır (Windows'ta Microsoft YaHei, Yu Gothic ve Malgun Gothic), böylece program küçük kalır. Kartlara bu yazılarla girilen metin her arayüz dilinde görünür. Listeler, etiketler ve örnek tahta, oluşturuldukları sırada etkin olan dilde adlandırılır; sonradan dil değiştirmek adlarını değiştirmez.
 
