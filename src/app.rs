@@ -95,6 +95,8 @@ pub(crate) struct CardEditor {
     pub show_checklist: bool,
     pub focus_new_item: bool,
     pub month: NaiveDate,
+    /// The date popup's calendar sets the start date instead of the due date.
+    pub pick_start: bool,
     pub label_edit: Option<LabelEdit>,
     pub confirm_delete: bool,
     /// The description shows as rendered Markdown until this is set.
@@ -113,6 +115,7 @@ impl CardEditor {
             new_item: String::new(),
             focus_new_item: false,
             month,
+            pick_start: false,
             label_edit: None,
             confirm_delete: false,
             editing_note: false,

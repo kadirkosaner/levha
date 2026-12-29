@@ -415,6 +415,10 @@ pub struct Strings {
     pub label_delete_hint: &'static str,
     pub one_week: &'static str,
     pub remove_date: &'static str,
+    pub due_time: &'static str,
+    pub start_date: &'static str,
+    pub due_tab: &'static str,
+    pub remove_start: &'static str,
     pub cover_color: &'static str,
     pub remove_cover: &'static str,
 

@@ -51,6 +51,7 @@ struct TrelloCard {
     id_list: String,
     id_labels: Vec<String>,
     due: Option<String>,
+    start: Option<String>,
     due_complete: bool,
     pos: f64,
     cover: Option<TrelloCover>,
@@ -207,6 +208,16 @@ fn local_day(text: &str) -> Option<NaiveDate> {
     time(text).map(|time| time.with_timezone(&Local).date_naive())
 }
 
+/// The local time of day of a Trello due time.
+fn local_time(text: &str) -> Option<crate::model::TimeOfDay> {
+    use chrono::Timelike;
+    let time = time(text)?.with_timezone(&Local);
+    Some(crate::model::TimeOfDay::new(
+        time.hour() as u8,
+        time.minute() as u8,
+    ))
+}
+
 /// Reads a Trello export. Fails for anything that isn't a board.
 pub fn read(text: &str) -> Result<Plan, ()> {
     let export: Export = serde_json::from_str(text).map_err(|_| ())?;
@@ -294,6 +305,9 @@ pub fn read(text: &str) -> Result<Plan, ()> {
             .filter_map(|id| label_index.get(id.as_str()).map(|index| *index as u64))
             .collect();
         card.due = source.due.as_deref().and_then(local_day);
+        // Trello's due dates always carry a time; keep it.
+        card.due_time = source.due.as_deref().and_then(local_time);
+        card.start = source.start.as_deref().and_then(local_day);
         card.due_done = source.due_complete;
         card.cover = source
             .cover

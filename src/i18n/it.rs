@@ -241,6 +241,10 @@ pub const IT: Strings = Strings {
     label_delete_hint: "L'etichetta viene rimossa da tutte le schede",
     one_week: "1 settimana",
     remove_date: "Rimuovi data",
+    due_time: "Ora",
+    start_date: "Inizio",
+    due_tab: "Scadenza",
+    remove_start: "Rimuovi inizio",
     cover_color: "Colore copertina",
     remove_cover: "Rimuovi copertina",
 

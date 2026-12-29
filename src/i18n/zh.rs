@@ -203,6 +203,10 @@ pub const ZH: Strings = Strings {
     label_delete_hint: "该标签将从所有卡片中移除",
     one_week: "1 周",
     remove_date: "移除日期",
+    due_time: "时间",
+    start_date: "开始日期",
+    due_tab: "截止日期",
+    remove_start: "移除开始日期",
     cover_color: "封面颜色",
     remove_cover: "移除封面",
 

@@ -208,6 +208,10 @@ pub const TR: Strings = Strings {
     label_delete_hint: "Etiket bütün kartlardan kalkar",
     one_week: "1 hafta",
     remove_date: "Tarihi kaldır",
+    due_time: "Saat",
+    start_date: "Başlangıç",
+    due_tab: "Son tarih",
+    remove_start: "Başlangıcı kaldır",
     cover_color: "Kapak rengi",
     remove_cover: "Kapağı kaldır",
 

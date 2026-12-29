@@ -12,7 +12,9 @@ use crate::card_sections::{self, CardContext, CardOp};
 use crate::filter::fold;
 use crate::i18n::{fill, t};
 use crate::icons::{self, icon};
-use crate::model::{CheckItem, Label, MAX_CHECK_ITEMS, MAX_LABELS, Repeat, date_of, format_long};
+use crate::model::{
+    CheckItem, Label, MAX_CHECK_ITEMS, MAX_LABELS, Repeat, TimeOfDay, date_of, format_long,
+};
 use crate::store;
 use crate::theme::{LABEL_COLORS, Palette};
 use crate::widgets::{
@@ -478,7 +480,7 @@ fn main_column(
                 });
                 ui.add_space(20.0);
             }
-            if let (Some(due), Some(state)) = (ed.draft.due, ed.draft.due_state(today)) {
+            if let (Some(_), Some(state)) = (ed.draft.due, ed.draft.due_state(today)) {
                 ui.vertical(|ui| {
                     overline(ui, t().due_date, p);
                     ui.horizontal(|ui| {
@@ -491,10 +493,11 @@ fn main_column(
                             fill
                         };
                         let word = due_word(state);
+                        let dates = crate::model::schedule_text(&ed.draft, today, true);
                         let text = if word.is_empty() {
-                            format_long(due)
+                            dates
                         } else {
-                            format!("{} · {word}", format_long(due))
+                            format!("{dates} · {word}")
                         };
                         let response = ui.add(
                             Button::new((
@@ -838,33 +841,113 @@ fn labels_popup(
 
 fn date_popup(response: &egui::Response, ed: &mut CardEditor, p: Palette, today: NaiveDate) {
     popup(response).width(250.0).show(|ui| {
-        heading(ui, t().due_date, p);
-        if let Some(day) = calendar(ui, &mut ed.month, ed.draft.due, today, p) {
-            ed.draft.due = Some(day);
+        if ed.draft.due.is_some() {
+            // Which date the calendar below sets.
+            ui.horizontal(|ui| {
+                if ui.selectable_label(!ed.pick_start, t().due_tab).clicked() {
+                    ed.pick_start = false;
+                }
+                if ui.selectable_label(ed.pick_start, t().start_date).clicked() {
+                    ed.pick_start = true;
+                }
+            });
+        } else {
+            ed.pick_start = false;
+            heading(ui, t().due_date, p);
         }
+        let shown = if ed.pick_start {
+            ed.draft.start
+        } else {
+            ed.draft.due
+        };
+        let mut picked = calendar(ui, &mut ed.month, shown, today, p);
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             for (text, days) in [(t().today, 0), (t().tomorrow, 1), (t().one_week, 7)] {
                 if ui.button(text).clicked() {
                     let day = today + Duration::days(days);
-                    ed.draft.due = Some(day);
                     ed.month = day.with_day(1).unwrap_or(day);
+                    picked = Some(day);
                 }
             }
         });
+        if let Some(day) = picked {
+            set_date(ed, day);
+        }
         if ed.draft.due.is_some() {
             ui.add_space(4.0);
-            if quiet_button(ui, t().remove_date, p.danger).clicked() {
-                ed.draft.due = None;
-                ed.draft.due_done = false;
-                ed.draft.remind = None;
-                ed.draft.repeat = None;
-                ui.close();
+            if ed.pick_start {
+                if ed.draft.start.is_some()
+                    && quiet_button(ui, t().remove_start, p.danger).clicked()
+                {
+                    ed.draft.start = None;
+                }
+            } else {
+                time_controls(ui, ed);
+                if quiet_button(ui, t().remove_date, p.danger).clicked() {
+                    ed.draft.due = None;
+                    ed.draft.due_done = false;
+                    ed.draft.due_time = None;
+                    ed.draft.start = None;
+                    ed.draft.remind = None;
+                    ed.draft.repeat = None;
+                    ui.close();
+                }
             }
             ui.separator();
             reminder_controls(ui, ed, p);
             ui.add_space(6.0);
             repeat_controls(ui, ed, p);
+        }
+    });
+}
+
+/// Puts a day picked in the date popup where it belongs. A start after the
+/// due date pushes the due date along; a due date before the start pulls
+/// the start back.
+fn set_date(ed: &mut CardEditor, day: NaiveDate) {
+    if ed.pick_start {
+        ed.draft.start = Some(day);
+        if ed.draft.due.is_some_and(|due| due < day) {
+            ed.draft.due = Some(day);
+        }
+    } else {
+        ed.draft.due = Some(day);
+        if ed.draft.start.is_some_and(|start| start > day) {
+            ed.draft.start = Some(day);
+        }
+    }
+}
+
+/// An optional time on the due date. Number fields, not a dropdown, which
+/// would close the popup.
+fn time_controls(ui: &mut egui::Ui, ed: &mut CardEditor) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let mut on = ed.draft.due_time.is_some();
+        if ui.checkbox(&mut on, t().due_time).changed() {
+            ed.draft.due_time = on.then(|| {
+                // A reminder already set suggests the time.
+                ed.draft
+                    .remind
+                    .map(|r| TimeOfDay::new(r.hour, r.minute))
+                    .unwrap_or_default()
+            });
+        }
+        if let Some(time) = ed.draft.due_time.as_mut() {
+            ui.add_space(6.0);
+            ui.add(
+                egui::DragValue::new(&mut time.hour)
+                    .range(0..=23)
+                    .custom_formatter(|n, _| format!("{n:02}")),
+            );
+            ui.label(":");
+            ui.add(
+                egui::DragValue::new(&mut time.minute)
+                    .range(0..=59)
+                    .speed(0.5)
+                    .custom_formatter(|n, _| format!("{n:02}")),
+            );
         }
     });
 }
@@ -887,7 +970,14 @@ fn reminder_controls(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
         for (text, days) in t().reminder_options.iter().zip(REMINDER_DAYS) {
             let on = ed.draft.remind.is_some_and(|r| r.days_before == days);
             if ui.selectable_label(on, *text).clicked() {
-                let mut remind = ed.draft.remind.unwrap_or_default();
+                // A new reminder starts at the card's time, if it has one.
+                let mut remind = ed.draft.remind.unwrap_or_else(|| {
+                    let mut remind = crate::model::Reminder::default();
+                    if let Some(time) = ed.draft.due_time {
+                        (remind.hour, remind.minute) = (time.hour, time.minute);
+                    }
+                    remind
+                });
                 remind.days_before = days;
                 ed.draft.remind = Some(remind);
             }
