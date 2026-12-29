@@ -64,6 +64,7 @@ pub const ZH: Strings = Strings {
     show_sidebar: "显示侧边栏 (Ctrl+B)",
 
     rename: "重命名",
+    cannot_draw: "Levha 无法打开窗口。它需要支持 OpenGL 2.0 或更高版本的显卡驱动；安装最新的显卡驱动通常可以解决。你的卡片不受影响。\n\n详细信息：{}",
     item_deleted: "条目已删除。",
     cards_hidden: "还有 {} 张卡片",
     add_on_day: "添加 {} 的卡片",

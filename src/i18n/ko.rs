@@ -55,6 +55,7 @@ pub const KO: Strings = Strings {
     show_sidebar: "사이드바 표시 (Ctrl+B)",
 
     rename: "이름 바꾸기",
+    cannot_draw: "Levha 창을 열 수 없습니다. OpenGL 2.0 이상을 지원하는 그래픽 드라이버가 필요합니다. 최신 그래픽 드라이버를 설치하면 대부분 해결됩니다. 카드에는 영향이 없습니다.\n\n자세한 내용: {}",
     item_deleted: "항목을 삭제했습니다.",
     cards_hidden: "카드 {}개 더",
     add_on_day: "{}에 카드 추가",

@@ -78,6 +78,7 @@ pub const DE: Strings = Strings {
     show_sidebar: "Seitenleiste einblenden (Ctrl+B)",
 
     rename: "Umbenennen",
+    cannot_draw: "Levha konnte sein Fenster nicht öffnen. Es braucht einen Grafiktreiber mit OpenGL 2.0 oder neuer; meist hilft es, den aktuellen Treiber der Grafikkarte zu installieren. Deine Karten sind nicht betroffen.\n\nDetails: {}",
     item_deleted: "Eintrag gelöscht.",
     cards_hidden: "Weitere Karten: {}",
     add_on_day: "Karte hinzufügen für: {}",

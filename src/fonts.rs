@@ -72,9 +72,10 @@ pub fn install(ctx: &egui::Context, lang: Lang) {
     ctx.set_fonts(fonts);
 }
 
-/// At most two fonts: one for the interface language when it is Chinese,
-/// Japanese or Korean, and one general fallback so that CJK text typed into
-/// cards shows in any language. Han characters look different in each
+/// One font for the interface language when it is Chinese, Japanese or Korean,
+/// then a Chinese and a Korean one, so that CJK text typed into cards shows in
+/// any language: on Windows and macOS the Chinese font has kana but no Hangul,
+/// while the Linux ones cover all three. Han characters look different in each
 /// language, which is why the language's own font goes first.
 fn cjk_fonts(lang: Lang) -> Vec<SystemFont> {
     let mut chosen: Vec<SystemFont> = Vec::new();
@@ -83,6 +84,9 @@ fn cjk_fonts(lang: Lang) -> Vec<SystemFont> {
         order.push(lang);
     }
     order.push(Lang::Zh);
+    if !cfg!(target_os = "linux") {
+        order.push(Lang::Ko);
+    }
     for wanted in order {
         if let Some(font) = candidates(wanted)
             .into_iter()

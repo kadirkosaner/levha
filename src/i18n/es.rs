@@ -91,6 +91,7 @@ pub const ES: Strings = Strings {
     show_sidebar: "Mostrar barra lateral (Ctrl+B)",
 
     rename: "Cambiar nombre",
+    cannot_draw: "Levha no pudo abrir su ventana. Necesita un controlador gráfico con OpenGL 2.0 o posterior; instalar el controlador más reciente de la tarjeta gráfica suele resolverlo. Tus tarjetas no se han visto afectadas.\n\nDetalles: {}",
     item_deleted: "Elemento eliminado.",
     cards_hidden: "Más tarjetas: {}",
     add_on_day: "Añadir tarjeta para: {}",

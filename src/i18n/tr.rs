@@ -66,6 +66,7 @@ pub const TR: Strings = Strings {
     show_sidebar: "Kenar çubuğunu göster (Ctrl+B)",
 
     rename: "Yeniden adlandır",
+    cannot_draw: "Levha penceresini açamadı. OpenGL 2.0 ya da üstünü destekleyen bir ekran kartı sürücüsü gerekiyor; ekran kartının güncel sürücüsünü kurmak çoğu zaman çözer. Kartların bundan etkilenmedi.\n\nAyrıntı: {}",
     item_deleted: "Madde silindi.",
     cards_hidden: "{} kart daha",
     add_on_day: "{} için kart ekle",
