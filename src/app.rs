@@ -39,6 +39,10 @@ const PALETTE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key:
 const PALETTE_K: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::K);
 const SETTINGS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Comma);
 
+/// How far beyond a list's visible part cards are still drawn, so they are
+/// ready as soon as they scroll in.
+const OFFSCREEN_MARGIN: f32 = 300.0;
+
 /// How long to wait before trying a failed save again.
 const SAVE_RETRY_SECONDS: f64 = 5.0;
 
@@ -1830,6 +1834,27 @@ impl LevhaApp {
                                     {
                                         drop_slot(ui, slot.height, p);
                                         shift = slot.height + spacing;
+                                    }
+                                    // A card well outside the visible part of the list
+                                    // only takes up its height from last time, so a
+                                    // list of thousands costs no more than a screenful.
+                                    let known = ui.ctx().data(|d| {
+                                        d.get_temp::<f32>(Id::unique(("card-height", card.id)))
+                                    });
+                                    if let Some(height) = known
+                                        && self.selected != Some(card.id)
+                                    {
+                                        let top = ui.cursor().top();
+                                        let view = ui.clip_rect().expand(OFFSCREEN_MARGIN);
+                                        if top > view.bottom() || top + height < view.top() {
+                                            let (rect, _) = ui.allocate_exact_size(
+                                                vec2(ui.available_width(), height),
+                                                Sense::hover(),
+                                            );
+                                            middles.push(rect.center().y - shift);
+                                            visible += 1;
+                                            continue;
+                                        }
                                     }
                                     let context = crate::filter::Context {
                                         labels,

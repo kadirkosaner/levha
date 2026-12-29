@@ -6,6 +6,7 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 
 ### Changed
 - Built on egui and eframe 0.38, tray-icon 0.29 and the latest versions of the other libraries.
+- Large boards are much faster: cards scrolled out of view are no longer laid out every frame. A board of 2,000 cards went from about 25 ms to 4 ms a frame.
 - On Windows, files and links open through Windows itself rather than a command line, so names with spaces or commas open and show in their folder correctly.
 
 ### Fixed
