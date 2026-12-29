@@ -593,6 +593,22 @@ pub struct Strings {
     pub save_file_locked: &'static str,
     pub empty_list: &'static str,
 
+    // Sync folder (2.0)
+    pub sync_title: &'static str,
+    pub sync_desc: &'static str,
+    pub sync_off: &'static str,
+    pub sync_on: &'static str,
+    pub sync_choose: &'static str,
+    pub sync_change: &'static str,
+    pub sync_stop: &'static str,
+    pub sync_started: &'static str,
+    pub sync_joined: &'static str,
+    pub sync_stopped: &'static str,
+    pub sync_missing: &'static str,
+    pub sync_failed: &'static str,
+    pub sync_changes_in: &'static str,
+    pub sync_copy_merged: &'static str,
+
     // Summary view
     pub summary: &'static str,
     pub done_this_week: &'static str,
@@ -699,7 +715,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 35] = [
+        let templates: [fn(&Strings) -> &'static str; 38] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -726,6 +742,9 @@ mod tests {
             |s| s.attachments_count,
             |s| s.comments_count,
             |s| s.more_cards,
+            |s| s.sync_on,
+            |s| s.sync_started,
+            |s| s.sync_missing,
             |s| s.reminder_due_text,
             |s| s.reminders_more,
             |s| s.import_archived,

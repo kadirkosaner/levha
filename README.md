@@ -66,6 +66,10 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 
 ![The table](docs/table.png)
 
+**Sync between computers**
+
+Under **Settings → Files and backups → Sync folder**, choose a folder that OneDrive, Dropbox or Google Drive keeps in step, then choose the same folder on your other computers. The board and its attachments move there. Levha looks at the file every few seconds; when another computer changed it, both sets of changes are merged, and where both changed the same thing, the computer you're on wins. Copies that a sync app leaves after two computers wrote at once ("conflicted copy") are merged in and moved to `backups/`. If the folder can't be found at start, for example because the drive isn't connected, Levha opens this computer's own copy and says so. **Stop syncing** brings the board back to this computer.
+
 **Reminders**
 
 When a reminder goes off it shows in the corner of the window with **Open card**, **Snooze 1 hour** and **Mark done**. On Windows it also arrives as a system notification, and closing the window keeps Levha running in the notification area so reminders still come; quit from its icon there. Both are under **Settings → General**.
@@ -230,6 +234,8 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 | `src/app/keys.rs` | Keyboard shortcuts and moving the highlighted card |
 | `src/app/today_view.rs` | The Today view |
 | `src/app/dialog_host.rs` | Showing the open window, and the archive |
+| `src/app/sync_host.rs` | Watching the save file, merging another computer's changes, choosing the sync folder |
+| `src/sync.rs` | The three-way merge of two boards and finding sync apps' conflicted copies |
 | `src/card_modal.rs` | The card window |
 | `src/calendar_view.rs` | The calendar view |
 | `src/table_view.rs` | The table view |

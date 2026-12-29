@@ -13,6 +13,82 @@ pub fn data_path() -> PathBuf {
     base.join("Levha")
 }
 
+/// The file on this computer that names the sync folder, if one is chosen.
+/// It stays in the local data folder, never in the synced one.
+fn sync_pointer() -> PathBuf {
+    data_path().join("sync-folder.txt")
+}
+
+/// The folder chosen in Settings → Data to keep the board in, whether or
+/// not it can be reached right now.
+pub fn sync_folder() -> Option<PathBuf> {
+    let text = fs::read_to_string(sync_pointer()).ok()?;
+    let folder = PathBuf::from(text.trim());
+    (!folder.as_os_str().is_empty()).then_some(folder)
+}
+
+pub fn set_sync_folder(folder: Option<&Path>) -> std::io::Result<()> {
+    match folder {
+        Some(folder) => {
+            fs::create_dir_all(data_path())?;
+            fs::write(sync_pointer(), folder.to_string_lossy().as_bytes())
+        }
+        None => match fs::remove_file(sync_pointer()) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        },
+    }
+}
+
+/// This computer's own save file.
+pub fn local_board_path() -> PathBuf {
+    data_path().join("levha.json")
+}
+
+/// Where the board is read and written, and whether that is the sync
+/// folder. A sync folder that isn't there (a drive not connected, a sync
+/// app signed out) falls back to this computer's copy; the second value
+/// then names the missing folder.
+pub fn board_path() -> (PathBuf, Option<PathBuf>) {
+    match sync_folder() {
+        Some(folder) if folder.is_dir() => (folder.join("levha.json"), None),
+        missing => (local_board_path(), missing),
+    }
+}
+
+/// Copies the attachments next to `from` to next to `to`, leaving files
+/// already there alone. Used when the board moves into or out of a
+/// sync folder.
+pub fn copy_attachments(from: &Path, to: &Path) -> std::io::Result<()> {
+    let (src, dst) = (attachments_dir(from), attachments_dir(to));
+    if !src.is_dir() || src == dst {
+        return Ok(());
+    }
+    copy_missing(&src, &dst)
+}
+
+fn copy_missing(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let target = dst.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_missing(&entry.path(), &target)?;
+        } else if !target.exists() {
+            fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
+/// Reads a board file without changing anything on disk, e.g. one that
+/// arrived from another computer. `None` while it is unreadable, such as
+/// half written.
+pub fn read_board(path: &Path) -> Option<Board> {
+    let text = fs::read_to_string(path).ok()?;
+    parse(&text).map(|(board, _)| board)
+}
+
 /// When a `portable` file (or an existing `Levha.data` folder) sits next to
 /// the executable, board files live in `Levha.data` beside it instead of
 /// the usual user data directory.
@@ -788,5 +864,22 @@ mod tests {
             "{}"
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn moving_into_a_sync_folder_copies_attachments_without_overwriting() {
+        let root = std::env::temp_dir().join(format!("levha-move-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (here, there) = (root.join("here/levha.json"), root.join("cloud/levha.json"));
+        fs::create_dir_all(attachments_dir(&here).join("7")).unwrap();
+        fs::create_dir_all(attachments_dir(&there).join("7")).unwrap();
+        fs::write(attachments_dir(&here).join("7/a.txt"), "mine").unwrap();
+        fs::write(attachments_dir(&here).join("7/b.txt"), "mine").unwrap();
+        fs::write(attachments_dir(&there).join("7/b.txt"), "theirs").unwrap();
+        copy_attachments(&here, &there).unwrap();
+        let read = |name: &str| fs::read_to_string(attachments_dir(&there).join(name)).unwrap();
+        assert_eq!(read("7/a.txt"), "mine");
+        assert_eq!(read("7/b.txt"), "theirs");
+        let _ = fs::remove_dir_all(&root);
     }
 }
