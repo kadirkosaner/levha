@@ -6,7 +6,7 @@
 
 Windows için, Trello tarzında bir proje tahtası. Tek, küçük bir program olarak çalışır: `Levha.exe` dosyasına çift tıkla, açılır. Tarayıcı, hesap, internet gerekmez. Kartların kendi bilgisayarında kalır.
 
-Arayüz 18 dilde kullanılabilir: English, Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, Polski, Українська, Čeština, Nederlands, Svenska, Bahasa Indonesia, Tiếng Việt, 日本語, 简体中文 ve 한국어.
+Arayüz 36 dilde kullanılabilir: English, Türkçe, Azərbaycanca, Bahasa Indonesia, Català, Čeština, Dansk, Deutsch, Eesti, Español, Français, Hrvatski, Italiano, Latviešu, Lietuvių, Magyar, Nederlands, Norsk (bokmål), Polski, Português (Brasil), Română, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Tiếng Việt, Ελληνικά, Български, Қазақша, Русский, Українська, 日本語, 简体中文, 繁體中文 ve 한국어.
 
 ![Açık temada Levha tahtası](docs/tr/board-light.png)
 
@@ -138,9 +138,9 @@ Levha henüz kod imzalı değil, bu yüzden Windows ilk açışta uyarı verebil
 
 ### Dil
 
-Levha ilk açılışta hangi dilin kullanılacağını sorar; bilgisayarının dili seçili gelir (on sekiz dilden biri değilse İngilizce). Örnek tahta seçtiğin dilde oluşturulur. Dili istediğin zaman **Ayarlar → Genel** altından değiştirebilirsin.
+Levha ilk açılışta hangi dilin kullanılacağını sorar; bilgisayarının dili seçili gelir (desteklenmiyorsa İngilizce). Örnek tahta seçtiğin dilde oluşturulur. Dili istediğin zaman **Ayarlar → Genel** altından değiştirebilirsin.
 
-Çince, Japonca ve Korece için işletim sistemiyle gelen bir yazı tipi kullanılır (Windows'ta Microsoft YaHei, Yu Gothic ve Malgun Gothic), böylece program küçük kalır. Kartlara bu yazılarla girilen metin her arayüz dilinde görünür. Listeler, etiketler ve örnek tahta, oluşturuldukları sırada etkin olan dilde adlandırılır; sonradan dil değiştirmek adlarını değiştirmez.
+Çince, Japonca ve Korece için işletim sistemiyle gelen bir yazı tipi kullanılır (Windows'ta Microsoft YaHei, Microsoft JhengHei, Yu Gothic ve Malgun Gothic), böylece program küçük kalır. Kartlara bu yazılarla girilen metin her arayüz dilinde görünür. Listeler, etiketler ve örnek tahta, oluşturuldukları sırada etkin olan dilde adlandırılır; sonradan dil değiştirmek adlarını değiştirmez.
 
 ## Trello'dan geçiş
 
@@ -240,7 +240,7 @@ Arayüz metinleri `src/i18n/` klasöründe, her dil için ayrı bir dosyada duru
 
 1. `src/i18n/en.rs` dosyasını `src/i18n/nl.rs` gibi yeni bir dosyaya kopyala, sabitin adını değiştir ve bütün metinleri çevir. Her `{}` yer tutucusunu ve `shortcuts` içinde soldaki tuş adlarını olduğu gibi bırak; testler ikisini de denetler.
 2. `src/i18n/mod.rs` dosyasına modülü, bir `Lang` varyantını (`Lang::ALL` sonuna), `native_name` içine dilin adını, `strings` içine sabitini ve `from_locale` içine yerel ayar kodunu ekle.
-3. Tarihler farklı bir sırayla yazılıyorsa `format_day_in` ve `format_long_in` içine bir durum ekle. `months_in_date`, ay adlarını çekimleyen diller için ayın tam tarih içinde göründüğü biçimi tutar.
+3. Tarihler farklı bir sırayla yazılıyorsa `format_day_in`, `format_month_in` ve `format_long_in` içine bir durum ekle. `months_in_date`, ay adlarını çekimleyen diller için ayın tam tarih içinde göründüğü biçimi tutar.
 4. Inter'in kapsamadığı bir yazı için `src/fonts.rs` dosyasında onu kapsayan bir sistem yazı tipi göster.
 
 Arapça ve İbranice gibi sağdan sola yazılar ile Hintçe gibi karmaşık şekillendirme gerektiren yazılar henüz desteklenmiyor: arayüz kütüphanesi egui bunları doğru dizemiyor.

@@ -112,6 +112,7 @@ fn candidates(lang: Lang) -> Vec<SystemFont> {
         let names: &[&str] = match lang {
             Lang::Ja => &["YuGothM.ttc", "meiryo.ttc", "msgothic.ttc"],
             Lang::Ko => &["malgun.ttf", "gulim.ttc"],
+            Lang::ZhHant => &["msjh.ttc", "msjh.ttf", "mingliu.ttc"],
             _ => &["msyh.ttc", "msyh.ttf", "simsun.ttc", "simhei.ttf"],
         };
         list.extend(names.iter().map(|name| font(dir.join(name), 0)));
@@ -130,6 +131,7 @@ fn candidates(lang: Lang) -> Vec<SystemFont> {
         let index = match lang {
             Lang::Ja => 0,
             Lang::Ko => 1,
+            Lang::ZhHant => 3,
             _ => 2,
         };
         for dir in [
