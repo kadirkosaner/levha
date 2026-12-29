@@ -3,14 +3,13 @@
 
 use chrono::NaiveDate;
 use eframe::egui::{
-    self, Align2, Area, Button, Frame, Id, Margin, Order, PopupCloseBehavior, RichText, Stroke,
-    vec2,
+    self, Align2, Area, Button, Frame, Id, Margin, Order, PopupCloseBehavior, RichText, ScrollArea,
+    Stroke, vec2,
 };
 
-use crate::app::LevhaApp;
+use crate::app::{LevhaApp, due_rows, label_row};
 use crate::i18n::{fill, t};
 use crate::icons::{self, icon};
-use crate::theme::label_color;
 use crate::widgets::{calendar, semibold};
 
 enum BulkAction {
@@ -113,7 +112,7 @@ impl LevhaApp {
         self.clear_selected_card();
         if count > 0 {
             self.touch();
-            self.note(ctx, fill(t().cards_archived, &[&count]));
+            self.note_undo(ctx, fill(t().cards_archived, &[&count]));
         }
     }
 
@@ -149,7 +148,25 @@ impl LevhaApp {
             .iter()
             .filter_map(|id| project.columns.get(id).map(|c| (c.id, c.title.clone())))
             .collect();
-        let labels = project.labels.clone();
+        // Whether all (true), none (false) or some of the cards wear a label.
+        let labels: Vec<(crate::model::Label, Option<bool>)> = project
+            .labels
+            .iter()
+            .map(|label| {
+                let worn = self
+                    .picked
+                    .iter()
+                    .filter_map(|id| project.cards.get(id))
+                    .filter(|card| card.labels.contains(&label.id))
+                    .count();
+                let state = match worn {
+                    0 => Some(false),
+                    n if n == self.picked.len() => Some(true),
+                    _ => None,
+                };
+                (label.clone(), state)
+            })
+            .collect();
         let count = self.picked.len();
         let bottom = if self.prefs.status_bar { 44.0 } else { 18.0 };
         let mut action = None;
@@ -174,6 +191,7 @@ impl LevhaApp {
                     })
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
+                            ui.set_height(28.0);
                             ui.spacing_mut().item_spacing.x = 4.0;
                             ui.add_space(6.0);
                             ui.label(
@@ -188,30 +206,33 @@ impl LevhaApp {
                             egui::Popup::from_toggle_button_response(&move_button)
                                 .close_behavior(PopupCloseBehavior::CloseOnClick)
                                 .align(egui::RectAlign::TOP_START)
+                                .style(egui::containers::menu::menu_style as fn(&mut egui::Style))
                                 .show(|ui| {
-                                    ui.set_min_width(180.0);
-                                    for (id, title) in &columns {
-                                        if ui.button(title).clicked() {
-                                            action = Some(BulkAction::MoveTo(*id));
+                                    ui.set_min_width(200.0);
+                                    ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                                        for (id, title) in &columns {
+                                            if ui.button(title).clicked() {
+                                                action = Some(BulkAction::MoveTo(*id));
+                                                ui.close();
+                                            }
                                         }
-                                    }
+                                    });
                                 });
 
                             let label_button = bar_button(ui, icons::TAG, t().side_label, p);
                             egui::Popup::from_toggle_button_response(&label_button)
-                                .close_behavior(PopupCloseBehavior::CloseOnClick)
+                                // Stays open: several labels are often set at once.
+                                .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                                 .align(egui::RectAlign::TOP_START)
                                 .show(|ui| {
-                                    ui.set_min_width(180.0);
-                                    for label in &labels {
-                                        let text = (
-                                            RichText::new("●").color(label_color(label.color)),
-                                            RichText::new(&label.name),
-                                        );
-                                        if ui.button(text).clicked() {
-                                            action = Some(BulkAction::ToggleLabel(label.id));
+                                    ui.set_width(220.0);
+                                    ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                                        for (label, worn) in &labels {
+                                            if label_row(ui, label, *worn, p).clicked() {
+                                                action = Some(BulkAction::ToggleLabel(label.id));
+                                            }
                                         }
-                                    }
+                                    });
                                 });
 
                             let date_button = bar_button(ui, icons::CLOCK, t().side_due, p);
@@ -220,6 +241,11 @@ impl LevhaApp {
                                 .align(egui::RectAlign::TOP_START)
                                 .width(250.0)
                                 .show(|ui| {
+                                    if let Some(day) = due_rows(ui, self.today, false) {
+                                        action = Some(BulkAction::SetDue(day));
+                                        ui.close();
+                                    }
+                                    ui.separator();
                                     if let Some(day) = calendar(ui, &mut month, None, self.today, p)
                                     {
                                         action = Some(BulkAction::SetDue(Some(day)));
@@ -271,7 +297,7 @@ impl LevhaApp {
                     .move_cards(project_id, &ids, lead, column, usize::MAX);
                 if moved > 0 {
                     self.touch();
-                    self.note(ctx, fill(t().cards_moved, &[&moved]));
+                    self.note_undo(ctx, fill(t().cards_moved, &[&moved]));
                 }
             }
             BulkAction::ToggleLabel(label) => {

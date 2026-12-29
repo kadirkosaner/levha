@@ -6,9 +6,7 @@ use eframe::egui::{
 };
 
 use crate::command_palette::PaletteState;
-use crate::dialogs::{
-    Outcome, confirm_modal, empty_state, limit_modal, shortcuts_modal, text_modal,
-};
+use crate::dialogs::{Outcome, confirm_modal, empty_state, limit_modal, text_modal};
 use crate::filter::Filter;
 use crate::history::History;
 use crate::i18n::{self, Lang, fill, t};
@@ -20,13 +18,13 @@ use crate::settings::SettingsSection;
 use crate::store::{self, now_unix};
 use crate::theme::{Palette, ThemeId, label_color, mix};
 use crate::widgets::{
-    accent_button, badge, brand, card_badges, count_pill, danger_menu_item, due_colors, due_icon,
-    ground_swatch, has_badges, label_chip, medium, modal_frame, outline_icon_button, overflow_menu,
-    overline, quiet_button, quiet_icon, semibold, top_rounded,
+    accent_button, brand, card_badges, count_pill, danger_menu_item, due_colors, ground_swatch,
+    has_badges, label_chip, medium, modal_frame, outline_icon_button, overflow_menu, overline,
+    quiet_button, quiet_icon, semibold, small_icon, top_rounded,
 };
 
 const SIDEBAR_WIDTH: f32 = 240.0;
-const RIBBON_WIDTH: f32 = 44.0;
+const RAIL_WIDTH: f32 = 44.0;
 const COLLAPSED_WIDTH: f32 = 40.0;
 
 const FIND: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::F);
@@ -40,13 +38,18 @@ const PALETTE_K: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Ke
 const SETTINGS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Comma);
 
 mod board_view;
+mod card_menu;
 mod chrome;
 mod dialog_host;
 mod keys;
 mod project_settings;
+pub(crate) use project_settings::ProjectSection;
 mod quick_add;
 mod sync_host;
 mod today_view;
+
+pub(crate) use card_menu::{CardCommand, CardMenu, card_menu, due_rows, label_row};
+pub(crate) use chrome::row_close;
 
 /// How far beyond a list's visible part cards are still drawn, so they are
 /// ready as soon as they scroll in.
@@ -58,6 +61,8 @@ const SAVE_RETRY_SECONDS: f64 = 5.0;
 #[derive(Clone, Copy)]
 pub(crate) struct CardDrag {
     pub card_id: u64,
+    /// On the calendar, the day it was picked up from.
+    pub day: Option<NaiveDate>,
 }
 
 /// How the open project is shown.
@@ -81,6 +86,8 @@ struct DropSlot {
 struct Composer {
     column_id: u64,
     title: String,
+    /// Takes the keyboard once, when it opens.
+    focus: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -101,8 +108,11 @@ pub(crate) struct CardEditor {
     /// The date popup's calendar sets the start date instead of the due date.
     pub pick_start: bool,
     pub label_edit: Option<LabelEdit>,
-    pub field_edit: Option<crate::card_fields::FieldEdit>,
-    pub confirm_delete: bool,
+    pub focus_label: bool,
+    /// Which fields have a row; decided when the card opens.
+    pub fields_shown: Option<Vec<u64>>,
+    /// Moves, archiving and so on among the comments.
+    pub show_history: bool,
     /// The description shows as rendered Markdown until this is set.
     pub editing_note: bool,
     pub focus_note: bool,
@@ -121,8 +131,9 @@ impl CardEditor {
             month,
             pick_start: false,
             label_edit: None,
-            field_edit: None,
-            confirm_delete: false,
+            focus_label: false,
+            fields_shown: None,
+            show_history: false,
             editing_note: false,
             focus_note: false,
             new_comment: String::new(),
@@ -140,6 +151,8 @@ pub(crate) enum Dialog {
     None,
     NewProject {
         name: String,
+        /// The template it starts from, or an empty project.
+        template: Option<usize>,
     },
     RenameProject {
         id: u64,
@@ -166,8 +179,6 @@ pub(crate) enum Dialog {
     DeleteColumn {
         id: u64,
     },
-    Archive,
-    Shortcuts,
     Settings(SettingsSection),
     Palette(PaletteState),
     Import(Box<crate::import_dialog::ImportState>),
@@ -179,10 +190,6 @@ pub(crate) enum Dialog {
     },
     SaveTemplate {
         id: u64,
-        name: String,
-    },
-    NewFromTemplate {
-        index: usize,
         name: String,
     },
     SaveCardTemplate {
@@ -206,10 +213,37 @@ enum BoardAction {
     TogglePick(u64),
     /// Shift and a click.
     PickRange(u64),
+    /// A choice from the card's right-click menu.
+    Card(u64, CardCommand),
+    NewCard(u64),
+    FromTemplate(u64, usize),
+}
+
+/// A short message over the board.
+struct Notice {
+    text: String,
+    /// When it goes away, in egui time.
+    until: f64,
+    /// Offers to undo what it is about.
+    undo: bool,
+    /// The change it speaks of is in the history.
+    recorded: bool,
+}
+
+impl Notice {
+    fn new(text: impl Into<String>, until: f64) -> Self {
+        Self {
+            text: text.into(),
+            until,
+            undo: false,
+            recorded: false,
+        }
+    }
 }
 
 struct TodayItem {
     project_id: u64,
+    color: Color32,
     project: String,
     column: String,
     card: Card,
@@ -235,11 +269,20 @@ pub struct LevhaApp {
     list_composer: Option<String>,
     pub(crate) filter: Filter,
     focus_search: bool,
+    /// Where quick add last put a card: the project and the list.
+    quick_add_last: Option<(u64, u64)>,
+    /// Comments typed but not sent, kept while the app is open.
+    pub(crate) comment_drafts: std::collections::HashMap<u64, String>,
+    /// Where the keyboard and the menus stood when this frame began.
+    typing_before: bool,
+    menu_before: bool,
+    /// Escape was used to leave a text box, not to close the window.
+    left_field: bool,
     selected: Option<u64>,
     /// Cards picked with Ctrl or Shift and a click, for acting on together.
     pub(crate) picked: std::collections::BTreeSet<u64>,
     sidebar_hidden: bool,
-    notice: Option<(String, f64)>,
+    notice: Option<Notice>,
     /// Clock time of the last successful save, for the status bar.
     last_saved: Option<String>,
     pub(crate) today: NaiveDate,
@@ -306,13 +349,16 @@ impl LevhaApp {
         desktop.set_tray(&cc.egui_ctx, loaded.prefs.tray);
         // The notice stays up for the first minute when the save file had to be set aside.
         let notice = if let Some(folder) = &sync_missing {
-            Some((fill(t().sync_missing, &[&folder.display()]), 600.0))
+            Some(Notice::new(
+                fill(t().sync_missing, &[&folder.display()]),
+                600.0,
+            ))
         } else if loaded.blocked {
-            Some((t().save_file_locked.to_owned(), 600.0))
+            Some(Notice::new(t().save_file_locked, 600.0))
         } else {
-            loaded
-                .backup
-                .map(|backup| (fill(t().save_file_unreadable, &[&backup.display()]), 60.0))
+            loaded.backup.map(|backup| {
+                Notice::new(fill(t().save_file_unreadable, &[&backup.display()]), 60.0)
+            })
         };
         Self {
             saved_board: loaded.board.clone(),
@@ -353,6 +399,11 @@ impl LevhaApp {
             calendar_month: today.with_day(1).unwrap_or(today),
             focus_search: false,
             selected: None,
+            quick_add_last: None,
+            comment_drafts: Default::default(),
+            typing_before: false,
+            menu_before: false,
+            left_field: false,
             sidebar_hidden: false,
             notice,
             last_saved: None,
@@ -406,6 +457,7 @@ impl LevhaApp {
     pub(crate) fn open_new_project(&mut self) {
         self.dialog = Dialog::NewProject {
             name: String::new(),
+            template: None,
         };
     }
 
@@ -423,11 +475,31 @@ impl LevhaApp {
             .or_else(|| visible.first().copied());
         if let Some(column_id) = column {
             self.list_composer = None;
-            self.composer = Some(Composer {
-                column_id,
-                title: String::new(),
-            });
+            self.open_composer(column_id);
         }
+    }
+
+    /// Opens the box for a new card in a list, keeping what was typed in
+    /// another list's box.
+    fn open_composer(&mut self, column_id: u64) {
+        let title = self
+            .composer
+            .take()
+            .map(|composer| composer.title)
+            .unwrap_or_default();
+        self.list_composer = None;
+        self.composer = Some(Composer {
+            column_id,
+            title,
+            focus: true,
+        });
+    }
+
+    /// Whether a window should close: Escape or a click beside it, but not
+    /// the click that only closed a menu.
+    pub(crate) fn modal_closes<T>(&self, response: &egui::ModalResponse<T>) -> bool {
+        let beside = response.backdrop_response.clicked() && self.menu_before;
+        response.should_close() && !beside
     }
 
     pub(crate) fn show_today(&mut self) {
@@ -436,9 +508,8 @@ impl LevhaApp {
     }
 
     pub(crate) fn open_archive(&mut self) {
-        if self.board.active().is_some() {
-            self.view = View::Board;
-            self.dialog = Dialog::Archive;
+        if let Some(id) = self.board.active_project_id {
+            self.open_project_section(id, ProjectSection::Archive);
         }
     }
 
@@ -447,7 +518,7 @@ impl LevhaApp {
     }
 
     pub(crate) fn open_shortcuts(&mut self) {
-        self.dialog = Dialog::Shortcuts;
+        self.dialog = Dialog::Settings(SettingsSection::Hotkeys);
     }
 
     pub(crate) fn open_palette(&mut self) {
@@ -463,7 +534,18 @@ impl LevhaApp {
     }
 
     pub(crate) fn note(&mut self, ctx: &egui::Context, text: impl Into<String>) {
-        self.notice = Some((text.into(), ctx.input(|input| input.time) + 4.0));
+        self.notice = Some(Notice::new(text, ctx.input(|input| input.time) + 4.0));
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(4.1));
+    }
+
+    /// A notice about something just done, with a button to undo it.
+    pub(crate) fn note_undo(&mut self, ctx: &egui::Context, text: impl Into<String>) {
+        let mut notice = Notice::new(text, ctx.input(|input| input.time) + 7.0);
+        notice.undo = true;
+        // A step of its own, whatever was typed just before.
+        self.history.split();
+        self.notice = Some(notice);
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(7.1));
     }
 
     pub(crate) fn undo(&mut self, ctx: &egui::Context) {
@@ -514,16 +596,21 @@ impl eframe::App for LevhaApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.today = chrono::Local::now().date_naive();
-        if let Some((_, until)) = self.notice
-            && ctx.input(|input| input.time) > until
+        if let Some(notice) = &self.notice
+            && ctx.input(|input| input.time) > notice.until
         {
             self.notice = None;
         }
+        self.menu_before = egui::Popup::is_any_open(&ctx);
+        // In a window with several text boxes, Escape first leaves the box.
+        self.left_field = self.typing_before
+            && !self.menu_before
+            && matches!(self.dialog, Dialog::Card(_) | Dialog::ProjectSettings(_))
+            && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
         if matches!(self.dialog, Dialog::None) {
             self.keyboard(&ctx);
         }
 
-        self.ribbon(ui);
         if self.prefs.status_bar {
             self.status_bar(ui);
         }
@@ -537,6 +624,8 @@ impl eframe::App for LevhaApp {
             self.bulk_bar(&ctx);
         }
         self.reminders(&ctx);
+        self.toast(&ctx);
+        self.typing_before = ctx.egui_wants_keyboard_input();
 
         self.watch_save_file(&ctx);
         self.update_check.poll();
@@ -551,6 +640,13 @@ impl eframe::App for LevhaApp {
             if self.board != self.saved_board {
                 self.history.record(&self.saved_board, now);
                 self.saved_board = self.board.clone();
+                // "Undo" on a notice takes back what it speaks of, so it goes
+                // once something else has changed.
+                match &mut self.notice {
+                    Some(notice) if notice.recorded && notice.undo => self.notice = None,
+                    Some(notice) => notice.recorded = true,
+                    None => {}
+                }
             }
             self.dirty = false;
             if !self.save_blocked {
@@ -570,7 +666,7 @@ impl eframe::App for LevhaApp {
                 if !self
                     .notice
                     .as_ref()
-                    .is_some_and(|(text, _)| text == t().save_failed)
+                    .is_some_and(|notice| notice.text == t().save_failed)
                 {
                     self.note(&ctx, t().save_failed);
                 }
@@ -582,6 +678,15 @@ impl eframe::App for LevhaApp {
 }
 
 impl LevhaApp {
+    /// Opens a card of any project over whatever is on screen now, so
+    /// closing it leads back there.
+    pub(crate) fn open_card_in(&mut self, project_id: u64, card_id: u64) {
+        let view = self.view;
+        self.open_project(project_id);
+        self.view = view;
+        self.open_card(card_id);
+    }
+
     pub(crate) fn open_card(&mut self, card_id: u64) {
         let card = self
             .board
@@ -591,7 +696,13 @@ impl LevhaApp {
         if let Some(card) = card {
             self.composer = None;
             self.selected = Some(card_id);
-            self.dialog = Dialog::Card(Box::new(CardEditor::new(card, self.today)));
+            let mut editor = CardEditor::new(card, self.today);
+            editor.new_comment = self
+                .comment_drafts
+                .get(&card_id)
+                .cloned()
+                .unwrap_or_default();
+            self.dialog = Dialog::Card(Box::new(editor));
         }
     }
 }

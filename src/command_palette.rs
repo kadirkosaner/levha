@@ -5,7 +5,7 @@ use eframe::egui::{
     self, Align2, Frame, Id, Key, Margin, Modifiers, RichText, ScrollArea, Sense, TextEdit, vec2,
 };
 
-use crate::app::LevhaApp;
+use crate::app::{BoardMode, LevhaApp, View};
 use crate::filter::fold;
 use crate::i18n::{Lang, fill, t};
 use crate::icons::{self, icon};
@@ -36,6 +36,8 @@ pub(crate) enum Command {
     RestoreFile,
     Undo,
     Redo,
+    Mode(BoardMode),
+    SavedSearch(usize),
     Theme(ThemeId),
     Language(Lang),
     OpenProject(u64),
@@ -45,8 +47,8 @@ pub(crate) enum Command {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Group {
-    Commands,
     Projects,
+    Commands,
     Cards,
 }
 
@@ -87,6 +89,25 @@ impl LevhaApp {
             ),
             command(icons::TABLE, s.csv_button, "", Command::ExportCsv),
             command(icons::TODAY, s.today, "", Command::Today),
+            command(
+                icons::BOARD,
+                s.ribbon_board,
+                "",
+                Command::Mode(BoardMode::Lists),
+            ),
+            command(
+                icons::CALENDAR,
+                s.calendar,
+                "",
+                Command::Mode(BoardMode::Calendar),
+            ),
+            command(icons::TABLE, s.table, "", Command::Mode(BoardMode::Table)),
+            command(
+                icons::CHART,
+                s.summary,
+                "",
+                Command::Mode(BoardMode::Summary),
+            ),
             command(icons::ARCHIVE, s.archive, "", Command::Archive),
             command(
                 icons::UNDO,
@@ -173,6 +194,14 @@ impl LevhaApp {
                 }
             }
         }
+        for (index, saved) in self.board.saved_searches.iter().enumerate() {
+            entries.push(command(
+                icons::BOOKMARK,
+                &saved.name,
+                &saved.query,
+                Command::SavedSearch(index),
+            ));
+        }
         for (index, template) in self.board.card_templates.iter().enumerate() {
             entries.push(command(
                 icons::BOOKMARK,
@@ -208,14 +237,16 @@ impl LevhaApp {
                     };
                 }
                 if needles.is_empty() || query.is_empty() {
-                    // Without a query, cards would flood the list.
-                    return entry.group != Group::Cards;
+                    // Without a query, cards, themes and languages would
+                    // flood the list.
+                    return entry.group != Group::Cards
+                        && !matches!(entry.command, Command::Theme(_) | Command::Language(_));
                 }
                 let haystack = fold(&format!("{} {}", entry.title, entry.detail));
                 needles.iter().all(|needle| haystack.contains(needle))
             })
             .collect();
-        // Commands, then projects, then cards, each under one heading, before
+        // Projects, then commands, then cards, each under one heading, before
         // the cut-off, so a long list of cards can't push projects out.
         let mut results = results;
         results.sort_by_key(|entry| entry.group as u8);
@@ -244,6 +275,7 @@ impl LevhaApp {
             None
         };
 
+        let mut typed = false;
         let id = Id::unique("command-palette");
         let response = egui::Modal::new(id)
             .area(egui::Modal::default_area(id).anchor(Align2::CENTER_TOP, vec2(0.0, 90.0)))
@@ -264,7 +296,8 @@ impl LevhaApp {
                                     .desired_width(f32::INFINITY),
                             );
                             edit.request_focus();
-                            if edit.changed() {
+                            typed = edit.changed();
+                            if typed {
                                 state.selected = 0;
                             }
                         });
@@ -312,7 +345,7 @@ impl LevhaApp {
                                     }
                                     let selected = index == state.selected;
                                     let row = result_row(ui, entry, selected, p);
-                                    if selected && (down || up) {
+                                    if selected && (down || up || typed) {
                                         row.scroll_to_me(None);
                                     }
                                     if row.hovered()
@@ -396,6 +429,18 @@ impl LevhaApp {
             }
             Command::Undo => self.undo(ctx),
             Command::Redo => self.redo(ctx),
+            Command::Mode(mode) => {
+                self.view = View::Board;
+                self.board_mode = mode;
+                self.picked.clear();
+            }
+            Command::SavedSearch(index) => {
+                if let Some(saved) = self.board.saved_searches.get(index) {
+                    self.view = View::Board;
+                    self.filter.clear();
+                    self.filter.text = saved.query.clone();
+                }
+            }
             Command::Theme(theme) => self.set_theme(ctx, theme),
             Command::Language(language) => self.set_language(ctx, language),
             Command::OpenProject(id) => self.open_project(id),
@@ -403,7 +448,7 @@ impl LevhaApp {
                 self.open_project(project_id);
                 self.open_card(card_id);
             }
-            Command::ApplyCardTemplate(index) => self.apply_card_template(ctx, index),
+            Command::ApplyCardTemplate(index) => self.apply_card_template(ctx, index, None),
         }
     }
 }
@@ -433,24 +478,21 @@ fn result_row(
     } else {
         egui::FontId::proportional(13.5)
     };
-    let title = painter.layout_no_wrap(entry.title.clone(), title_font, p.ink);
-    let detail = painter.layout_no_wrap(
-        entry.detail.clone(),
+    let detail = crate::widgets::one_line(
+        painter,
+        &entry.detail,
         egui::FontId::proportional(12.0),
         p.text_tertiary,
+        rect.width() * 0.45,
     );
     let detail_x = rect.right() - 12.0 - detail.size().x;
     let title_room = (detail_x - (left + 28.0) - 12.0).max(40.0);
-    painter
-        .with_clip_rect(egui::Rect::from_min_size(
-            egui::pos2(left + 28.0, rect.top()),
-            vec2(title_room, rect.height()),
-        ))
-        .galley(
-            egui::pos2(left + 28.0, rect.center().y - title.size().y / 2.0),
-            title,
-            p.ink,
-        );
+    let title = crate::widgets::one_line(painter, &entry.title, title_font, p.ink, title_room);
+    painter.galley(
+        egui::pos2(left + 28.0, rect.center().y - title.size().y / 2.0),
+        title,
+        p.ink,
+    );
     painter.galley(
         egui::pos2(detail_x, rect.center().y - detail.size().y / 2.0),
         detail,

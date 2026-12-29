@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 # Publishing a release on GitHub also pushes its tag, which would start a
 # second build of the same version; only one runs per tag.
@@ -39,6 +40,36 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
       - run: cargo build --release
+      # Code signing by SignPath Foundation. Skipped until the repository has
+      # the SIGNPATH_ORGANIZATION_ID variable and the SIGNPATH_API_TOKEN secret;
+      # see docs/SIGNING.md. Each request waits for an approval at SignPath.
+      - name: Upload the unsigned program
+        id: unsigned
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: Levha-unsigned
+          path: target/release/Levha.exe
+          if-no-files-found: error
+      - name: Sign it
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: levha
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 10800
+          output-artifact-directory: signed
+      - name: Check the signature and use the signed program
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature signed/Levha.exe
+          if ($signature.Status -ne 'Valid') { throw "Signature: $($signature.Status)" }
+          Move-Item -Force signed/Levha.exe target/release/Levha.exe
+      # After signing: the in-app update checks the file people download.
       - name: SHA-256 checksum
         shell: pwsh
         run: |

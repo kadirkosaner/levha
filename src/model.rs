@@ -73,10 +73,10 @@ pub fn parse_number(text: &str) -> Option<f64> {
     text.parse::<f64>().ok().filter(|number| number.is_finite())
 }
 
-/// Options typed as "Low, Medium, High": trimmed, without repeats.
+/// Options typed on lines of their own or as "Low, Medium, High": trimmed, without repeats.
 pub fn parse_options(text: &str) -> Vec<String> {
     let mut options: Vec<String> = Vec::new();
-    for option in text.split(',') {
+    for option in text.split([',', '\n']) {
         let option = trim_chars(option.trim(), MAX_LABEL_NAME);
         if !option.is_empty() && !options.contains(&option) {
             options.push(option);
@@ -1028,6 +1028,20 @@ impl Board {
         true
     }
 
+    /// Puts a project at a place in the list, counted without itself.
+    pub fn move_project(&mut self, project_id: u64, index: usize) -> bool {
+        let Some(from) = self.project_order.iter().position(|id| *id == project_id) else {
+            return false;
+        };
+        let index = index.min(self.project_order.len() - 1);
+        if from == index {
+            return false;
+        }
+        self.project_order.remove(from);
+        self.project_order.insert(index, project_id);
+        true
+    }
+
     pub fn remove_project(&mut self, project_id: u64) -> bool {
         if self.projects.remove(&project_id).is_none() {
             return false;
@@ -1291,6 +1305,31 @@ impl Board {
         card.snoozed_until = None;
         card.tidy_schedule();
         true
+    }
+
+    /// A copy of a card right below it, without its comments and files.
+    pub fn duplicate_card(
+        &mut self,
+        project_id: u64,
+        card_id: u64,
+        created_at: i64,
+    ) -> Option<u64> {
+        let project = self.projects.get(&project_id)?;
+        let mut copy = project.cards.get(&card_id)?.clone();
+        let column_id = project.column_of(card_id)?;
+        let id = self.alloc();
+        copy.id = id;
+        copy.created_at = created_at;
+        copy.attachments.clear();
+        copy.cover_image = None;
+        copy.comments.clear();
+        copy.activity.clear();
+        let project = self.projects.get_mut(&project_id)?;
+        let column = project.columns.get_mut(&column_id)?;
+        let place = column.card_ids.iter().position(|other| *other == card_id)?;
+        column.card_ids.insert(place + 1, id);
+        project.cards.insert(id, copy);
+        Some(id)
     }
 
     /// The reminder has been seen; it stays quiet until the due date changes.
@@ -2958,5 +2997,33 @@ mod tests {
         b.start = NaiveDate::from_ymd_opt(2026, 12, 8);
         crate::i18n::set(crate::i18n::Lang::En);
         assert_eq!(schedule_text(&b, today, false), "Dec 8 – Dec 10 23:59");
+    }
+
+    #[test]
+    fn projects_move_and_cards_are_copied_next_to_themselves() {
+        let mut board = Board::empty();
+        let ids = ["a", "b", "c"].map(|name| board.add_project(name));
+        assert!(board.move_project(ids[0], 2));
+        assert_eq!(board.project_order, [ids[1], ids[2], ids[0]]);
+        assert!(!board.move_project(ids[0], 99), "already last");
+
+        let id = ids[0];
+        let column = board.projects[&id].column_order[0];
+        let first = board.add_card(id, column, "first", "note", 0).unwrap();
+        let second = board.add_card(id, column, "second", "", 0).unwrap();
+        board.add_comment(id, first, "said once");
+        let copy = board.duplicate_card(id, first, 7).unwrap();
+        assert_eq!(
+            board.projects[&id].columns[&column].card_ids,
+            [first, copy, second]
+        );
+        let copy = board.card(id, copy).unwrap();
+        assert_eq!((copy.note.as_str(), copy.created_at), ("note", 7));
+        assert!(copy.comments.is_empty());
+    }
+
+    #[test]
+    fn field_options_come_on_lines_or_between_commas() {
+        assert_eq!(parse_options("Low\n High , Low\n\n"), ["Low", "High"]);
     }
 }
