@@ -215,6 +215,32 @@ mod tests {
     }
 
     #[test]
+    fn fields_added_and_filled_on_both_computers_both_stay() {
+        let (mut base, project, todo, _) = board();
+        let card = base.add_card(project, todo, "Order", "", 0).unwrap();
+        crate::model::set_spread_ids(true);
+        let mut ours = base.clone();
+        let mut theirs = base.clone();
+        let customer = ours
+            .add_field(project, "Customer", crate::model::FieldKind::Text, "")
+            .unwrap();
+        let amount = theirs
+            .add_field(project, "Amount", crate::model::FieldKind::Number, "")
+            .unwrap();
+        crate::model::set_spread_ids(false);
+        assert_ne!(customer, amount);
+        for (side, field, value) in [(&mut ours, customer, "Acme"), (&mut theirs, amount, "40")] {
+            let mut draft = side.card(project, card).unwrap().clone();
+            draft.fields.insert(field, value.into());
+            assert!(side.save_card(project, &draft));
+        }
+        let merged = merge(&base, &ours, &theirs);
+        let p = &merged.projects[&project];
+        assert_eq!(p.fields.len(), 2);
+        assert_eq!(p.cards[&card].fields.len(), 2);
+    }
+
+    #[test]
     fn a_move_here_and_an_edit_there_both_count() {
         let (mut base, project, todo, doing) = board();
         let card = base.add_card(project, todo, "Paint", "", 0).unwrap();

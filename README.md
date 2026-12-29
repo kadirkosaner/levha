@@ -70,6 +70,14 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 
 Press **Ctrl+Alt+Space** anywhere in Windows, even while Levha is in the tray, to add a card without looking for it first: type it, pick the project and list, press Enter. It is also in the tray menu and the command palette (Ctrl+P). If another program already uses the shortcut, the tray menu and the palette still work.
 
+**Custom fields**
+
+In the card window, **Fields** adds fields of your own to the project: text, a number, or a choice from a list such as "Low, Medium, High". Every card of the project can fill them in; the table view shows them as sortable columns, and search finds their values.
+
+**Spreadsheet export**
+
+Settings → Files and backups → **Export CSV** saves the open project's cards for Excel or Google Sheets, custom fields included.
+
 **Sync between computers**
 
 Under **Settings → Files and backups → Sync folder**, choose a folder that OneDrive, Dropbox or Google Drive keeps in step, then choose the same folder on your other computers. The board and its attachments move there. Levha looks at the file every few seconds; when another computer changed it, both sets of changes are merged, and where both changed the same thing, the computer you're on wins. Copies that a sync app leaves after two computers wrote at once ("conflicted copy") are merged in and moved to `backups/`. If the folder can't be found at start, for example because the drive isn't connected, Levha opens this computer's own copy and says so. **Stop syncing** brings the board back to this computer.
@@ -238,6 +246,7 @@ Right-to-left scripts such as Arabic and Hebrew, and scripts that need complex s
 | `src/app/keys.rs` | Keyboard shortcuts and moving the highlighted card |
 | `src/app/today_view.rs` | The Today view |
 | `src/app/dialog_host.rs` | Showing the open window, and the archive |
+| `src/card_fields.rs` | Custom fields in the card window |
 | `src/app/quick_add.rs` | The quick-add window (Ctrl+Alt+Space, tray, palette) |
 | `src/app/sync_host.rs` | Watching the save file, merging another computer's changes, choosing the sync folder |
 | `src/sync.rs` | The three-way merge of two boards and finding sync apps' conflicted copies |
