@@ -196,7 +196,7 @@ pub const IT: Strings = Strings {
     add_list: "Aggiungi lista",
 
     today_empty: "Niente in scadenza oggi.",
-    today_empty_hint: "Qui compaiono le schede in ritardo o in scadenza oggi o domani.",
+    today_empty_hint: "Qui compaiono le schede in ritardo o in scadenza nei prossimi sette giorni.",
 
     new_project_hint: "Inizia con tre liste: Da fare, In corso, Fatto.",
     project_name: "Nome del progetto",

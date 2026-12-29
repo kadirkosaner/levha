@@ -193,7 +193,7 @@ pub const PT: Strings = Strings {
     add_list: "Adicionar lista",
 
     today_empty: "Nada para hoje.",
-    today_empty_hint: "Os cartões atrasados ou com entrega para hoje ou amanhã aparecem aqui.",
+    today_empty_hint: "Os cartões atrasados ou com entrega nos próximos sete dias aparecem aqui.",
 
     new_project_hint: "Começa com três listas: A fazer, Em andamento, Concluído.",
     project_name: "Nome do projeto",

@@ -1,7 +1,7 @@
 name: Release
 
 # Builds Levha.exe on Windows and attaches it to a GitHub release, with the
-# matching CHANGELOG.md section as the notes. Runs when:
+# matching CHANGELOG.md and CHANGELOG.tr.md sections as the notes. Runs when:
 # - a release is published on GitHub (tags such as "v1.2.0" or "1.2.0"),
 # - a version tag is pushed from the command line,
 # - it is started by hand from the Actions tab for an existing tag, e.g. to
@@ -75,14 +75,24 @@ jobs:
         run: |
           $hash = (Get-FileHash target/release/Levha.exe -Algorithm SHA256).Hash.ToLower()
           Set-Content -Path target/release/Levha.exe.sha256 -Value "$hash  Levha.exe" -NoNewline
-      - name: Release notes from CHANGELOG.md
+      - name: Release notes from the changelogs
         shell: bash
         run: |
           version="${TAG#v}"
-          awk -v v="$version" '
-            /^## / { printing = index($0, "[" v "]") > 0; next }
-            printing { print }
-          ' CHANGELOG.md > notes.md
+          section() {
+            awk -v v="$version" '
+              /^## / { printing = index($0, "[" v "]") > 0; next }
+              printing { print }
+            ' "$1"
+          }
+          section CHANGELOG.md > notes.md
+          # The Turkish notes follow the English ones when the version has them.
+          if [ -s notes.md ] && [ -f CHANGELOG.tr.md ]; then
+            section CHANGELOG.tr.md > notes.tr.md
+            if [ -s notes.tr.md ]; then
+              { printf '\n---\n\n## Türkçe\n'; cat notes.tr.md; } >> notes.md
+            fi
+          fi
           # A version without its own CHANGELOG section keeps the notes it has.
           if [ -s notes.md ]; then echo "NOTES=notes.md" >> "$GITHUB_ENV"; fi
       - uses: softprops/action-gh-release@v2

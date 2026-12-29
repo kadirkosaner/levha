@@ -161,7 +161,7 @@ pub const JA: Strings = Strings {
     add_list: "リストを追加",
 
     today_empty: "今日が期限のカードはありません。",
-    today_empty_hint: "期限切れのカードや、今日・明日が期限のカードがここに表示されます。",
+    today_empty_hint: "期限切れのカードや、今後7日以内に期限を迎えるカードがここに表示されます。",
 
     new_project_hint: "「未着手」「進行中」「完了」の 3 つのリストで始まります。",
     project_name: "プロジェクト名",
