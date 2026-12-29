@@ -43,6 +43,7 @@ mod board_view;
 mod chrome;
 mod dialog_host;
 mod keys;
+mod quick_add;
 mod sync_host;
 mod today_view;
 
@@ -154,6 +155,7 @@ pub(crate) enum Dialog {
         value: String,
     },
     Card(Box<CardEditor>),
+    QuickAdd(quick_add::QuickAdd),
     DeleteProject {
         id: u64,
     },
@@ -534,6 +536,7 @@ impl eframe::App for LevhaApp {
 
         self.watch_save_file(&ctx);
         self.update_check.poll();
+        self.poll_quick_add();
         if self.update_check.take_installed() {
             self.restart_into_update();
         }
