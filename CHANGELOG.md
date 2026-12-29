@@ -2,6 +2,11 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [1.9.1] - Unreleased
+
+### Added
+- A **New project** row at the foot of the project list in the sidebar, beside the small + next to Projects, so adding a project is easy to find.
+
 ## [1.9.0] - 2026-12-29
 
 ### Added
