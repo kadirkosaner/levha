@@ -4,15 +4,19 @@
 
 Levha'daki önemli değişiklikler. Türkçe notlar 2.2.0 ile başlar; önceki sürümler [İngilizce listede](CHANGELOG.md).
 
+## [2.2.2] - 2026-12-29
+
+### Düzeltildi
+- Boş Bugün görünümü artık yalnızca bugünü ve yarını değil, önümüzdeki yedi günü gösterdiğini söylüyor.
+
+### Eklendi
+- README, değişiklik listesi ve sürüm notları İngilizcenin yanında Türkçe de var.
+
 ## [2.2.1] - 2026-12-29
 
 ### Düzeltildi
 - Ctrl+Z'den sonra, geri alınan değişikliğin bildirimi ekranda kalıyordu ve üzerindeki **Geri al** bir önceki değişikliği de geri alabiliyordu. Bildirim artık kapanıyor.
 - Kontrol listesinden tek madde silinince de, öteki silmelerde olduğu gibi **Geri al** düğmeli bir bildirim çıkıyor.
-- Boş Bugün görünümü artık yalnızca bugünü ve yarını değil, önümüzdeki yedi günü gösterdiğini söylüyor.
-
-### Eklendi
-- README, değişiklik listesi ve sürüm notları İngilizcenin yanında Türkçe de var.
 
 ## [2.2.0] - 2026-12-29
 
