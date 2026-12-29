@@ -429,4 +429,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "Cartão a partir do modelo",
     delete_card_template: "Eliminar modelo de cartão",
     card_from_template: "Adicionado a partir do modelo.",
+    empty_list: "Ainda não há cartões. Arraste um para cá ou adicione um abaixo.",
 };

@@ -174,6 +174,7 @@ impl LevhaApp {
 
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
         let p = self.palette;
+        let mut expanded = !self.sidebar_hidden;
         egui::Panel::left("projects")
             .exact_size(SIDEBAR_WIDTH)
             .resizable(false)
@@ -183,7 +184,9 @@ impl LevhaApp {
                     .stroke(Stroke::new(1.0, p.line))
                     .inner_margin(Margin::symmetric(12, 14)),
             )
-            .show(ui, |ui| self.side_panel_contents(ui));
+            // Slides in and out rather than appearing all at once.
+            .show_collapsible(ui, &mut expanded, |ui| self.side_panel_contents(ui));
+        self.sidebar_hidden = !expanded;
     }
 
     pub(super) fn side_panel_contents(&mut self, ui: &mut egui::Ui) {

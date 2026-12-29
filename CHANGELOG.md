@@ -4,6 +4,12 @@ All notable changes to Levha are listed here. Versions follow [Semantic Versioni
 
 ## [1.9.0] - Unreleased
 
+### Added
+- While dragging a card near the edge of the board, the board scrolls that way, and near the top or bottom of a long list, the list scrolls; the closer to the edge, the faster.
+- The sidebar slides in and out.
+- An empty list says it has no cards yet instead of showing a blank gap.
+- The window's title bar follows the theme, so a dark theme no longer sits under a white title bar on Windows.
+
 ### Changed
 - Built on egui and eframe 0.38, tray-icon 0.29 and the latest versions of the other libraries.
 - Large boards are much faster: cards scrolled out of view are no longer laid out every frame. A board of 2,000 cards went from about 25 ms to 4 ms a frame.

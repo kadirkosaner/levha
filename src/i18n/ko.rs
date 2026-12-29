@@ -385,4 +385,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "템플릿에서 카드",
     delete_card_template: "카드 템플릿 삭제",
     card_from_template: "템플릿에서 추가됨.",
+    empty_list: "아직 카드가 없습니다. 여기로 끌어 오거나 아래에서 추가하세요.",
 };

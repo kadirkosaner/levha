@@ -415,4 +415,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "New card from template",
     delete_card_template: "Delete card template",
     card_from_template: "Added from template.",
+    empty_list: "No cards yet. Drag one here or add one below.",
 };

@@ -397,4 +397,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     new_from_card_template: "テンプレートからカード",
     delete_card_template: "カードテンプレートを削除",
     card_from_template: "テンプレートから追加しました。",
+    empty_list: "カードはまだありません。ここにドラッグするか、下から追加してください。",
 };

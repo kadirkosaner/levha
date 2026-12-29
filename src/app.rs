@@ -497,9 +497,7 @@ impl eframe::App for LevhaApp {
         if self.prefs.status_bar {
             self.status_bar(ui);
         }
-        if !self.sidebar_hidden {
-            self.side_panel(ui);
-        }
+        self.side_panel(ui);
         match self.view {
             View::Board => self.board_panel(ui),
             View::Today => self.today_panel(ui),
