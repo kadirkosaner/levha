@@ -35,7 +35,7 @@ function Click($x, $y) { Go $x $y; [W]::mouse_event(2,0,0,0,0); Start-Sleep -Mil
 function RClick($x, $y) { Go $x $y; [W]::mouse_event(8,0,0,0,0); Start-Sleep -Milliseconds 120; [W]::mouse_event(16,0,0,0,0); Start-Sleep -Milliseconds 1000 }
 function Keys($k) { [Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 900 }
 function Place {
-  for ($i = 0; $i -lt 40; $i++) { $p = Get-Process Levha -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1; if ($p) { break }; Start-Sleep -Milliseconds 500 }
+  for ($i = 0; $i -lt 40; $i++) { $p = Get-Process Levha -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Levha' | Select-Object -First 1; if ($p) { break }; Start-Sleep -Milliseconds 500 }
   if (-not $p) { Shot 'no-window'; throw 'Levha has no window' }
   [void][W]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 0, 0, 1296, 859, 0x40); [void][W]::SetForegroundWindow($p.MainWindowHandle)
   $script:o = New-Object W+P; [void][W]::ClientToScreen($p.MainWindowHandle, [ref]$script:o); Start-Sleep 2
