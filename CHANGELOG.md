@@ -2,7 +2,7 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## [1.9.0] - Unreleased
+## [1.9.0] - 2026-12-29
 
 ### Added
 - While dragging a card near the edge of the board, the board scrolls that way, and near the top or bottom of a long list, the list scrolls; the closer to the edge, the faster.
