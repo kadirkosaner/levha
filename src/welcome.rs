@@ -13,6 +13,11 @@ use crate::i18n::{self, Lang, t};
 use crate::model::Board;
 use crate::widgets::{accent_button, brand, caption, modal_frame, semibold};
 
+/// Languages side by side, and the size of one: all of them fit the smallest
+/// window.
+const TILES: usize = 4;
+const TILE: egui::Vec2 = vec2(152.0, 32.0);
+
 impl LevhaApp {
     /// Returns false once the window should close.
     pub(crate) fn welcome_modal(&mut self, ctx: &egui::Context, choice: &mut Lang) -> bool {
@@ -22,7 +27,7 @@ impl LevhaApp {
         let response = egui::Modal::new(Id::unique("welcome"))
             .frame(modal_frame(p, 28))
             .show(ctx, |ui| {
-                ui.set_width(520.0);
+                ui.set_width(TILES as f32 * (TILE.x + 6.0) - 6.0);
                 brand(ui, p);
                 ui.add_space(14.0);
                 ui.label(
@@ -33,14 +38,14 @@ impl LevhaApp {
                 caption(ui, t().welcome_body, p);
                 ui.add_space(14.0);
                 egui::Grid::new("welcome-languages")
-                    .num_columns(3)
-                    .spacing(vec2(8.0, 8.0))
+                    .num_columns(TILES)
+                    .spacing(vec2(6.0, 6.0))
                     .show(ui, |ui| {
                         for (index, lang) in Lang::ALL.into_iter().enumerate() {
                             if language_tile(ui, lang, lang == *choice, p).clicked() {
                                 picked = Some(lang);
                             }
-                            if index % 3 == 2 {
+                            if index % TILES == TILES - 1 {
                                 ui.end_row();
                             }
                         }
@@ -93,7 +98,7 @@ fn language_tile(
     selected: bool,
     p: crate::theme::Palette,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(168.0, 38.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(TILE, Sense::click());
     let fill = if selected {
         p.accent
     } else if response.hovered() {
@@ -108,7 +113,7 @@ fn language_tile(
             .rect_stroke(rect, 8, Stroke::new(1.0, p.line), egui::StrokeKind::Inside);
     }
     ui.painter().text(
-        rect.left_center() + vec2(14.0, 0.0),
+        rect.left_center() + vec2(12.0, 0.0),
         egui::Align2::LEFT_CENTER,
         lang.native_name(),
         if selected {

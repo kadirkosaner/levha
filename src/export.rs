@@ -88,7 +88,7 @@ impl LevhaApp {
 /// is a semicolon where numbers are written with a decimal comma.
 pub(crate) fn separator(lang: Lang) -> char {
     match lang {
-        Lang::En | Lang::Ja | Lang::Zh | Lang::Ko => ',',
+        Lang::En | Lang::Ja | Lang::Zh | Lang::ZhHant | Lang::Ko => ',',
         _ => ';',
     }
 }
