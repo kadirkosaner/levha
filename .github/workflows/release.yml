@@ -39,6 +39,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
       - run: cargo build --release
+      - name: SHA-256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash target/release/Levha.exe -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path target/release/Levha.exe.sha256 -Value "$hash  Levha.exe" -NoNewline
       - name: Release notes from CHANGELOG.md
         shell: bash
         run: |
@@ -53,4 +58,6 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           body_path: ${{ env.NOTES }}
-          files: target/release/Levha.exe
+          files: |
+            target/release/Levha.exe
+            target/release/Levha.exe.sha256

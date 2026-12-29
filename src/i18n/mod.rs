@@ -554,6 +554,15 @@ pub struct Strings {
     /// Lists, cards, checklist items, comments: the counts in the import preview.
     pub import_stats: [&'static str; 4],
 
+    // Export / restore Levha JSON
+    pub export_title: &'static str,
+    pub export_desc: &'static str,
+    pub export_button: &'static str,
+    pub export_done: &'static str,
+    pub export_failed: &'static str,
+    pub restore_file: &'static str,
+    pub restore_file_desc: &'static str,
+
     // Table view
     pub table: &'static str,
     pub created_column: &'static str,
@@ -589,6 +598,32 @@ pub struct Strings {
     pub cards_per_list: &'static str,
     pub most_overdue: &'static str,
     pub summary_empty: &'static str,
+
+    // Templates, portable mode, update check (1.7)
+    pub save_as_template: &'static str,
+    pub save_template_hint: &'static str,
+    pub template_saved: &'static str,
+    pub new_from_template: &'static str,
+    pub delete_template: &'static str,
+    pub templates: &'static str,
+    pub portable_mode: &'static str,
+    pub portable_desc: &'static str,
+    pub update_check_title: &'static str,
+    pub update_check_desc: &'static str,
+    pub update_available: &'static str,
+    pub update_up_to_date: &'static str,
+    pub update_failed: &'static str,
+    pub check_for_updates: &'static str,
+    pub open_release_page: &'static str,
+
+    // Card templates (1.8)
+    pub save_as_card_template: &'static str,
+    pub save_card_template_hint: &'static str,
+    pub card_template_saved: &'static str,
+    pub card_templates: &'static str,
+    pub new_from_card_template: &'static str,
+    pub delete_card_template: &'static str,
+    pub card_from_template: &'static str,
 }
 
 #[cfg(test)]
@@ -659,7 +694,7 @@ mod tests {
     #[test]
     fn every_template_has_the_same_number_of_slots_in_every_language() {
         let slots = |s: &str| s.matches("{}").count();
-        let templates: [fn(&Strings) -> &'static str; 34] = [
+        let templates: [fn(&Strings) -> &'static str; 35] = [
             |s| s.save_file_unreadable,
             |s| s.cards_archived,
             |s| s.board_meta,
@@ -694,6 +729,7 @@ mod tests {
             |s| s.table_count,
             |s| s.selected_count,
             |s| s.cards_moved,
+            |s| s.update_available,
         ];
         for lang in Lang::ALL {
             for template in templates {
