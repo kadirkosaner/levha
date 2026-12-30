@@ -677,6 +677,7 @@ fn add_item(ed: &mut CardEditor) {
         ed.draft.checklist.push(CheckItem {
             text: text.to_owned(),
             done: false,
+            due: None,
         });
     }
 }

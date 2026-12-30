@@ -325,6 +325,7 @@ pub fn read(text: &str) -> Result<Plan, ()> {
                 card.checklist.push(CheckItem {
                     text: format!("{}:", list.name.trim()),
                     done: false,
+                    due: None,
                 });
             }
             let mut items: Vec<&TrelloCheckItem> = list.check_items.iter().collect();
@@ -333,6 +334,7 @@ pub fn read(text: &str) -> Result<Plan, ()> {
                 .extend(items.into_iter().map(|item| CheckItem {
                     text: item.name.clone(),
                     done: item.state == "complete",
+                    due: None,
                 }));
         }
         let mut notes = comments

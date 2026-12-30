@@ -19,6 +19,10 @@ pub const MAX_CHECK_TEXT: usize = 200;
 pub const MAX_TITLE: usize = 80;
 pub const MAX_NOTE: usize = 20_000;
 pub const MAX_COMMENT: usize = 2000;
+pub const MAX_REPEAT_EVERY: u8 = 99;
+pub const MAX_PRIORITY: u8 = 3;
+/// 999 hours, in minutes.
+pub const MAX_ESTIMATE: u32 = 59_940;
 pub const MAX_ATTACHMENTS: usize = 30;
 /// The oldest entries go first once a card has this many.
 const MAX_ACTIVITY: usize = 100;
@@ -110,6 +114,9 @@ pub struct CheckItem {
     pub text: String,
     #[serde(default)]
     pub done: bool,
+    /// The day this step should be done by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due: Option<NaiveDate>,
 }
 
 /// A time of day on a due date, in local time.
@@ -194,6 +201,28 @@ pub enum Repeat {
 impl Repeat {
     pub const ALL: [Repeat; 3] = [Repeat::Daily, Repeat::Weekly, Repeat::Monthly];
 
+    /// The next due date `every` days, weeks or months on; with `weekdays`, a
+    /// daily card skips Saturday and Sunday. The second value is the day of
+    /// the month to remember, as in `next_on`.
+    pub fn step(
+        self,
+        date: NaiveDate,
+        meant: Option<u8>,
+        every: u8,
+        weekdays: bool,
+    ) -> (NaiveDate, Option<u8>) {
+        use chrono::{Datelike, Weekday};
+        let weekend = |day: NaiveDate| matches!(day.weekday(), Weekday::Sat | Weekday::Sun);
+        let mut at = (date, meant);
+        for _ in 0..every.max(1) {
+            at = self.next_on(at.0, at.1);
+            while self == Repeat::Daily && weekdays && weekend(at.0) {
+                at = self.next_on(at.0, None);
+            }
+        }
+        at
+    }
+
     /// The next due date, and the day of the month to remember for the one
     /// after. A monthly card due on the 31st comes back on the last day of a
     /// shorter month, then on the 31st again.
@@ -249,6 +278,23 @@ pub struct Comment {
     pub id: u64,
     pub text: String,
     pub at: i64,
+}
+
+/// A stretch of work on a card.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TimeEntry {
+    pub id: u64,
+    /// Unix time the work began.
+    pub at: i64,
+    pub seconds: u32,
+}
+
+fn is_zero(value: &u8) -> bool {
+    *value == 0
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// Something that happened to a card, for its history.
@@ -340,6 +386,34 @@ pub struct Card {
     /// shorter month moves it earlier: the 31st, now on February 28.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat_day: Option<u8>,
+    /// Every how many days, weeks or months it comes back; 0 and 1 both mean
+    /// each one. Kept beside `repeat` so older versions still read the file.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub repeat_every: u8,
+    /// A daily card that leaves out Saturday and Sunday.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub repeat_weekdays: bool,
+    /// 0 for none, then 1 low, 2 medium, 3 high.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub priority: u8,
+    /// Cards, in any project, that have to be done before this one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked_by: Vec<u64>,
+    /// The bigger card this one is a part of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<u64>,
+    /// How long the work should take, in minutes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimate: Option<u32>,
+    /// Time worked on the card, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub time_log: Vec<TimeEntry>,
+    /// Unix time the running timer was started at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timer_since: Option<i64>,
+    /// The checklist shows on the board, ready to tick.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub checklist_open: bool,
     /// Values of the project's custom fields, by field id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<u64, String>,
@@ -374,6 +448,15 @@ impl Card {
             snoozed_until: None,
             repeat: None,
             repeat_day: None,
+            repeat_every: 0,
+            repeat_weekdays: false,
+            priority: 0,
+            blocked_by: Vec::new(),
+            parent: None,
+            estimate: None,
+            time_log: Vec::new(),
+            timer_since: None,
+            checklist_open: false,
             fields: BTreeMap::new(),
         }
     }
@@ -427,7 +510,6 @@ impl Card {
     /// Keeps the start, time, reminder and repeat only where they make
     /// sense: all of them need a due date, and the start can't be after it.
     fn tidy_schedule(&mut self) {
-        self.due_done &= self.due.is_some();
         self.due_time = self
             .due_time
             .filter(|_| self.due.is_some())
@@ -440,13 +522,20 @@ impl Card {
             .filter(|_| self.due.is_some())
             .map(Reminder::clean);
         self.repeat = self.repeat.filter(|_| self.due.is_some());
+        self.repeat_every = match self.repeat {
+            Some(_) if self.repeat_every > 1 => self.repeat_every.min(MAX_REPEAT_EVERY),
+            _ => 0,
+        };
+        self.repeat_weekdays &= self.repeat == Some(Repeat::Daily);
     }
 
     pub fn due_state(&self, today: NaiveDate) -> Option<DueState> {
+        // A card can be done without ever having had a date.
+        if self.due_done {
+            return Some(DueState::Done);
+        }
         let due = self.due?;
-        Some(if self.due_done {
-            DueState::Done
-        } else if due < today {
+        Some(if due < today {
             DueState::Overdue
         } else if (due - today).num_days() <= 1 {
             DueState::Soon
@@ -518,6 +607,12 @@ pub struct Project {
     /// The project's colour in the sidebar; picked from its id until set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<u8>,
+    /// What happens by itself, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<crate::rules::Rule>,
+    /// Table columns that are hidden, by key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub table_hidden: Vec<String>,
 }
 
 impl Project {
@@ -587,6 +682,15 @@ pub struct Board {
     /// Card shapes (title, note, labels, checklist, cover) without attachments.
     #[serde(default)]
     pub card_templates: Vec<CardTemplate>,
+    /// Short lists beside the projects, such as shopping.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lists: Vec<crate::lists::QuickList>,
+    /// Cards picked for today, in the order to do them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub my_day: Vec<u64>,
+    /// The day `my_day` was last tidied on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub my_day_on: Option<NaiveDate>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -636,6 +740,9 @@ impl Board {
             saved_searches: Vec::new(),
             templates: Vec::new(),
             card_templates: Vec::new(),
+            lists: Vec::new(),
+            my_day: Vec::new(),
+            my_day_on: None,
         }
     }
 
@@ -668,6 +775,7 @@ impl Board {
                     .map(|(index, text)| CheckItem {
                         text: (*text).to_owned(),
                         done: index < 2,
+                        due: None,
                     })
                     .collect();
             }
@@ -711,6 +819,8 @@ impl Board {
                 archived: Vec::new(),
                 fields: Vec::new(),
                 color: None,
+                rules: Vec::new(),
+                table_hidden: Vec::new(),
             },
         );
         self.project_order.push(id);
@@ -762,6 +872,8 @@ impl Board {
             archived: Vec::new(),
             fields: Vec::new(),
             color: None,
+            rules: Vec::new(),
+            table_hidden: Vec::new(),
         };
         let mut column_ids = Vec::new();
         for (title, cards) in lists {
@@ -1077,6 +1189,7 @@ impl Board {
             .map(|text| CheckItem {
                 text: trim_chars(text.trim(), MAX_CHECK_TEXT),
                 done: false,
+                due: None,
             })
             .filter(|item| !item.text.is_empty())
             .take(MAX_CHECK_ITEMS)
@@ -1260,6 +1373,14 @@ impl Board {
         next.checklist = clean_checklist(&draft.checklist);
         next.remind = draft.remind;
         next.repeat = draft.repeat;
+        next.repeat_every = draft.repeat_every;
+        next.repeat_weekdays = draft.repeat_weekdays;
+        next.priority = draft.priority.min(MAX_PRIORITY);
+        next.estimate = draft
+            .estimate
+            .filter(|minutes| *minutes > 0)
+            .map(|minutes| minutes.min(MAX_ESTIMATE));
+        next.checklist_open = draft.checklist_open;
         next.fields = fields;
         next.tidy_schedule();
         if next.due != card.due || next.remind != card.remind {
@@ -1280,9 +1401,10 @@ impl Board {
         // A repeating card hands its repeat on to the next one, so ticking
         // it off and on again doesn't make more copies.
         let follow_up = if completed {
+            let (every, weekdays) = (next.repeat_every, next.repeat_weekdays);
             next.repeat.take().zip(next.due).map(|(repeat, due)| {
                 let mut copy = next.clone();
-                let (next_due, repeat_day) = repeat.next_on(due, next.repeat_day);
+                let (next_due, repeat_day) = repeat.step(due, next.repeat_day, every, weekdays);
                 copy.due = Some(next_due);
                 copy.repeat_day = repeat_day;
                 // The start moves along with the due date.
@@ -1291,6 +1413,9 @@ impl Board {
                 copy.repeat = Some(repeat);
                 copy.reminded = None;
                 copy.snoozed_until = None;
+                copy.blocked_by.clear();
+                copy.time_log.clear();
+                copy.timer_since = None;
                 copy.activity.clear();
                 copy.comments.clear();
                 copy.attachments.clear();
@@ -1298,6 +1423,7 @@ impl Board {
                 copy.archived_from = None;
                 for item in &mut copy.checklist {
                     item.done = false;
+                    item.due = item.due.map(|day| day + (next_due - due));
                 }
                 copy.note = untick_tasks(&copy.note);
                 copy
@@ -1406,6 +1532,8 @@ impl Board {
         copy.attachments.clear();
         copy.cover_image = None;
         copy.comments.clear();
+        copy.time_log.clear();
+        copy.timer_since = None;
         copy.activity.clear();
         let project = self.projects.get_mut(&project_id)?;
         let column = project.columns.get_mut(&column_id)?;
@@ -2036,7 +2164,7 @@ impl Board {
         self.projects.get(&project_id)?.cards.get(&card_id)
     }
 
-    fn card_mut(&mut self, project_id: u64, card_id: u64) -> Option<&mut Card> {
+    pub(crate) fn card_mut(&mut self, project_id: u64, card_id: u64) -> Option<&mut Card> {
         self.projects.get_mut(&project_id)?.cards.get_mut(&card_id)
     }
 
@@ -2069,7 +2197,7 @@ impl Board {
             .sum()
     }
 
-    fn alloc(&mut self) -> u64 {
+    pub(crate) fn alloc(&mut self) -> u64 {
         let mut id = self.next_id;
         if SPREAD_IDS.with(std::cell::Cell::get) {
             // Two computers sharing a synced board would otherwise both hand
@@ -2143,6 +2271,9 @@ pub fn normalize(mut board: Board) -> Board {
             for comment in &card.comments {
                 max_id = max_id.max(comment.id);
             }
+            for entry in &card.time_log {
+                max_id = max_id.max(entry.id);
+            }
             card.id = *id;
             used.contains(id)
         });
@@ -2168,6 +2299,13 @@ pub fn normalize(mut board: Board) -> Board {
             field.name = trim_chars(&field.name, MAX_FIELD_NAME);
             field.options = parse_options(&field.options.join(","));
         }
+        let mut rules = std::mem::take(&mut project.rules);
+        rules.truncate(crate::rules::MAX_RULES);
+        rules.retain(|rule| rule.is_whole(project));
+        for rule in &rules {
+            max_id = max_id.max(rule.id);
+        }
+        project.rules = rules;
         let fields = project.fields.clone();
         for card in project.cards.values_mut() {
             // Dates no calendar here can show; adding days to them overflows.
@@ -2175,6 +2313,11 @@ pub fn normalize(mut board: Board) -> Board {
             card.due = card.due.filter(shown);
             card.start = card.start.filter(shown);
             card.fields = clean_fields(&card.fields, &fields);
+            card.priority = card.priority.min(MAX_PRIORITY);
+            card.estimate = card.estimate.filter(|m| (1..=MAX_ESTIMATE).contains(m));
+            for item in &mut card.checklist {
+                item.due = item.due.filter(shown);
+            }
             let mut seen = std::collections::BTreeSet::new();
             card.labels
                 .retain(|id| label_ids.contains(id) && seen.insert(*id));
@@ -2203,6 +2346,8 @@ pub fn normalize(mut board: Board) -> Board {
     {
         board.active_project_id = board.project_order.first().copied();
     }
+    max_id = max_id.max(crate::lists::tidy(&mut board.lists));
+    crate::links::tidy(&mut board);
     if board.next_id <= max_id {
         board.next_id = max_id + 1;
     }
@@ -2285,7 +2430,7 @@ pub fn is_safe_attachment_path(file: &str) -> bool {
             .all(|part| matches!(part, std::path::Component::Normal(_)))
 }
 
-fn now_unix() -> i64 {
+pub(crate) fn now_unix() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_secs() as i64)
@@ -2300,13 +2445,14 @@ fn clean_checklist(items: &[CheckItem]) -> Vec<CheckItem> {
             (!text.is_empty()).then_some(CheckItem {
                 text,
                 done: item.done,
+                due: item.due,
             })
         })
         .take(MAX_CHECK_ITEMS)
         .collect()
 }
 
-fn clean_title(value: &str, fallback: &str) -> String {
+pub(crate) fn clean_title(value: &str, fallback: &str) -> String {
     let trimmed = trim_chars(value.trim(), MAX_TITLE);
     if trimmed.is_empty() {
         fallback.to_owned()
@@ -2315,7 +2461,7 @@ fn clean_title(value: &str, fallback: &str) -> String {
     }
 }
 
-fn trim_chars(value: &str, max: usize) -> String {
+pub(crate) fn trim_chars(value: &str, max: usize) -> String {
     value.chars().take(max).collect()
 }
 
@@ -2518,10 +2664,12 @@ mod tests {
             CheckItem {
                 text: "  milk ".to_owned(),
                 done: true,
+                due: None,
             },
             CheckItem {
                 text: " ".to_owned(),
                 done: false,
+                due: None,
             },
         ];
         assert!(board.save_card(id, &draft));
@@ -2529,7 +2677,7 @@ mod tests {
         assert_eq!(card.title, "One");
         assert_eq!(card.labels, vec![2]);
         assert_eq!(card.cover, None);
-        assert!(!card.due_done, "no date, so nothing to complete");
+        assert!(card.due_done, "a card without a date can be done");
         assert_eq!(card.checklist.len(), 1);
         assert_eq!(card.checklist[0].text, "milk");
         assert_eq!(card.progress(), Some((1, 1)));
@@ -2834,6 +2982,7 @@ mod tests {
         draft.checklist = vec![CheckItem {
             text: "Ferns".into(),
             done: true,
+            due: None,
         }];
         draft.note = "Plants\n- [x] ferns\n  - [X] cactus\n- [ ] palm".into();
         assert!(board.save_card(id, &draft));
@@ -2949,6 +3098,7 @@ mod tests {
             .map(|n| CheckItem {
                 text: format!("item {n}"),
                 done: n == 52,
+                due: None,
             })
             .collect();
         let id = board.import_project("P", Vec::new(), vec![("L".into(), vec![card])], Vec::new());
@@ -2992,10 +3142,12 @@ mod tests {
             CheckItem {
                 text: "Find bill".into(),
                 done: true,
+                due: None,
             },
             CheckItem {
                 text: "Pay".into(),
                 done: false,
+                due: None,
             },
         ];
         board.save_card(id, &draft);
@@ -3178,6 +3330,7 @@ mod tests {
         card.checklist = vec![CheckItem {
             text: "k".repeat(MAX_CHECK_TEXT + 3),
             done: false,
+            due: None,
         }];
         let id = board.import_project("P", labels, vec![("A".into(), vec![card])], Vec::new());
         let card = board.projects[&id].cards.values().next().unwrap();
@@ -3232,5 +3385,20 @@ mod tests {
         let long = "word ".repeat(40);
         let card = board.add_card(id, todo, &long, "", 0).unwrap();
         assert_eq!(board.card(id, card).unwrap().note, long.trim());
+    }
+
+    #[test]
+    fn repeats_every_few_weeks_and_on_weekdays() {
+        let day = |d| NaiveDate::from_ymd_opt(2027, 1, d).unwrap();
+        // January 1, 2027 is a Friday.
+        assert_eq!(Repeat::Weekly.step(day(1), None, 2, false).0, day(15));
+        assert_eq!(Repeat::Daily.step(day(1), None, 0, true).0, day(4));
+        assert_eq!(Repeat::Daily.step(day(1), None, 2, true).0, day(5));
+        let quarter = Repeat::Monthly.step(day(31), None, 3, false);
+        assert_eq!(quarter.0, NaiveDate::from_ymd_opt(2027, 4, 30).unwrap());
+        assert_eq!(
+            Repeat::Monthly.step(quarter.0, quarter.1, 1, false).0,
+            NaiveDate::from_ymd_opt(2027, 5, 31).unwrap()
+        );
     }
 }
