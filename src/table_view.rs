@@ -439,6 +439,7 @@ impl LevhaApp {
                         // Where the titles are, to draw them again at the
                         // left edge once the table is scrolled sideways.
                         let mut titles: Vec<(egui::Rect, egui::Rect, Option<&Row>)> = Vec::new();
+                        let mut head = None;
                         let mut shape: Vec<String> =
                             cols.iter().map(|col| col.key(&fields)).collect();
                         shape.push(project_id.to_string());
@@ -455,7 +456,10 @@ impl LevhaApp {
                         }
                         table
                             .header(32.0, |mut row| {
-                                row.col(|ui| header(ui, SortKey::Title, t().card, &mut sort));
+                                row.col(|ui| {
+                                    head = Some((ui.max_rect(), ui.clip_rect()));
+                                    header(ui, SortKey::Title, t().card, &mut sort);
+                                });
                                 for col in &cols {
                                     let name = col.name(&fields);
                                     row.col(|ui| match col.sort() {
@@ -492,130 +496,95 @@ impl LevhaApp {
                                     let id = row_data.id;
                                     let mut ask = |what: CellAsk| asked = Some((id, what));
                                     body.row(34.0, |mut row| {
-                                        // A cell that opens something of its
-                                        // own sits over the row, so it has the
-                                        // card's menu too.
-                                        let mut cells: Vec<egui::Response> = Vec::new();
-                                        row.col(|ui| {
+                                        // The table lays its own click area over
+                                        // each cell, so what a cell opens hangs on
+                                        // that and not on anything drawn inside.
+                                        let mut taken = false;
+                                        let mut pencil = false;
+                                        let (_, cell) = row.col(|ui| {
                                             titles.push((
                                                 ui.max_rect(),
                                                 ui.clip_rect(),
                                                 Some(row_data),
                                             ));
                                             ui.add_space(if grouped { 10.0 } else { 0.0 });
-                                            let typing = editing.as_mut().filter(|edit| {
-                                                edit.card == id && edit.field.is_none()
-                                            });
-                                            if let Some(edit) = typing {
-                                                if let Some(keep) = cell_typing(ui, edit) {
-                                                    ask(CellAsk::EndEdit(keep));
-                                                }
-                                            } else if title_cell(ui, row_data, p) {
-                                                ask(CellAsk::Edit(CellEdit {
-                                                    card: id,
-                                                    field: None,
-                                                    text: row_data.title.clone(),
-                                                    focus: true,
-                                                }));
-                                            }
+                                            pencil = title_cell(ui, row_data, p);
                                         });
+                                        if pencil {
+                                            taken = true;
+                                            ask(CellAsk::Edit(CellEdit {
+                                                card: id,
+                                                field: None,
+                                                text: row_data.title.clone(),
+                                                focus: true,
+                                            }));
+                                        }
+                                        let typing = editing
+                                            .as_mut()
+                                            .filter(|edit| edit.card == id && edit.field.is_none());
+                                        if let Some(edit) = typing
+                                            && let Some(keep) = cell_typing(&cell, edit, p)
+                                        {
+                                            ask(CellAsk::EndEdit(keep));
+                                        }
                                         for col in &cols {
-                                            row.col(|ui| match col {
+                                            let (_, cell) = row.col(|ui| {
+                                                draw_cell(ui, *col, row_data, today, p);
+                                            });
+                                            taken |= cell.clicked()
+                                                && !matches!(col, Col::Checklist | Col::Created);
+                                            match col {
                                                 Col::List => {
-                                                    let cell = cell_button(ui, id, "list", p);
-                                                    muted(ui, &row_data.list, p);
+                                                    let lists = project
+                                                        .column_order
+                                                        .iter()
+                                                        .map(|id| &project.columns[id]);
                                                     egui::Popup::menu(&cell).show(|ui| {
                                                         ui.set_min_width(170.0);
-                                                        for id in &project.column_order {
-                                                            let title = &project.columns[id].title;
-                                                            let here = *title == row_data.list;
-                                                            let button = egui::Button::new(title)
-                                                                .selected(here);
+                                                        for list in lists {
+                                                            let here = list.card_ids.contains(&id);
+                                                            let button =
+                                                                egui::Button::new(&list.title)
+                                                                    .selected(here);
                                                             if ui.add(button).clicked() {
                                                                 ask(CellAsk::Card(
-                                                                    CardCommand::MoveTo(*id),
+                                                                    CardCommand::MoveTo(list.id),
                                                                 ));
                                                                 ui.close();
                                                             }
                                                         }
                                                     });
-                                                    cells.push(cell);
                                                 }
                                                 Col::Labels => {
-                                                    let cell = cell_button(ui, id, "labels", p);
-                                                    label_cell(ui, &row_data.labels, p);
                                                     let worn = &project.cards[&id].labels;
-                                                    egui::Popup::from_toggle_button_response(&cell)
-                                                        .close_behavior(
-                                                            egui::PopupCloseBehavior::CloseOnClickOutside,
-                                                        )
-                                                        .show(|ui| {
-                                                            ui.set_width(200.0);
-                                                            egui::ScrollArea::vertical()
-                                                                .max_height(280.0)
-                                                                .show(ui, |ui| {
-                                                                    for label in labels {
-                                                                        let on = worn
-                                                                            .contains(&label.id);
-                                                                        if label_row(
-                                                                            ui,
-                                                                            label,
-                                                                            Some(on),
-                                                                            p,
-                                                                        )
-                                                                        .clicked()
-                                                                        {
-                                                                            ask(CellAsk::Card(
-                                                                                CardCommand::ToggleLabel(
-                                                                                    label.id,
-                                                                                ),
-                                                                            ));
-                                                                        }
-                                                                    }
-                                                                });
-                                                        });
-                                                    cells.push(cell);
+                                                    if let Some(label) =
+                                                        label_popup(&cell, labels, worn, p)
+                                                    {
+                                                        ask(CellAsk::Card(
+                                                            CardCommand::ToggleLabel(label),
+                                                        ));
+                                                    }
                                                 }
                                                 Col::Due => {
-                                                    let cell = cell_button(ui, id, "due", p);
-                                                    due_cell(ui, row_data, p);
                                                     if let Some(due) =
                                                         due_popup(&cell, row_data.due, today, p)
                                                     {
                                                         ask(CellAsk::Card(CardCommand::Due(due)));
                                                     }
-                                                    cells.push(cell);
                                                 }
                                                 Col::Priority => {
-                                                    let cell = cell_button(ui, id, "priority", p);
-                                                    let now = row_data.priority;
-                                                    if now > 0 {
-                                                        let color =
-                                                            crate::card_links::priority_color(
-                                                                now, p,
-                                                            );
-                                                        ui.spacing_mut().item_spacing.x = 5.0;
-                                                        ui.label(icon(icons::FLAG, 12.0, color));
-                                                        let name =
-                                                            t().priority_names[usize::from(now)];
-                                                        muted(ui, name, p);
-                                                    } else {
-                                                        nothing(ui, p);
-                                                    }
-                                                    egui::Popup::menu(&cell).show(|ui| {
-                                                        if let Some(to) =
+                                                    let now = Some(row_data.priority);
+                                                    let chosen =
+                                                        egui::Popup::menu(&cell).show(|ui| {
                                                             crate::card_links::priority_rows(
-                                                                ui,
-                                                                Some(now),
-                                                                p,
+                                                                ui, now, p,
                                                             )
-                                                        {
-                                                            ask(CellAsk::Card(
-                                                                CardCommand::Priority(to),
-                                                            ));
-                                                        }
-                                                    });
-                                                    cells.push(cell);
+                                                        });
+                                                    if let Some(to) = chosen.and_then(|c| c.inner) {
+                                                        ask(CellAsk::Card(CardCommand::Priority(
+                                                            to,
+                                                        )));
+                                                    }
                                                 }
                                                 Col::Field(index) => {
                                                     let field = &fields[*index];
@@ -625,24 +594,12 @@ impl LevhaApp {
                                                             && edit.field == Some(field.id)
                                                     });
                                                     if let Some(edit) = typing {
-                                                        if let Some(keep) = cell_typing(ui, edit) {
+                                                        if let Some(keep) =
+                                                            cell_typing(&cell, edit, p)
+                                                        {
                                                             ask(CellAsk::EndEdit(keep));
                                                         }
-                                                        return;
-                                                    }
-                                                    let cell = cell_button(ui, id, &field.name, p);
-                                                    if value.is_empty() {
-                                                        nothing(ui, p);
-                                                    } else {
-                                                        let text =
-                                                            RichText::new(value).size(12.5);
-                                                        ui.add(
-                                                            egui::Label::new(text.color(p.ink))
-                                                                .selectable(false)
-                                                                .truncate(),
-                                                        );
-                                                    }
-                                                    if field.kind == FieldKind::Choice {
+                                                    } else if field.kind == FieldKind::Choice {
                                                         if let Some(choice) =
                                                             choice_menu(&cell, field, value)
                                                         {
@@ -656,41 +613,46 @@ impl LevhaApp {
                                                             focus: true,
                                                         }));
                                                     }
-                                                    cells.push(cell);
                                                 }
-                                                Col::Checklist => {
-                                                    progress_cell(ui, row_data.progress, p);
-                                                }
-                                                Col::Created if row_data.created > 0 => {
-                                                    let day =
-                                                        crate::model::date_of(row_data.created);
-                                                    muted(ui, &format_day(day, today), p);
-                                                }
-                                                Col::Created => nothing(ui, p),
-                                            });
+                                                Col::Checklist | Col::Created => {}
+                                            }
                                         }
                                         let response = row.response();
                                         if response.hovered() {
                                             ui_cursor(&response);
                                         }
-                                        if response.clicked()
-                                            && cells.iter().all(|cell| !cell.clicked())
-                                        {
+                                        if response.clicked() && !taken {
                                             ask(CellAsk::Card(CardCommand::Open));
                                         }
-                                        cells.push(response);
-                                        for response in cells {
-                                            response.context_menu(|ui| {
-                                                if let Some(command) =
-                                                    card_menu(ui, &self.board, id, today, p)
-                                                {
-                                                    ask(CellAsk::Card(command));
-                                                }
-                                            });
-                                        }
+                                        response.context_menu(|ui| {
+                                            if let Some(command) =
+                                                card_menu(ui, &self.board, id, today, p)
+                                            {
+                                                ask(CellAsk::Card(command));
+                                            }
+                                        });
                                     });
                                 }
                             });
+                        if let Some((cell, clip)) = head
+                            .filter(|(cell, _): &(egui::Rect, _)| cell.left() < view.left() - 1.0)
+                        {
+                            let width = cell.width().min(view.width() * 0.4);
+                            let shown = cell
+                                .with_min_x(view.left())
+                                .with_max_x(view.left() + width)
+                                .expand2(vec2(0.0, 2.0))
+                                .intersect(clip.with_min_x(view.left()).with_max_x(view.right()));
+                            let painter = ui.painter().with_clip_rect(shown);
+                            painter.rect_filled(shown, 0, p.card);
+                            painter.text(
+                                egui::pos2(view.left() + 6.0, cell.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                crate::i18n::upper(t().card),
+                                semibold(11.0),
+                                p.text_secondary,
+                            );
+                        }
                         for (index, (cell, clip, row)) in titles.iter().enumerate() {
                             if cell.left() >= view.left() - 1.0 {
                                 break;
@@ -727,7 +689,8 @@ impl LevhaApp {
                             };
                             ui.painter().rect_filled(shown, 0, ground);
                             let edge = Stroke::new(1.0, p.line_strong);
-                            ui.painter().vline(shown.right(), shown.y_range(), edge);
+                            ui.painter()
+                                .vline(shown.right() - 1.0, shown.y_range(), edge);
                             match row {
                                 Some(row) => {
                                     frozen_title(&mut ui, row, p);
@@ -798,35 +761,87 @@ impl LevhaApp {
 /// The least room the titles get.
 const TITLE_WIDTH: f32 = 260.0;
 
-/// Makes a whole cell a button of its own, over the row.
-fn cell_button(ui: &mut egui::Ui, card: u64, name: &str, p: Palette) -> egui::Response {
-    let cell = ui.max_rect().expand2(vec2(2.0, 0.0));
-    let id = egui::Id::unique(("table-cell", card, name));
-    let response = ui
-        .interact(cell, id, Sense::click())
-        .on_hover_cursor(CursorIcon::PointingHand);
-    if response.hovered() {
+/// An outline that shows a cell can be changed where it stands.
+fn cell_outline(ui: &mut egui::Ui, p: Palette) {
+    let cell = ui.max_rect().expand2(vec2(2.0, -3.0));
+    if ui.rect_contains_pointer(ui.max_rect()) {
         let line = Stroke::new(1.0, p.line_strong);
-        ui.painter().rect_stroke(
-            cell.shrink2(vec2(0.0, 3.0)),
-            5,
-            line,
-            egui::StrokeKind::Inside,
-        );
+        ui.painter()
+            .rect_stroke(cell, 5, line, egui::StrokeKind::Inside);
     }
     ui.add_space(4.0);
-    response
 }
 
-/// The box a title or a field is typed in. `Some(true)` once it is done,
-/// `Some(false)` when Escape takes it back.
-fn cell_typing(ui: &mut egui::Ui, edit: &mut CellEdit) -> Option<bool> {
-    let field = ui.add(
-        egui::TextEdit::singleline(&mut edit.text)
-            .id_salt(("table-edit", edit.card, edit.field))
-            .desired_width(f32::INFINITY)
-            .margin(Margin::symmetric(6, 4)),
-    );
+fn draw_cell(ui: &mut egui::Ui, col: Col, row: &Row, today: NaiveDate, p: Palette) {
+    if !matches!(col, Col::Checklist | Col::Created) {
+        cell_outline(ui, p);
+    }
+    match col {
+        Col::List => muted(ui, &row.list, p),
+        Col::Labels => label_cell(ui, &row.labels, p),
+        Col::Due => due_cell(ui, row, p),
+        Col::Priority if row.priority > 0 => {
+            let color = crate::card_links::priority_color(row.priority, p);
+            ui.spacing_mut().item_spacing.x = 5.0;
+            ui.label(icon(icons::FLAG, 12.0, color));
+            muted(ui, t().priority_names[usize::from(row.priority)], p);
+        }
+        Col::Field(index) if !row.fields[index].0.is_empty() => {
+            let text = RichText::new(&row.fields[index].0).size(12.5).color(p.ink);
+            ui.add(egui::Label::new(text).selectable(false).truncate());
+        }
+        Col::Checklist => progress_cell(ui, row.progress, p),
+        Col::Created if row.created > 0 => {
+            let day = crate::model::date_of(row.created);
+            muted(ui, &format_day(day, today), p);
+        }
+        _ => nothing(ui, p),
+    }
+}
+
+fn label_popup(
+    cell: &egui::Response,
+    labels: &[crate::model::Label],
+    worn: &[u64],
+    p: Palette,
+) -> Option<u64> {
+    let mut chosen = None;
+    egui::Popup::from_toggle_button_response(cell)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.set_width(200.0);
+            egui::ScrollArea::vertical()
+                .max_height(280.0)
+                .show(ui, |ui| {
+                    for label in labels {
+                        let on = worn.contains(&label.id);
+                        if label_row(ui, label, Some(on), p).clicked() {
+                            chosen = Some(label.id);
+                        }
+                    }
+                });
+        });
+    chosen
+}
+
+/// The box a title or a field is typed in, over its cell. `Some(true)` once
+/// it is done, `Some(false)` when Escape takes it back.
+fn cell_typing(cell: &egui::Response, edit: &mut CellEdit, p: Palette) -> Option<bool> {
+    let place = cell.rect.shrink2(vec2(0.0, 2.0));
+    let field = egui::Area::new(egui::Id::unique("table-edit"))
+        .order(egui::Order::Middle)
+        .fixed_pos(place.min)
+        .constrain(false)
+        .show(&cell.ctx, |ui| {
+            ui.visuals_mut().extreme_bg_color = p.field;
+            ui.add(
+                egui::TextEdit::singleline(&mut edit.text)
+                    .id_salt(("table-edit", edit.card, edit.field))
+                    .desired_width(place.width().clamp(120.0, 420.0) - 12.0)
+                    .margin(Margin::symmetric(6, 6)),
+            )
+        })
+        .inner;
     if std::mem::take(&mut edit.focus) {
         field.request_focus();
         return None;
@@ -834,7 +849,8 @@ fn cell_typing(ui: &mut egui::Ui, edit: &mut CellEdit) -> Option<bool> {
     if field.has_focus() {
         return None;
     }
-    Some(!ui.input(|input| input.key_pressed(egui::Key::Escape)))
+    let escape = cell.ctx.input(|input| input.key_pressed(egui::Key::Escape));
+    Some(!escape)
 }
 
 fn choice_menu(cell: &egui::Response, field: &Field, value: &str) -> Option<Option<String>> {
@@ -945,14 +961,12 @@ fn due_cell(ui: &mut egui::Ui, row: &Row, p: Palette) {
 /// The title, cut short where it has to be, and the counts after it. True
 /// when its pencil was clicked, which shows under the pointer.
 fn title_cell(ui: &mut egui::Ui, row: &Row, p: Palette) -> bool {
-    let mut edit = false;
+    let mut pencil = false;
     let hovered = ui.rect_contains_pointer(ui.max_rect());
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         if hovered {
-            edit = crate::widgets::small_icon(ui, icons::PENCIL, p)
-                .on_hover_text(t().edit_title)
-                .clicked();
+            pencil = crate::widgets::small_icon(ui, icons::PENCIL, p).clicked();
         }
         for (glyph, count) in [
             (icons::COMMENT, row.comments),
@@ -973,7 +987,7 @@ fn title_cell(ui: &mut egui::Ui, row: &Row, p: Palette) -> bool {
             ui.add(egui::Label::new(title).selectable(false).truncate());
         });
     });
-    edit
+    pencil
 }
 
 /// The title alone, for the copy that stays in sight.
