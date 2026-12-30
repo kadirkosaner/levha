@@ -96,7 +96,7 @@ pub(crate) fn link_popup(
         }
         ui.add_space(4.0);
         let words = fold(ed.links.query.trim());
-        let mut found = candidates(cx.board, ed.id, &words);
+        let mut found = candidates(cx.board, ed.id, ed.links.kind, &words);
         found.truncate(FOUND);
         if found.is_empty() {
             caption(ui, t().no_cards_found, p);
@@ -122,9 +122,16 @@ pub(crate) fn link_popup(
     }
 }
 
-/// Cards on the board whose title has `words`; this project's come first.
-fn candidates(board: &Board, own: u64, words: &str) -> Vec<(u64, u64)> {
+/// Cards on the board whose title has `words`, without those already linked
+/// this way; this project's come first.
+fn candidates(board: &Board, own: u64, kind: u8, words: &str) -> Vec<(u64, u64)> {
     let home = board.find_card(own).map(|(project, _)| project);
+    let mine = home.and_then(|id| board.projects[&id].cards.get(&own));
+    let linked = |card: &crate::model::Card| match kind {
+        0 => mine.is_some_and(|mine| mine.blocked_by.contains(&card.id)),
+        1 => mine.is_some_and(|mine| mine.parent == Some(card.id)),
+        _ => card.parent == Some(own),
+    };
     let mut projects: Vec<u64> = board.project_order.clone();
     projects.sort_by_key(|id| Some(*id) != home);
     projects
@@ -137,7 +144,7 @@ fn candidates(board: &Board, own: u64, words: &str) -> Vec<(u64, u64)> {
                 .filter_map(|id| project.columns.get(id))
                 .flat_map(|column| &column.card_ids)
                 .filter_map(|id| project.cards.get(id))
-                .filter(|card| card.id != own && fold(&card.title).contains(words))
+                .filter(|card| card.id != own && !linked(card) && fold(&card.title).contains(words))
                 .map(|card| (project.id, card.id))
         })
         .take(FOUND + 1)

@@ -4,6 +4,29 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [3.0.0] - 2026-12-30
+
+The biggest update so far. **If you sync between computers, update all of them together:** an older version drops the new data (links, times, rules, quick lists) when it saves.
+
+### Added
+- **Timeline**: a new tab with cards as bars over days, weeks or months. Drag a bar to move it, or its end to change how long it takes.
+- **Linked cards**: a card can wait for another or be part of a bigger one, also across projects. Waiting cards show a lock, bigger cards count their finished parts, and the timeline draws arrows.
+- **Rules**: a project can move, label, date, complete or archive cards by itself. In Project settings, with ready-made ones to start from.
+- **Time tracking**: a timer and an estimate on every card, and totals by week, project and card in Summary.
+- **My day** in Today: pick cards with the star and drag them into order.
+- **Quick lists**: short lists to tick off, such as shopping, in the sidebar.
+- **Checklists on the board**: click a card's checklist count to open it and tick items there. Items can have dates, be dragged into order and be turned into cards.
+- **Smart titles**: `Pay the bill tomorrow 15:00 #urgent` sets the date, time and label, on the board and in quick add.
+- **Priority** on cards: low, medium, high.
+- **Print or save as PDF**, for a project or one card.
+- Drag lists by their header, and sort the cards of a list.
+- Move a card to another project from its menu.
+- Repeat every few days, weeks or months, or on weekdays only.
+
+### Changed
+- **Table**: change labels, dates, priority, fields and titles right in the cell, hide columns, and keep the card names in sight while scrolling sideways.
+- The spreadsheet export has priority, estimate and time worked.
+
 ## [2.2.4] - 2026-12-30
 
 This version comes out of a full check of the code. Updating is recommended, above all if you keep Levha in a synced folder.

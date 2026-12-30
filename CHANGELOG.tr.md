@@ -4,6 +4,29 @@
 
 Levha'daki önemli değişiklikler. Türkçe notlar 2.2.0 ile başlar; önceki sürümler [İngilizce listede](CHANGELOG.md).
 
+## [3.0.0] - 2026-12-30
+
+Şimdiye kadarki en büyük güncelleme. **Bilgisayarlar arasında eşitleme yapıyorsanız hepsini birlikte güncelleyin:** eski sürüm, yeni bilgileri (bağlantılar, süreler, kurallar, kısa listeler) kaydederken siler.
+
+### Eklendi
+- **Zaman çizelgesi**: kartları günler, haftalar ya da aylar üzerinde çubuk olarak gösteren yeni sekme. Taşımak için çubuğu, süreyi değiştirmek için ucunu sürükleyin.
+- **Bağlı kartlar**: bir kart başka bir kartı bekleyebilir ya da daha büyük bir kartın parçası olabilir; farklı projelerde de olsa. Bekleyen kartta kilit görünür, büyük kart biten parçalarını sayar, zaman çizelgesi okları çizer.
+- **Kurallar**: proje kartları kendiliğinden taşır, etiketler, tarihler, tamamlar ya da arşivler. Proje ayarlarında, hazır kurallarla birlikte.
+- **Süre takibi**: her kartta sayaç ve tahmini süre; Özet'te haftaya, projeye ve karta göre toplamlar.
+- Bugün'de **Günüm**: kartları yıldızla seçin, sürükleyerek sıralayın.
+- **Kısa listeler**: alışveriş gibi, işaretleyip geçeceğiniz listeler; kenar çubuğunda.
+- **Tahtada kontrol listesi**: karttaki sayıya tıklayınca liste açılır, maddeler orada işaretlenir. Maddelere tarih verilebilir, sıraları değiştirilebilir, karta dönüştürülebilirler.
+- **Akıllı başlık**: `Fatura öde yarın 15:00 #acil` yazınca tarih, saat ve etiket kendiliğinden eklenir; tahtada ve hızlı eklemede.
+- Kartlarda **öncelik**: düşük, orta, yüksek.
+- Bir projeyi ya da tek kartı **yazdırma veya PDF olarak kaydetme**.
+- Listeleri başlığından sürükleme ve listedeki kartları sıralama.
+- Kartı menüsünden başka bir projeye taşıma.
+- Birkaç günde, haftada ya da ayda bir veya yalnızca hafta içi tekrar.
+
+### Değişti
+- **Tablo**: etiket, tarih, öncelik, alan ve başlık doğrudan hücrede değiştirilir; sütunlar gizlenebilir; yana kaydırınca kart adları görünür kalır.
+- Hesap tablosu çıktısında öncelik, tahmini süre ve çalışılan süre de var.
+
 ## [2.2.4] - 2026-12-30
 
 Bu sürüm, kodun baştan sona incelenmesiyle hazırlandı. Güncellemeniz önerilir, özellikle de Levha'yı eşitlenen bir klasörde tutuyorsanız.
