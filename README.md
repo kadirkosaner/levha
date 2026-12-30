@@ -317,12 +317,7 @@ Levha is written in Rust with [egui](https://github.com/emilk/egui).
 
 ## Code signing policy
 
-Releases up to now are not signed. Signed releases will use: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- Committers and reviewers: [kadirkosaner](https://github.com/kadirkosaner)
-- Approvers: [kadirkosaner](https://github.com/kadirkosaner)
-
-Only `Levha.exe` built from this repository by the [Release workflow](.github/workflows/release.yml) is signed, and every request is approved by hand. How it is set up: [docs/SIGNING.md](docs/SIGNING.md).
+Releases are not signed yet, and there is no certificate at the moment. To be sure a download is the real one, get it only from the [Releases page](https://github.com/kadirkosaner/levha/releases/latest) and compare its [checksum](#getting-started). Every release is built from this repository by the [Release workflow](.github/workflows/release.yml), and only [kadirkosaner](https://github.com/kadirkosaner) publishes one.
 
 ### Privacy
 
