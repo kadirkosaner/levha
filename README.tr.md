@@ -317,12 +317,7 @@ Levha, Rust ile [egui](https://github.com/emilk/egui) kullanılarak yazıldı.
 
 ## Kod imzalama politikası
 
-Şimdiye kadarki sürümler imzalı değil. İmzalı sürümlerde şu kullanılacak: ücretsiz kod imzalama [SignPath.io](https://about.signpath.io) tarafından sağlanır, sertifika [SignPath Foundation](https://signpath.org) tarafından verilir.
-
-- Commit yapanlar ve inceleyenler: [kadirkosaner](https://github.com/kadirkosaner)
-- Onaylayanlar: [kadirkosaner](https://github.com/kadirkosaner)
-
-Yalnızca bu depodan [Release iş akışı](.github/workflows/release.yml) ile derlenen `Levha.exe` imzalanır ve her istek elle onaylanır. Nasıl kurulduğu: [docs/SIGNING.md](docs/SIGNING.md).
+Sürümler henüz imzalı değil ve şu an bir sertifika yok. İndirdiğin dosyanın gerçek olduğundan emin olmak için onu yalnızca [Sürümler sayfasından](https://github.com/kadirkosaner/levha/releases/latest) al ve yukarıda anlatıldığı gibi sağlama toplamını karşılaştır. Her sürüm bu depodan [Release iş akışı](.github/workflows/release.yml) ile derlenir ve yalnızca [kadirkosaner](https://github.com/kadirkosaner) tarafından yayımlanır.
 
 ### Gizlilik
 
