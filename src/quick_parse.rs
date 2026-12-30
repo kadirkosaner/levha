@@ -9,7 +9,7 @@
 use chrono::{Datelike, Duration, NaiveDate};
 
 use crate::filter::fold;
-use crate::i18n::t;
+use crate::i18n::{Strings, t};
 use crate::model::{Board, Card, Label, MAX_PRIORITY, TimeOfDay};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -94,11 +94,20 @@ const MONTHS: [[&str; 2]; 12] = [
     ["december", "aralik"],
 ];
 
-fn near_day(word: &str, today: NaiveDate) -> Option<NaiveDate> {
-    let own = |text: &str| plain(text) == word;
-    let days = if ["today", "bugun", "bugune"].contains(&word) || own(t().today) {
+/// Today or tomorrow, which are two words in some languages ("i morgen").
+fn near_day(words: &[&str], today: NaiveDate) -> Option<NaiveDate> {
+    near_day_in(words, t(), today)
+}
+
+fn near_day_in(words: &[&str], strings: &Strings, today: NaiveDate) -> Option<NaiveDate> {
+    let own = |text: &str| {
+        text.split_whitespace()
+            .map(plain)
+            .eq(words.iter().map(|word| (*word).to_owned()))
+    };
+    let days = if matches!(words, ["today" | "bugun" | "bugune"]) || own(strings.today) {
         0
-    } else if ["tomorrow", "yarin", "yarina"].contains(&word) || own(t().tomorrow) {
+    } else if matches!(words, ["tomorrow" | "yarin" | "yarina"]) || own(strings.tomorrow) {
         1
     } else {
         return None;
@@ -137,11 +146,11 @@ fn after(count: &str, unit: &str, today: NaiveDate) -> Option<NaiveDate> {
 
 /// All of `words` as one date.
 fn date(words: &[&str], today: NaiveDate) -> Option<NaiveDate> {
+    if let Some(day) = near_day(words, today) {
+        return Some(day);
+    }
     match words {
         [word] => {
-            if let Some(day) = near_day(word, today) {
-                return Some(day);
-            }
             if *word == "haftaya" {
                 return today.checked_add_signed(Duration::days(7));
             }
@@ -294,12 +303,15 @@ pub fn read(text: &str, labels: &[Label], today: NaiveDate) -> Typed {
         }
         break;
     }
+    let first = [2, 1].into_iter().find_map(|length| {
+        let run = folded.get(from..from + length).filter(|_| to > length)?;
+        near_day(run, today).map(|day| (day, length))
+    });
     if typed.due.is_none()
-        && to > from + 1
-        && let Some(day) = near_day(folded[from], today)
+        && let Some((day, length)) = first
     {
         typed.due = Some(day);
-        from += 1;
+        from += length;
         if typed.time.is_none() {
             for length in [2, 1] {
                 if to > from + length
@@ -368,6 +380,25 @@ mod tests {
     /// Wednesday.
     fn today() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 12, 30).unwrap()
+    }
+
+    /// The example shown in quick add has to work in every language.
+    #[test]
+    fn every_language_reads_its_own_example() {
+        for lang in crate::i18n::Lang::ALL {
+            let strings = lang.strings();
+            let words: Vec<String> = strings
+                .quick_add_smart_hint
+                .split_whitespace()
+                .map(plain)
+                .collect();
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let at = words.iter().position(|word| *word == "15:00").unwrap();
+            let found = [1, 2]
+                .into_iter()
+                .find_map(|length| near_day_in(&words[at - length..at], strings, today()));
+            assert_eq!(found, today().succ_opt(), "{lang:?}");
+        }
     }
 
     fn typed(text: &str) -> (String, Option<String>, Option<String>) {
