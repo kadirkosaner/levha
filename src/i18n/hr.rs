@@ -491,4 +491,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Tu mapu nije moguće koristiti: Levha u nju ne može pisati.",
     sync_changes_in: "Stigle su promjene s drugog računala.",
     sync_copy_merged: "Spojena je proturječna kopija s drugog računala.",
+    limit_reached: "Dosegnuto je ograničenje. Izbrišite nešto da biste dodali novo.",
 };

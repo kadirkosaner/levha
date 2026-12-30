@@ -491,4 +491,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Mappen kan ikke bruges: Levha kunne ikke skrive i den.",
     sync_changes_in: "Ændringer fra en anden computer er hentet.",
     sync_copy_merged: "En modstridende kopi fra en anden computer er flettet ind.",
+    limit_reached: "Grænsen er nået. Slet en for at tilføje en ny.",
 };

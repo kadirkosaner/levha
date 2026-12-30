@@ -492,4 +492,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Te mape ni mogoče uporabiti: Levha vanjo ni mogla pisati.",
     sync_changes_in: "Spremembe z drugega računalnika so prevzete.",
     sync_copy_merged: "Združena je bila sporna kopija z drugega računalnika.",
+    limit_reached: "Omejitev je dosežena. Izbrišite en element, da dodate novega.",
 };

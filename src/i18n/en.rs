@@ -491,4 +491,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "That folder can't be used: Levha couldn't write there.",
     sync_changes_in: "Changes from another computer are in.",
     sync_copy_merged: "A conflicting copy from another computer was merged in.",
+    limit_reached: "The limit is reached. Delete one to add another.",
 };

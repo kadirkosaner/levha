@@ -500,4 +500,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Бұл қалтаны пайдалану мүмкін емес: Levha оған жаза алмады.",
     sync_changes_in: "Басқа компьютердегі өзгерістер келді.",
     sync_copy_merged: "Басқа компьютерден келген қайшы көшірме біріктірілді.",
+    limit_reached: "Шекке жетті. Жаңасын қосу үшін біреуін жойыңыз.",
 };

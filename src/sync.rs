@@ -13,12 +13,13 @@
 //! union: everything in them that's missing here is added, nothing is
 //! taken away.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use serde_json::{Map, Value};
 
-use crate::model::{Board, normalize};
+use crate::model::{Board, Card, Project, normalize};
 
 /// Three-way merge of the board: `base` is the version both sides started
 /// from, `ours` this computer's, `theirs` the one that just arrived.
@@ -32,11 +33,145 @@ pub fn merge_copy(ours: &Board, copy: &Board) -> Board {
     merge_values(&Value::Null, ours, copy)
 }
 
+/// Merges this computer's board into the one already in a sync folder. Boards
+/// that never shared a file both number things from one, so whatever only
+/// happens to have the same number gets a new one here first; otherwise one
+/// of the two would be lost. The second value lists attachment files whose
+/// path changed with their card's number, as (old, new).
+pub fn join(ours: &Board, theirs: &Board) -> (Board, Vec<(String, String)>) {
+    let mut ours = ours.clone();
+    let mut next = ours.next_id.max(theirs.next_id);
+    let mut moved = Vec::new();
+    let shared: Vec<u64> = ours
+        .projects
+        .keys()
+        .copied()
+        .filter(|id| theirs.projects.contains_key(id))
+        .collect();
+    for id in shared {
+        let there = &theirs.projects[&id];
+        let mut project = ours.projects.remove(&id).expect("just listed");
+        let same_card = |card: &Card| {
+            there
+                .cards
+                .get(&card.id)
+                .is_some_and(|other| other.created_at == card.created_at)
+        };
+        let related = project.cards.values().any(same_card)
+            || (project.name == there.name && (project.cards.is_empty() || there.cards.is_empty()));
+        // In a project both boards know, only cards made apart are renumbered.
+        let clashing: Vec<u64> = project
+            .cards
+            .values()
+            .filter(|card| !related || (there.cards.contains_key(&card.id) && !same_card(card)))
+            .map(|card| card.id)
+            .collect();
+        for old in clashing {
+            let new = take_id(&mut next);
+            renumber_card(&mut project, old, new, &mut moved);
+        }
+        let mut key = id;
+        if !related {
+            key = take_id(&mut next);
+            // Its colour comes from its number until one is picked.
+            project.color = Some(project.color_index());
+            project.id = key;
+            for place in ours.project_order.iter_mut().filter(|place| **place == id) {
+                *place = key;
+            }
+            if ours.active_project_id == Some(id) {
+                ours.active_project_id = Some(key);
+            }
+        }
+        ours.projects.insert(key, project);
+    }
+    ours.next_id = next;
+    (merge_copy(&ours, theirs), moved)
+}
+
+fn take_id(next: &mut u64) -> u64 {
+    *next += 1;
+    *next - 1
+}
+
+fn renumber_card(project: &mut Project, old: u64, new: u64, moved: &mut Vec<(String, String)>) {
+    let Some(mut card) = project.cards.remove(&old) else {
+        return;
+    };
+    card.id = new;
+    for attachment in &mut card.attachments {
+        // "12/photo.jpg": the folder is the card's number.
+        if let Some((_, name)) = attachment.file.split_once('/') {
+            let file = format!("{new}/{name}");
+            moved.push((std::mem::replace(&mut attachment.file, file.clone()), file));
+        }
+    }
+    project.cards.insert(new, card);
+    let lists = project.columns.values_mut().map(|list| &mut list.card_ids);
+    for ids in lists.chain([&mut project.archived]) {
+        for id in ids.iter_mut().filter(|id| **id == old) {
+            *id = new;
+        }
+    }
+}
+
+/// What one side changed and the other deleted is kept by the merge, but the
+/// deletion took it out of the lists that show it. Puts it back in them, so
+/// it isn't dropped or left where nobody sees it.
+fn put_back(board: &mut Board, ours: &Board, theirs: &Board) {
+    for id in board.projects.keys() {
+        if !board.project_order.contains(id) {
+            board.project_order.push(*id);
+        }
+    }
+    for (id, project) in &mut board.projects {
+        for column in project.columns.keys() {
+            if !project.column_order.contains(column) {
+                project.column_order.push(*column);
+            }
+        }
+        let shown: BTreeSet<u64> = project
+            .columns
+            .values()
+            .flat_map(|column| &column.card_ids)
+            .chain(&project.archived)
+            .copied()
+            .collect();
+        let lost: Vec<u64> = project
+            .cards
+            .keys()
+            .copied()
+            .filter(|card| !shown.contains(card))
+            .collect();
+        for card in lost {
+            let sides = [theirs, ours].map(|side| side.projects.get(id));
+            if sides
+                .iter()
+                .flatten()
+                .any(|side| side.archived.contains(&card))
+            {
+                project.archived.push(card);
+                continue;
+            }
+            let column = sides
+                .iter()
+                .flatten()
+                .find_map(|side| side.column_of(card))
+                .filter(|column| project.columns.contains_key(column))
+                .or_else(|| project.column_order.first().copied());
+            if let Some(column) = column.and_then(|id| project.columns.get_mut(&id)) {
+                column.card_ids.push(card);
+            }
+        }
+    }
+}
+
 fn merge_values(base: &Value, ours: &Board, theirs: &Board) -> Board {
     let merged = merge_value(base, &to_value(ours), &to_value(theirs));
     let Ok(mut board) = serde_json::from_value::<Board>(merged) else {
         return ours.clone();
     };
+    put_back(&mut board, ours, theirs);
     // Which project is open is this computer's business.
     board.active_project_id = ours
         .active_project_id
@@ -178,10 +313,24 @@ pub fn conflict_copies(path: &Path) -> Vec<PathBuf> {
                 && name != own
                 && name.to_lowercase().starts_with("levha")
                 && name.to_lowercase().ends_with(".json")
+                && !is_own_copy(name)
         })
         .collect();
     copies.sort();
     copies
+}
+
+/// Files Levha itself names like that: an export the person saved here
+/// ("levha-2026-11-26.json", also with " (1)" added) or an unreadable file set
+/// aside. They aren't another computer's version of the board.
+fn is_own_copy(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("levha-") else {
+        return false;
+    };
+    rest.starts_with("corrupt-")
+        || rest
+            .get(..10)
+            .is_some_and(|date| date.parse::<chrono::NaiveDate>().is_ok())
 }
 
 #[cfg(test)]
@@ -287,6 +436,99 @@ mod tests {
     }
 
     #[test]
+    fn a_card_added_to_a_list_deleted_here_is_kept() {
+        let (mut base, project, _, doing) = board();
+        base.add_card(project, doing, "Old", "", 0).unwrap();
+        let mut ours = base.clone();
+        assert!(ours.delete_column(project, doing));
+        let mut theirs = base.clone();
+        crate::model::set_spread_ids(true);
+        let added = theirs.add_card(project, doing, "New", "", 0).unwrap();
+        crate::model::set_spread_ids(false);
+        let merged = merge(&base, &ours, &theirs);
+        assert!(merged.projects[&project].column_of(added).is_some());
+    }
+
+    #[test]
+    fn a_card_edited_there_and_deleted_here_is_kept() {
+        let (mut base, project, todo, _) = board();
+        let card = base.add_card(project, todo, "Paint", "", 0).unwrap();
+        let mut ours = base.clone();
+        assert!(ours.delete_card(project, card));
+        let mut theirs = base.clone();
+        let mut draft = theirs.card(project, card).unwrap().clone();
+        draft.note = "Two coats".into();
+        theirs.save_card(project, &draft);
+        let merged = merge(&base, &ours, &theirs);
+        assert_eq!(merged.projects[&project].column_of(card), Some(todo));
+    }
+
+    #[test]
+    fn a_project_changed_there_and_deleted_here_is_kept() {
+        let (mut base, project, todo, _) = board();
+        base.add_project("Other");
+        let mut ours = base.clone();
+        assert!(ours.remove_project(project));
+        let mut theirs = base.clone();
+        theirs.add_card(project, todo, "New", "", 0).unwrap();
+        let merged = merge(&base, &ours, &theirs);
+        assert!(merged.project_order.contains(&project));
+    }
+
+    #[test]
+    fn joining_a_folder_keeps_two_unrelated_boards_apart() {
+        let (mut ours, p1, c1, _) = board();
+        ours.add_card(p1, c1, "Desktop card", "", 100).unwrap();
+        let mut theirs = Board::empty();
+        let p2 = theirs.add_project("Work");
+        let c2 = theirs.projects[&p2].column_order[0];
+        theirs.add_card(p2, c2, "Laptop card", "", 200).unwrap();
+        assert_eq!(p1, p2, "both boards number from one");
+        let merged = join(&ours, &theirs).0;
+        let titles: Vec<&str> = merged
+            .projects
+            .values()
+            .flat_map(|p| p.cards.values().map(|card| card.title.as_str()))
+            .collect();
+        assert!(titles.contains(&"Desktop card") && titles.contains(&"Laptop card"));
+        assert_eq!(merged.projects.len(), 2);
+        assert_eq!(merged.project_order.len(), 2);
+    }
+
+    #[test]
+    fn joining_again_after_stopping_doesnt_double_the_board() {
+        let (mut old, project, todo, _) = board();
+        old.add_card(project, todo, "Shared", "", 50).unwrap();
+        let (mut ours, mut theirs) = (old.clone(), old.clone());
+        // The same next number on both, for two different cards.
+        let mine = ours.add_card(project, todo, "Mine", "", 100).unwrap();
+        let yours = theirs.add_card(project, todo, "Yours", "", 200).unwrap();
+        assert_eq!(mine, yours);
+        let mut draft = ours.card(project, mine).unwrap().clone();
+        draft.attachments.push(crate::model::Attachment {
+            id: 900,
+            name: "photo.jpg".into(),
+            file: format!("{mine}/photo.jpg"),
+            size: 1,
+            added_at: 0,
+        });
+        ours.projects
+            .get_mut(&project)
+            .unwrap()
+            .cards
+            .insert(mine, draft);
+        let (merged, moved) = join(&ours, &theirs);
+        assert_eq!(merged.projects.len(), 1);
+        let cards = &merged.projects[&project].cards;
+        assert_eq!(cards.len(), 3);
+        let mine_now = cards.values().find(|card| card.title == "Mine").unwrap();
+        assert_ne!(mine_now.id, mine);
+        assert_eq!(moved.len(), 1);
+        assert_eq!(mine_now.attachments[0].file, moved[0].1);
+        assert_eq!(moved[0].1, format!("{}/photo.jpg", mine_now.id));
+    }
+
+    #[test]
     fn the_open_project_stays_this_computers() {
         let (mut base, first, _, _) = board();
         let second = base.add_project("Work");
@@ -332,6 +574,8 @@ mod tests {
             "levha.json",
             "levha (1).json",
             "levha-LAPTOP.json",
+            "levha-2026-11-26.json",
+            "levha-corrupt-1.json",
             "notes.json",
             "levha.json.tmp",
         ] {
@@ -343,5 +587,21 @@ mod tests {
             .collect();
         assert_eq!(names, ["levha (1).json", "levha-LAPTOP.json"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn labels_added_on_both_computers_both_stay() {
+        let (base, project, _, _) = board();
+        let (mut ours, mut theirs) = (base.clone(), base.clone());
+        crate::model::set_spread_ids(true);
+        let mine = ours.add_label(project, "Mine", 1).unwrap();
+        let yours = theirs.add_label(project, "Yours", 2).unwrap();
+        crate::model::set_spread_ids(false);
+        assert_ne!(mine, yours);
+        let merged = merge(&base, &ours, &theirs);
+        assert_eq!(
+            merged.projects[&project].labels.len(),
+            base.projects[&project].labels.len() + 2
+        );
     }
 }

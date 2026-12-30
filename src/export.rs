@@ -148,8 +148,9 @@ pub(crate) fn project_csv(project: &Project, sep: char) -> String {
                 } else {
                     String::new()
                 },
+                // The mark keeps spreadsheets from reading "1/3" as a date.
                 card.progress()
-                    .map(|(done, total)| format!("{done}/{total}"))
+                    .map(|(done, total)| format!("{done}/{total} ✓"))
                     .unwrap_or_default(),
                 card.note.clone(),
                 if card.created_at > 0 {

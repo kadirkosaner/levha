@@ -265,8 +265,15 @@ pub fn image_cover(
     p: Palette,
 ) {
     let image = egui::Image::new(uri.to_owned());
-    let size = match image.load_for_size(ui.ctx(), rect.size()) {
-        Ok(egui::load::TexturePoll::Ready { texture }) => Some(texture.size),
+    // Sending the graphics card a picture larger than it takes would end the
+    // program, so such a one keeps the placeholder.
+    let most = ui.ctx().input(|input| input.max_texture_side);
+    let fits = matches!(
+        ui.ctx().try_load_image(uri, egui::SizeHint::default()),
+        Ok(egui::load::ImagePoll::Ready { image }) if image.width().max(image.height()) <= most
+    );
+    let size = match fits.then(|| image.load_for_size(ui.ctx(), rect.size())) {
+        Some(Ok(egui::load::TexturePoll::Ready { texture })) => Some(texture.size),
         _ => None,
     };
     let Some(size) = size.filter(|size| size.x > 0.0 && size.y > 0.0) else {

@@ -510,4 +510,5 @@ pub const FI: Strings = Strings {
     sync_failed: "Kansiota ei voi käyttää: Levha ei voinut kirjoittaa sinne.",
     sync_changes_in: "Toisen koneen muutokset on tuotu.",
     sync_copy_merged: "Toisen koneen ristiriitainen kopio yhdistettiin.",
+    limit_reached: "Raja on täynnä. Poista yksi, jotta voit lisätä uuden.",
 };

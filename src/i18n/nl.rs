@@ -492,4 +492,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Die map is niet bruikbaar: Levha kon er niet in schrijven.",
     sync_changes_in: "Wijzigingen van een andere computer zijn binnen.",
     sync_copy_merged: "Een conflicterende kopie van een andere computer is samengevoegd.",
+    limit_reached: "De limiet is bereikt. Verwijder er een om een nieuwe toe te voegen.",
 };

@@ -505,4 +505,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Não é possível usar essa pasta: o Levha não conseguiu gravar nela.",
     sync_changes_in: "As mudanças de outro computador chegaram.",
     sync_copy_merged: "Uma cópia em conflito de outro computador foi unida ao quadro.",
+    limit_reached: "O limite foi atingido. Exclua um para adicionar outro.",
 };

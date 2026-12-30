@@ -7,7 +7,7 @@ use eframe::egui::{self, Align2, CursorIcon, Frame, Margin, RichText, Sense, Str
 
 use crate::app::LevhaApp;
 use crate::i18n::t;
-use crate::model::{Activity, Card, DueState, Project, format_day};
+use crate::model::{Activity, Card, Column, DueState, Project, format_day};
 use crate::theme::Palette;
 use crate::widgets::{badge, due_colors, due_icon, medium, semibold};
 
@@ -36,12 +36,19 @@ fn local_date(unix: i64) -> Option<NaiveDate> {
 
 /// The days a card was finished on: moved into the last list, or completed
 /// (a repeating card restarts instead of moving).
-fn completion_days(card: &Card, done_list: &str) -> Vec<NaiveDate> {
+fn completion_days(card: &Card, done_list: Option<&Column>) -> Vec<NaiveDate> {
     card.activity
         .iter()
         .filter_map(|activity| match activity {
             Activity::Completed { at } => local_date(*at),
-            Activity::Moved { at, to, .. } if to == done_list => local_date(*at),
+            Activity::Moved { at, to, to_id, .. }
+                if done_list.is_some_and(|list| match to_id {
+                    Some(id) => *id == list.id,
+                    None => *to == list.title,
+                }) =>
+            {
+                local_date(*at)
+            }
             _ => None,
         })
         .collect()
@@ -56,9 +63,7 @@ pub(crate) fn stats(project: &Project, today: NaiveDate) -> Stats {
     let done_list = project
         .column_order
         .last()
-        .and_then(|id| project.columns.get(id))
-        .map(|column| column.title.as_str())
-        .unwrap_or_default();
+        .and_then(|id| project.columns.get(id));
 
     let mut stats = Stats {
         done_this_week: 0,
@@ -581,6 +586,7 @@ mod tests {
             at: at(date),
             from: "x".into(),
             to: to.into(),
+            to_id: None,
         };
         let project = board.projects.get_mut(&id).unwrap();
         // a: done twice this week (counts once), plus a move to another list.

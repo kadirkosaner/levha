@@ -4,6 +4,27 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [2.2.4] - 2026-12-30
+
+This version comes out of a full check of the code. Updating is recommended, above all if you keep Levha in a synced folder.
+
+### Fixed
+- **Crashes:** undoing a new project, and showing a very large image (as a cover, Levha then closed at every start).
+- **Undo in text boxes:** Ctrl+Z in a card's title or checklist could bring in text from another card or item.
+- **Syncing:**
+  - Edits are no longer lost when one computer changes a card, list or project that the other deleted.
+  - Connecting two boards that were started separately keeps both. Before, cards that happened to share a number could replace each other.
+  - Changes from the other computer are taken in right before saving, a file that can't be read for a moment is never replaced, and conflict copies are kept in the backups.
+  - Labels added on two computers no longer clash.
+- **Backups:** restoring one no longer deletes attachments added since.
+- **Trello import:** long comments, long checklist items and labels past the limit are kept instead of cut. Links with brackets work.
+- **Reminders and dates:** changing a reminder that was already dismissed makes it go off again. A monthly card for the 31st goes back to the 31st after a shorter month. Days follow your own time zone.
+- **Moving cards:** Ctrl+arrows work while searching, and a card dropped on the sidebar no longer lands in a hidden list.
+- **Today:** actions there no longer change cards picked earlier on the board.
+- **Card window:** following a link to another card keeps a comment you haven't sent. Text boxes stop at their limit instead of cutting the end when saving, and a long title on a new card is kept whole in the description.
+- **Numbers:** "1.500,50" is read as 1500.50.
+- **Smaller ones:** clicking inside a rename window no longer selects everything again; quick add stays open when you close its list; the summary counts cards correctly after the done list is renamed; saved searches from the search window open the board; Excel no longer reads checklist progress as a date; Levha says so when no more templates or searches can be saved; an update check on a dead connection gives up.
+
 ## [2.2.3] - 2026-12-29
 
 ### Added

@@ -60,8 +60,8 @@ impl LevhaApp {
     /// Checks for the shortcut or the tray item, once a frame.
     pub(super) fn poll_quick_add(&mut self) {
         if let Some(was_hidden) = self.desktop.take_quick_add() {
-            // Whatever was open stays as it was, except another quick add.
-            if matches!(self.dialog, Dialog::None | Dialog::QuickAdd(_)) {
+            // Whatever was open stays as it was, half-typed cards included.
+            if matches!(self.dialog, Dialog::None) {
                 self.open_quick_add(was_hidden);
             }
         }
@@ -169,7 +169,7 @@ impl LevhaApp {
                     }
                 });
             });
-        if response.should_close() {
+        if self.modal_closes(&response) {
             close = true;
         }
         if add {

@@ -492,4 +492,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Bu qovluqdan istifadə etmək olmur: Levha ora yaza bilmədi.",
     sync_changes_in: "Başqa kompüterdəki dəyişikliklər gəldi.",
     sync_copy_merged: "Başqa kompüterdən gələn ziddiyyətli nüsxə birləşdirildi.",
+    limit_reached: "Limitə çatılıb. Yenisini əlavə etmək üçün birini silin.",
 };

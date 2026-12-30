@@ -510,4 +510,5 @@ pub const RO: Strings = Strings {
     sync_failed: "Dosarul nu poate fi folosit: Levha nu a putut scrie în el.",
     sync_changes_in: "Au sosit modificări de pe alt calculator.",
     sync_copy_merged: "O copie în conflict de pe alt calculator a fost integrată.",
+    limit_reached: "Limita a fost atinsă. Șterge un element pentru a adăuga altul.",
 };

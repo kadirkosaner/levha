@@ -175,21 +175,48 @@ impl LevhaApp {
         let Some((x, y)) = self.position_of(card_id) else {
             return;
         };
-        let moved = if dy != 0 {
-            let target = (y as i32 + dy).max(0) as usize;
-            self.board
-                .place_card(project_id, card_id, columns[x].0, target)
+        let (to, shown_at) = if dy != 0 {
+            let target = y as i32 + dy;
+            if target < 0 || target as usize >= columns[x].1.len() {
+                return;
+            }
+            (x, target as usize)
         } else {
             let next = x as i32 + dx;
             if next < 0 || next as usize >= columns.len() {
                 return;
             }
-            self.board
-                .place_card(project_id, card_id, columns[next as usize].0, y)
+            (next as usize, y)
         };
-        if moved {
+        let (column, shown) = &columns[to];
+        // Counted among the cards showing; a search may hide others between.
+        let index = self
+            .place_among_shown(*column, card_id, shown, shown_at)
+            .unwrap_or(usize::MAX);
+        if self.board.place_card(project_id, card_id, *column, index) {
             self.touch();
         }
+    }
+
+    /// Where in the whole list `column` a card lands when it is put at
+    /// `index` among the cards `shown` there, itself not counted. `None` past
+    /// the last one.
+    pub(super) fn place_among_shown(
+        &self,
+        column: u64,
+        card_id: u64,
+        shown: &[u64],
+        index: usize,
+    ) -> Option<usize> {
+        let next = *shown.iter().filter(|id| **id != card_id).nth(index)?;
+        self.board
+            .active()?
+            .columns
+            .get(&column)?
+            .card_ids
+            .iter()
+            .filter(|id| **id != card_id)
+            .position(|id| *id == next)
     }
 
     pub(super) fn neighbour_of(&self, card_id: u64) -> Option<u64> {

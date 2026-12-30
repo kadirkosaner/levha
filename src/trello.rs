@@ -294,7 +294,8 @@ pub fn read(text: &str) -> Result<Plan, ()> {
                 note.push_str(&format!(
                     "- [{}]({})\n",
                     name.replace(['[', ']'], ""),
-                    attachment.url
+                    // A bracket would end the link early.
+                    attachment.url.replace('(', "%28").replace(')', "%29")
                 ));
             }
         }

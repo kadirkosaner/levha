@@ -469,4 +469,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "無法使用該資料夾：Levha 無法寫入。",
     sync_changes_in: "已載入其他電腦的變更。",
     sync_copy_merged: "已合併來自其他電腦的衝突副本。",
+    limit_reached: "已達上限。請先刪除一項再新增。",
 };

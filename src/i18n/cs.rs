@@ -500,4 +500,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Tuto složku nelze použít: Levha do ní nemohla zapisovat.",
     sync_changes_in: "Dorazily změny z jiného počítače.",
     sync_copy_merged: "Byla sloučena konfliktní kopie z jiného počítače.",
+    limit_reached: "Limit je vyčerpán. Chcete-li přidat další, jeden smažte.",
 };

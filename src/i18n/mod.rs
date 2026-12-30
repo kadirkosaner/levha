@@ -925,6 +925,8 @@ pub struct Strings {
     pub new_from_card_template: &'static str,
     pub delete_card_template: &'static str,
     pub card_from_template: &'static str,
+    /// Saving one more template or search than fits.
+    pub limit_reached: &'static str,
 }
 
 #[cfg(test)]

@@ -511,4 +511,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Impossible d’utiliser ce dossier : Levha n’a pas pu y écrire.",
     sync_changes_in: "Les modifications d’un autre ordinateur sont arrivées.",
     sync_copy_merged: "Une copie en conflit venant d’un autre ordinateur a été fusionnée.",
+    limit_reached: "La limite est atteinte. Supprimez un élément pour en ajouter un autre.",
 };

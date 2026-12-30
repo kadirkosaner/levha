@@ -19,6 +19,9 @@ pub(crate) struct ProjectSettings {
     id: u64,
     section: ProjectSection,
     name: String,
+    /// The name when the window opened or was last renamed here. Writing back
+    /// an untouched one would undo a rename from another computer.
+    name_was: String,
     label_edit: Option<LabelEdit>,
     field_edit: Option<FieldEdit>,
     /// A form was just opened: its name box takes the keyboard.
@@ -79,6 +82,7 @@ impl LevhaApp {
             id,
             section,
             name: project.name.clone(),
+            name_was: project.name.clone(),
             label_edit: None,
             field_edit: None,
             focus: false,
@@ -211,7 +215,8 @@ impl LevhaApp {
         for ask in asks {
             match ask {
                 Ask::Rename(name) => {
-                    if !name.trim().is_empty() {
+                    if !name.trim().is_empty() && name != state.name_was {
+                        state.name_was.clone_from(&name);
                         changed |= self.board.rename_project(id, &name);
                     }
                 }
@@ -288,6 +293,8 @@ fn general(
     overline(ui, t().project_name, p);
     let field = ui.add(
         TextEdit::singleline(&mut state.name)
+            // Its own undo history for each project.
+            .id_salt(("project-name", state.id))
             .desired_width(f32::INFINITY)
             .margin(Margin::symmetric(10, 7)),
     );

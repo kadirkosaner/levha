@@ -500,4 +500,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Nie można użyć tego folderu: Levha nie mogła w nim zapisać.",
     sync_changes_in: "Dotarły zmiany z innego komputera.",
     sync_copy_merged: "Scalono kolidującą kopię z innego komputera.",
+    limit_reached: "Osiągnięto limit. Usuń jeden element, aby dodać nowy.",
 };

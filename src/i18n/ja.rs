@@ -473,4 +473,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "そのフォルダーは使用できません。Levha が書き込めませんでした。",
     sync_changes_in: "ほかのコンピューターからの変更が反映されました。",
     sync_copy_merged: "ほかのコンピューターの競合コピーを統合しました。",
+    limit_reached: "上限に達しました。追加するには、どれかを削除してください。",
 };

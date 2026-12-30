@@ -33,6 +33,12 @@ impl LevhaApp {
                     return;
                 }
                 self.project_header(ui, project_id);
+                // Undo in the header may have taken the project away; the
+                // next frame shows the one open now.
+                if !self.board.projects.contains_key(&project_id) {
+                    ui.ctx().request_repaint();
+                    return;
+                }
                 match self.board_mode {
                     BoardMode::Lists => self.columns(ui, project_id),
                     BoardMode::Calendar => self.calendar(ui, project_id),
@@ -50,6 +56,8 @@ impl LevhaApp {
         let name = project.name.clone();
         let sample = project.sample;
         let color = project_color(project);
+        // Done once the header is drawn: it needs the project until then.
+        let (mut undo, mut redo) = (false, false);
         ui.horizontal(|ui| {
             ui.set_height(32.0);
             crate::widgets::project_swatch(ui, color, 13.0, 32.0);
@@ -68,7 +76,7 @@ impl LevhaApp {
                     .on_hover_text(t().redo_menu)
                     .clicked()
                 {
-                    self.redo(ui.ctx());
+                    redo = true;
                 }
                 if ui
                     .add_enabled_ui(can_undo, |ui| quiet_icon(ui, icons::UNDO, p))
@@ -76,7 +84,7 @@ impl LevhaApp {
                     .on_hover_text(t().undo_menu)
                     .clicked()
                 {
-                    self.undo(ui.ctx());
+                    undo = true;
                 }
                 ui.add_space(12.0);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -134,6 +142,11 @@ impl LevhaApp {
             }
         }
         ui.add_space(12.0);
+        if undo {
+            self.undo(ui.ctx());
+        } else if redo {
+            self.redo(ui.ctx());
+        }
     }
 
     /// Board, Calendar, Table and Summary, in words where they fit.
@@ -493,16 +506,8 @@ impl LevhaApp {
                         .iter()
                         .find(|view| view.id == to_column && filtering)
                         .and_then(|view| {
-                            let next = view
-                                .cards
-                                .iter()
-                                .filter(|card| card.id != card_id)
-                                .nth(index)?;
-                            self.board.projects[&project_id].columns[&to_column]
-                                .card_ids
-                                .iter()
-                                .filter(|id| **id != card_id)
-                                .position(|id| *id == next.id)
+                            let shown: Vec<u64> = view.cards.iter().map(|card| card.id).collect();
+                            self.place_among_shown(to_column, card_id, &shown, index)
                         })
                         .unwrap_or(if filtering { usize::MAX } else { index });
                     if self.picked.len() > 1 && self.picked.contains(&card_id) {
@@ -728,7 +733,9 @@ impl LevhaApp {
                 });
                 // The whole height below the list takes a dropped card too.
                 let area = list.response.rect;
-                let zone = Rect::from_min_size(area.min, vec2(area.width(), height));
+                let zone = Rect::from_min_size(area.min, vec2(area.width(), height))
+                    // Not the part scrolled away under the sidebar.
+                    .intersect(ui.clip_rect());
                 if let Some(card_id) = drag.dragging {
                     let pointer = ui.ctx().pointer_hover_pos();
                     if let Some(pos) = pointer

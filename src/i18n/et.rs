@@ -493,4 +493,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Seda kausta ei saa kasutada: Levha ei saanud sinna kirjutada.",
     sync_changes_in: "Teise arvuti muudatused on kohal.",
     sync_copy_merged: "Teise arvuti vastuoluline koopia liideti.",
+    limit_reached: "Piir on täis. Uue lisamiseks kustuta mõni.",
 };
