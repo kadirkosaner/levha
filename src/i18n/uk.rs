@@ -495,4 +495,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Цю папку не можна використати: Levha не може писати в неї.",
     sync_changes_in: "Отримано зміни з іншого комп’ютера.",
     sync_copy_merged: "Конфліктну копію з іншого комп’ютера об’єднано.",
+    limit_reached: "Досягнуто ліміту. Видаліть щось, щоб додати нове.",
 };

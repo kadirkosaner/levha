@@ -513,4 +513,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Impossibile usare quella cartella: Levha non è riuscita a scriverci.",
     sync_changes_in: "Sono arrivate le modifiche da un altro computer.",
     sync_copy_merged: "È stata unita una copia in conflitto proveniente da un altro computer.",
+    limit_reached: "Limite raggiunto. Eliminane uno per aggiungerne un altro.",
 };

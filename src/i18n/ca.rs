@@ -490,4 +490,5 @@ pub const CA: Strings = Strings {
     sync_failed: "No es pot usar aquesta carpeta: el Levha no hi ha pogut escriure.",
     sync_changes_in: "Han arribat canvis d’un altre ordinador.",
     sync_copy_merged: "S’ha fusionat una còpia en conflicte d’un altre ordinador.",
+    limit_reached: "S’ha arribat al límit. Suprimiu-ne un per afegir-ne un altre.",
 };

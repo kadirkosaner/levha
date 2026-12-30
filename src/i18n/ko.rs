@@ -461,4 +461,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "그 폴더는 사용할 수 없습니다. Levha가 폴더에 쓸 수 없었습니다.",
     sync_changes_in: "다른 컴퓨터의 변경 내용을 가져왔습니다.",
     sync_copy_merged: "다른 컴퓨터의 충돌 사본을 합쳤습니다.",
+    limit_reached: "한도에 도달했습니다. 새로 추가하려면 하나를 삭제하세요.",
 };

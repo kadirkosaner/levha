@@ -503,4 +503,5 @@ pub const HU: Strings = Strings {
     sync_failed: "Ez a mappa nem használható: a Levha nem tudott oda írni.",
     sync_changes_in: "Megérkeztek a másik gép módosításai.",
     sync_copy_merged: "Egy másik gépről származó ütköző példányt egyesítettünk.",
+    limit_reached: "Elérted a korlátot. Törölj egyet, hogy újat adhass hozzá.",
 };

@@ -492,4 +492,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Тази папка не може да се използва: Levha не можа да пише в нея.",
     sync_changes_in: "Получени са промени от друг компютър.",
     sync_copy_merged: "Конфликтно копие от друг компютър беше обединено.",
+    limit_reached: "Достигнат е лимитът. Изтрийте един елемент, за да добавите нов.",
 };

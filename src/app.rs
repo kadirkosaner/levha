@@ -57,6 +57,8 @@ const OFFSCREEN_MARGIN: f32 = 300.0;
 
 /// How long to wait before trying a failed save again.
 const SAVE_RETRY_SECONDS: f64 = 5.0;
+/// How often a save waits for an unreadable file before setting it aside.
+const UNREADABLE_SAVES: u8 = 4;
 
 #[derive(Clone, Copy)]
 pub(crate) struct CardDrag {
@@ -304,6 +306,8 @@ pub struct LevhaApp {
     /// The save file's time and size then, to notice another computer's write.
     disk_stamp: Option<crate::sync::Stamp>,
     next_disk_check: f64,
+    /// Saves put off because the file on disk couldn't be read, in a row.
+    unreadable_saves: u8,
     /// The sync folder chosen but not found at start.
     pub(crate) sync_missing: Option<std::path::PathBuf>,
 }
@@ -321,6 +325,8 @@ impl LevhaApp {
         // The computer's language until the person picks one. Set before loading,
         // so a first-run sample board is written in it.
         i18n::set(Lang::from_system());
+        // Taken first: a change that arrives while loading is then noticed.
+        let disk_stamp = crate::sync::stamp(&path);
         let loaded = store::load(&path);
         // Copies left behind by removed attachments or deleted cards. Only
         // for a board read from disk, and keeping whatever a backup names.
@@ -363,7 +369,8 @@ impl LevhaApp {
         Self {
             saved_board: loaded.board.clone(),
             disk_base: loaded.board.clone(),
-            disk_stamp: crate::sync::stamp(&path),
+            disk_stamp,
+            unreadable_saves: 0,
             next_disk_check: 0.0,
             sync_missing,
             board: loaded.board,
@@ -505,6 +512,8 @@ impl LevhaApp {
     pub(crate) fn show_today(&mut self) {
         self.view = View::Today;
         self.selected = None;
+        // Picks act on the lists; here they'd be invisible.
+        self.picked.clear();
     }
 
     pub(crate) fn open_archive(&mut self) {
@@ -576,6 +585,14 @@ impl LevhaApp {
         {
             self.board.active_project_id = Some(id);
         }
+        // The open project may be the very thing that was undone.
+        if !self
+            .board
+            .active_project_id
+            .is_some_and(|id| self.board.projects.contains_key(&id))
+        {
+            self.board.active_project_id = self.board.project_order.first().copied();
+        }
     }
 
     fn after_history_step(&mut self) {
@@ -597,6 +614,12 @@ impl LevhaApp {
 }
 
 impl eframe::App for LevhaApp {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if self.retry_save_at.is_some() {
+            self.save_before_exit();
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.today = chrono::Local::now().date_naive();
@@ -662,6 +685,20 @@ impl eframe::App for LevhaApp {
         if let Some(at) = self.retry_save_at
             && now >= at
         {
+            if !self.take_disk_changes(&ctx) {
+                if self.unreadable_saves < UNREADABLE_SAVES {
+                    // Another computer's version may still be arriving.
+                    self.unreadable_saves += 1;
+                    self.retry_save_at = Some(now + SAVE_RETRY_SECONDS);
+                    ctx.request_repaint_after(std::time::Duration::from_secs_f64(
+                        SAVE_RETRY_SECONDS,
+                    ));
+                    return;
+                }
+                // It stays unreadable, so it is damaged: kept, not replaced.
+                let _ = store::set_aside(&self.path);
+            }
+            self.unreadable_saves = 0;
             if store::save(&self.path, &self.board, self.prefs).is_ok() {
                 self.note_written();
                 self.last_saved = Some(chrono::Local::now().format("%H:%M").to_string());

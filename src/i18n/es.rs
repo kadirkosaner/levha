@@ -505,4 +505,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "No se puede usar esa carpeta: Levha no pudo escribir en ella.",
     sync_changes_in: "Han llegado cambios de otro equipo.",
     sync_copy_merged: "Se ha combinado una copia en conflicto de otro equipo.",
+    limit_reached: "Se alcanzó el límite. Elimina uno para añadir otro.",
 };

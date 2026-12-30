@@ -493,4 +493,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Šo mapi nevar izmantot: Levha nevarēja tajā rakstīt.",
     sync_changes_in: "Saņemtas izmaiņas no cita datora.",
     sync_copy_merged: "Apvienota konfliktējoša kopija no cita datora.",
+    limit_reached: "Sasniegts ierobežojums. Izdzēsiet vienu, lai pievienotu jaunu.",
 };

@@ -50,7 +50,7 @@ impl LevhaApp {
 
     /// The new version is in place: save, start it, and close for real.
     pub(crate) fn restart_into_update(&mut self) {
-        let _ = crate::store::save(&self.path, &self.board, self.prefs);
+        self.save_before_exit();
         if let Ok(exe) = std::env::current_exe()
             && std::process::Command::new(exe)
                 .arg(crate::update::AFTER_UPDATE)

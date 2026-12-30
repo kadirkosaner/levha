@@ -492,4 +492,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Dieser Ordner kann nicht verwendet werden: Levha konnte dort nicht schreiben.",
     sync_changes_in: "Änderungen von einem anderen Computer sind angekommen.",
     sync_copy_merged: "Eine Konfliktkopie von einem anderen Computer wurde zusammengeführt.",
+    limit_reached: "Das Limit ist erreicht. Lösche einen Eintrag, um einen neuen hinzuzufügen.",
 };

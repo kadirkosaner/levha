@@ -51,7 +51,9 @@ pub fn local_board_path() -> PathBuf {
 /// then names the missing folder.
 pub fn board_path() -> (PathBuf, Option<PathBuf>) {
     match sync_folder() {
-        Some(folder) if folder.is_dir() => (folder.join("levha.json"), None),
+        // The board file too: it may not have been downloaded yet, and a fresh
+        // sample written in its place would go out to the other computers.
+        Some(folder) if folder.join("levha.json").is_file() => (folder.join("levha.json"), None),
         missing => (local_board_path(), missing),
     }
 }
@@ -249,11 +251,14 @@ pub fn load(path: &Path) -> Loaded {
         Some(backup) => fresh(Some(backup), false),
         None => fresh(None, true),
     };
-    let Ok(text) = fs::read_to_string(path) else {
-        if path.exists() {
-            return aside(path);
-        }
-        return fresh(None, false);
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return fresh(None, false),
+        // Not text, so not a board.
+        Err(error) if error.kind() == std::io::ErrorKind::InvalidData => return aside(path),
+        // Locked, or a OneDrive file that can't be downloaded right now: the
+        // board in it may be fine, so it stays where it is.
+        Err(_) => return fresh(None, true),
     };
     match parse(&text) {
         Some((board, prefs)) => Loaded {
@@ -286,7 +291,7 @@ pub fn read_backup(path: &Path) -> Option<Board> {
     parse(&text).map(|(board, _)| board)
 }
 
-fn set_aside(path: &Path) -> Option<PathBuf> {
+pub fn set_aside(path: &Path) -> Option<PathBuf> {
     let backup = path.with_file_name(format!("levha-corrupt-{}.json", now_unix()));
     fs::rename(path, &backup).ok().map(|_| backup)
 }
@@ -502,16 +507,40 @@ fn backup_attachments(save_path: &Path, backup_json: &Path) -> std::io::Result<(
 
 /// Puts attachment files from a backup back into the live data folder.
 /// Older backups without a `-files` folder leave attachments as they are.
+/// Files added since the backup stay: Ctrl+Z brings back the cards that have
+/// them, and the next start removes those no board or backup names.
 pub fn restore_attachments(save_path: &Path, backup_json: &Path) -> std::io::Result<()> {
     let src = backup_files_dir(backup_json);
     if !src.is_dir() {
         return Ok(());
     }
-    let dst = attachments_dir(save_path);
-    if dst.exists() {
-        fs::remove_dir_all(&dst)?;
+    copy_dir(&src, &attachments_dir(save_path))
+}
+
+/// Copies one attachment from beside one save file to beside another, unless
+/// a file of that name is already there.
+pub fn copy_attachment_as(from: &Path, file: &str, to: &Path, new: &str) -> std::io::Result<()> {
+    let (Some(source), Some(target)) = (attachment_path(from, file), attachment_path(to, new))
+    else {
+        return Ok(());
+    };
+    // A card can outlive its file.
+    if !source.is_file() || target.exists() {
+        return Ok(());
     }
-    copy_dir(&src, &dst)
+    if let Some(dir) = target.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::copy(source, target).map(|_| ())
+}
+
+/// Keeps a copy of a save file, without its attachments, before a merge
+/// writes over it.
+pub fn keep_copy(path: &Path) -> std::io::Result<()> {
+    let dir = backup_dir(path);
+    fs::create_dir_all(&dir)?;
+    let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
+    fs::copy(path, dir.join(format!("levha-{stamp}.json"))).map(|_| ())
 }
 
 /// On the first run of a day, copies the save file into `backups/` as

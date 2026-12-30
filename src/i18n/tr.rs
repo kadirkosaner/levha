@@ -475,4 +475,5 @@ var:ek · var:yorum   yok:ek   yok:yorum",
     sync_failed: "Bu klasör kullanılamıyor: Levha oraya yazamadı.",
     sync_changes_in: "Başka bir bilgisayardaki değişiklikler geldi.",
     sync_copy_merged: "Başka bir bilgisayardan kalan çakışan bir kopya birleştirildi.",
+    limit_reached: "Sınıra ulaşıldı. Yenisini eklemek için birini sil.",
 };

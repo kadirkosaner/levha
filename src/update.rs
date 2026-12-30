@@ -170,8 +170,18 @@ impl UpdateCheck {
     }
 }
 
+/// Without a limit on silence, a dropped connection would leave Levha
+/// "checking" or "installing" until it is closed.
+fn request(url: &str) -> ureq::Request {
+    ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(20))
+        .timeout_read(std::time::Duration::from_secs(30))
+        .build()
+        .get(url)
+}
+
 fn get(url: &str) -> Result<ureq::Response, ()> {
-    ureq::get(url)
+    request(url)
         .set("User-Agent", USER_AGENT)
         .call()
         .map_err(|_| ())
@@ -236,7 +246,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 fn fetch_latest() -> Result<Release, ()> {
-    let response = ureq::get(RELEASES_URL)
+    let response = request(RELEASES_URL)
         .set("User-Agent", USER_AGENT)
         .set("Accept", "application/vnd.github+json")
         .call()

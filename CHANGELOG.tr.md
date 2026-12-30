@@ -4,6 +4,27 @@
 
 Levha'daki önemli değişiklikler. Türkçe notlar 2.2.0 ile başlar; önceki sürümler [İngilizce listede](CHANGELOG.md).
 
+## [2.2.4] - 2026-12-30
+
+Bu sürüm, kodun baştan sona incelenmesiyle hazırlandı. Güncellemeniz önerilir, özellikle de Levha'yı eşitlenen bir klasörde tutuyorsanız.
+
+### Düzeltildi
+- **Çökmeler:** yeni açılan bir projeyi geri almak ve çok büyük bir resmi göstermek uygulamayı kapatıyordu. Resim kapaksa Levha her açılışta kapanıyordu.
+- **Yazı kutularında geri alma:** kart başlığında veya kontrol listesinde Ctrl+Z, başka bir kartın ya da maddenin yazısını getirebiliyordu.
+- **Eşitleme:**
+  - Bir bilgisayarda değiştirilen kart, liste veya proje diğerinde silinmişse değişiklikler artık kaybolmuyor.
+  - Ayrı ayrı başlatılmış iki pano birleştirilince ikisi de korunuyor. Önceden numarası rastlantıyla aynı olan kartlar birbirinin yerine geçebiliyordu.
+  - Diğer bilgisayarın değişiklikleri kaydetmeden hemen önce de alınıyor, o an okunamayan bir dosyanın üzerine yazılmıyor ve çakışma kopyaları yedeklerde saklanıyor.
+  - İki bilgisayarda eklenen etiketler artık karışmıyor.
+- **Yedekler:** yedekten dönmek, sonradan eklenen dosyaları artık silmiyor.
+- **Trello'dan alma:** uzun yorumlar, uzun kontrol listesi maddeleri ve sınırı aşan etiketler kesilmek yerine korunuyor. Parantez içeren bağlantılar çalışıyor.
+- **Hatırlatıcılar ve tarihler:** kapatılmış bir hatırlatıcı değiştirilince yeniden çalışıyor. Ayın 31'indeki aylık kart, kısa bir aydan sonra yine 31'ine dönüyor. Günler kendi saat diliminize göre hesaplanıyor.
+- **Kart taşıma:** Ctrl+ok tuşları arama yaparken de çalışıyor; kenar çubuğuna bırakılan kart artık görünmeyen bir listeye gitmiyor.
+- **Bugün:** buradaki işlemler, panoda önceden seçilmiş kartları artık değiştirmiyor.
+- **Kart penceresi:** başka bir karta giden bağlantıya tıklamak, göndermediğiniz yorumu koruyor. Yazı kutuları, kaydederken sonunu kesmek yerine sınırda duruyor; yeni bir kartın uzun başlığı açıklamada tam olarak saklanıyor.
+- **Sayılar:** "1.500,50" artık 1500,50 olarak okunuyor.
+- **Küçük düzeltmeler:** ad değiştirme penceresinin içine tıklamak yazının tümünü yeniden seçmiyor; hızlı ekleme, listesi kapatılınca açık kalıyor; tamamlananlar listesinin adı değişse de özet doğru sayıyor; arama penceresinden açılan kayıtlı aramalar panoya geçiyor; Excel kontrol listesi ilerlemesini tarih sanmıyor; daha fazla şablon veya arama kaydedilemediğinde Levha bunu söylüyor; bağlantı yanıt vermeyince güncelleme denetimi vazgeçiyor.
+
 ## [2.2.3] - 2026-12-29
 
 ### Eklendi

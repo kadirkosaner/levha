@@ -150,6 +150,7 @@ pub(crate) fn description(
     if editing {
         let response = ui.add(
             TextEdit::multiline(&mut ed.draft.note)
+                .char_limit(crate::model::MAX_NOTE)
                 .id_salt("card-note")
                 .hint_text(t().description_hint)
                 .desired_rows(6)
@@ -469,6 +470,7 @@ pub(crate) fn activity(
     });
     let response = ui.add(
         TextEdit::multiline(&mut ed.new_comment)
+            .char_limit(crate::model::MAX_COMMENT)
             .id_salt("card-comment")
             .hint_text(t().comment_hint)
             .desired_rows(2)

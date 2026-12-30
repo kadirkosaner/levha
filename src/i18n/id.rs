@@ -500,4 +500,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Folder itu tidak bisa dipakai: Levha tidak bisa menulis di sana.",
     sync_changes_in: "Perubahan dari komputer lain sudah masuk.",
     sync_copy_merged: "Salinan yang bentrok dari komputer lain telah digabungkan.",
+    limit_reached: "Batas tercapai. Hapus satu untuk menambah yang baru.",
 };

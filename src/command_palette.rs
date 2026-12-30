@@ -437,6 +437,10 @@ impl LevhaApp {
             Command::SavedSearch(index) => {
                 if let Some(saved) = self.board.saved_searches.get(index) {
                     self.view = View::Board;
+                    // The summary has nothing to search.
+                    if self.board_mode == BoardMode::Summary {
+                        self.board_mode = BoardMode::Lists;
+                    }
                     self.filter.clear();
                     self.filter.text = saved.query.clone();
                 }

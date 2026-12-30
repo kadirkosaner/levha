@@ -492,4 +492,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Tento priečinok sa nedá použiť: Levha doň nemohla zapisovať.",
     sync_changes_in: "Zmeny z iného počítača sú načítané.",
     sync_copy_merged: "Konfliktná kópia z iného počítača bola zlúčená.",
+    limit_reached: "Limit je vyčerpaný. Ak chcete pridať ďalší, jeden odstráňte.",
 };

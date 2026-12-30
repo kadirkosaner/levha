@@ -16,8 +16,8 @@ pub const MAX_FIELD_OPTIONS: usize = 30;
 pub const MAX_LABEL_NAME: usize = 30;
 pub const MAX_CHECK_ITEMS: usize = 50;
 pub const MAX_CHECK_TEXT: usize = 200;
-const MAX_TITLE: usize = 80;
-const MAX_NOTE: usize = 20_000;
+pub const MAX_TITLE: usize = 80;
+pub const MAX_NOTE: usize = 20_000;
 pub const MAX_COMMENT: usize = 2000;
 pub const MAX_ATTACHMENTS: usize = 30;
 /// The oldest entries go first once a card has this many.
@@ -62,13 +62,14 @@ impl Field {
     }
 }
 
-/// A number as people type it: "1500", "-3", "12.5" or "12,5".
+/// A number as people type it: "1500", "-3", "12.5", "12,5", "1.500,50" or
+/// "1,500.50". With both marks, the last one is the decimal mark.
 pub fn parse_number(text: &str) -> Option<f64> {
     let text: String = text.trim().chars().filter(|c| *c != ' ').collect();
-    let text = if text.contains(',') && !text.contains('.') {
-        text.replace(',', ".")
-    } else {
-        text.replace(',', "")
+    let text = match (text.rfind(','), text.rfind('.')) {
+        (Some(comma), Some(dot)) if comma > dot => text.replace('.', "").replace(',', "."),
+        (Some(_), None) => text.replace(',', "."),
+        _ => text.replace(',', ""),
     };
     text.parse::<f64>().ok().filter(|number| number.is_finite())
 }
@@ -173,7 +174,9 @@ impl Reminder {
 
     /// When the reminder for a card due on `due` goes off.
     pub fn fires_at(self, due: NaiveDate) -> chrono::NaiveDateTime {
-        let day = due - chrono::Duration::days(i64::from(self.days_before));
+        let day = due
+            .checked_sub_signed(chrono::Duration::days(i64::from(self.days_before)))
+            .unwrap_or(due);
         day.and_hms_opt(u32::from(self.hour), u32::from(self.minute), 0)
             .unwrap_or_else(|| day.and_hms_opt(9, 0, 0).expect("valid time"))
     }
@@ -191,15 +194,31 @@ pub enum Repeat {
 impl Repeat {
     pub const ALL: [Repeat; 3] = [Repeat::Daily, Repeat::Weekly, Repeat::Monthly];
 
-    /// The next due date. A monthly card due on the 31st comes back on the
-    /// last day of a shorter month.
-    pub fn next(self, date: NaiveDate) -> NaiveDate {
+    /// The next due date, and the day of the month to remember for the one
+    /// after. A monthly card due on the 31st comes back on the last day of a
+    /// shorter month, then on the 31st again.
+    pub fn next_on(self, date: NaiveDate, meant: Option<u8>) -> (NaiveDate, Option<u8>) {
+        use chrono::Datelike;
         match self {
-            Repeat::Daily => date + chrono::Duration::days(1),
-            Repeat::Weekly => date + chrono::Duration::days(7),
-            Repeat::Monthly => date
-                .checked_add_months(chrono::Months::new(1))
-                .unwrap_or(date + chrono::Duration::days(30)),
+            Repeat::Daily => (date + chrono::Duration::days(1), None),
+            Repeat::Weekly => (date + chrono::Duration::days(7), None),
+            Repeat::Monthly => {
+                // Only while the date is still the last day it was moved to;
+                // a date picked since then counts instead.
+                let last_day = (date + chrono::Duration::days(1)).month() != date.month();
+                let day = meant
+                    .map(u32::from)
+                    .filter(|day| last_day && *day > date.day())
+                    .unwrap_or(date.day());
+                let next = date
+                    .checked_add_months(chrono::Months::new(1))
+                    .unwrap_or(date + chrono::Duration::days(30));
+                let next = (next.day()..=day)
+                    .rev()
+                    .find_map(|day| next.with_day(day))
+                    .unwrap_or(next);
+                (next, (next.day() < day).then_some(day as u8))
+            }
         }
     }
 }
@@ -242,6 +261,10 @@ pub enum Activity {
         at: i64,
         from: String,
         to: String,
+        /// The list itself, so a renamed list still counts. Missing in moves
+        /// logged before 2.2.4.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to_id: Option<u64>,
     },
     Archived {
         at: i64,
@@ -313,6 +336,10 @@ pub struct Card {
     pub snoozed_until: Option<i64>,
     #[serde(default)]
     pub repeat: Option<Repeat>,
+    /// The day of the month a monthly card really belongs on, kept while a
+    /// shorter month moves it earlier: the 31st, now on February 28.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat_day: Option<u8>,
     /// Values of the project's custom fields, by field id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<u64, String>,
@@ -346,6 +373,7 @@ impl Card {
             reminded: None,
             snoozed_until: None,
             repeat: None,
+            repeat_day: None,
             fields: BTreeMap::new(),
         }
     }
@@ -508,12 +536,14 @@ impl Project {
                 .map(|column| column.title.clone())
                 .unwrap_or_default()
         };
+        let to_id = Some(to);
         let (from, to) = (title(from), title(to));
         if let Some(card) = self.cards.get_mut(&card_id) {
             card.log(Activity::Moved {
                 at: now_unix(),
                 from,
                 to,
+                to_id,
             });
         }
     }
@@ -700,6 +730,7 @@ impl Board {
         archived: Vec<(Option<usize>, Card)>,
     ) -> u64 {
         let id = self.alloc();
+        let label_names: Vec<String> = labels.iter().map(|(name, _)| name.clone()).collect();
         let labels: Vec<Label> = labels
             .into_iter()
             .take(MAX_LABELS)
@@ -740,7 +771,7 @@ impl Board {
                 clean_title(&title, crate::i18n::t().list_fallback),
             );
             for card in cards {
-                let card = self.imported_card(card, &project.labels);
+                let card = self.imported_card(card, &project.labels, &label_names);
                 column.card_ids.push(card.id);
                 project.cards.insert(card.id, card);
             }
@@ -749,7 +780,7 @@ impl Board {
             project.columns.insert(column_id, column);
         }
         for (list, card) in archived {
-            let mut card = self.imported_card(card, &project.labels);
+            let mut card = self.imported_card(card, &project.labels, &label_names);
             card.archived_from = list.and_then(|index| column_ids.get(index).copied());
             project.archived.push(card.id);
             project.cards.insert(card.id, card);
@@ -760,18 +791,36 @@ impl Board {
         id
     }
 
-    fn imported_card(&mut self, mut card: Card, labels: &[Label]) -> Card {
+    fn imported_card(&mut self, mut card: Card, labels: &[Label], names: &[String]) -> Card {
         card.id = self.alloc();
         // Nothing is dropped for being too long: a long title is kept whole at
-        // the top of the description, and checklist items past the limit
-        // follow as task boxes there.
+        // the top of the description, checklist items that are too many or too
+        // long follow as task boxes there, and so do the names of labels past
+        // the limit. What the description can't hold goes on as comments.
         let title = card.title.trim().to_owned();
         if title.chars().count() > MAX_TITLE {
             card.note = format!("{title}\n\n{}", card.note);
         }
-        if card.checklist.len() > MAX_CHECK_ITEMS {
-            let rest: Vec<String> = card.checklist[MAX_CHECK_ITEMS..]
+        let extra: Vec<&str> = card
+            .labels
+            .iter()
+            .filter(|index| **index as usize >= labels.len())
+            .filter_map(|index| names.get(*index as usize))
+            .map(|name| name.trim())
+            .filter(|name| !name.is_empty())
+            .collect();
+        if !extra.is_empty() {
+            let title = crate::i18n::t().labels;
+            card.note = format!("{}\n\n{title}: {}", card.note.trim_end(), extra.join(", "));
+        }
+        let too_long = |item: &CheckItem| item.text.trim().chars().count() > MAX_CHECK_TEXT;
+        if card.checklist.len() > MAX_CHECK_ITEMS || card.checklist.iter().any(too_long) {
+            let rest: Vec<String> = card
+                .checklist
                 .iter()
+                .enumerate()
+                .filter(|(index, item)| *index >= MAX_CHECK_ITEMS || too_long(item))
+                .map(|(_, item)| item)
                 .map(|item| {
                     format!(
                         "- [{}] {}",
@@ -783,7 +832,9 @@ impl Board {
             card.note = format!("{}\n\n{}", card.note.trim_end(), rest.join("\n"));
         }
         card.title = clean_title(&card.title, "…");
-        card.note = trim_chars(card.note.trim(), MAX_NOTE);
+        let note = card.note.trim().to_owned();
+        card.note = trim_chars(&note, MAX_NOTE);
+        let overflow: String = note.chars().skip(MAX_NOTE).collect();
         let mut seen = std::collections::BTreeSet::new();
         card.labels = card
             .labels
@@ -795,12 +846,27 @@ impl Board {
         card.tidy_schedule();
         card.checklist = clean_checklist(&card.checklist);
         let mut comments = std::mem::take(&mut card.comments);
-        comments.retain(|comment| !comment.text.trim().is_empty());
-        for comment in &mut comments {
-            comment.id = self.alloc();
-            comment.text = trim_chars(comment.text.trim(), MAX_COMMENT);
+        if !overflow.trim().is_empty() {
+            comments.push(Comment {
+                id: 0,
+                text: overflow,
+                at: card.created_at,
+            });
         }
-        card.comments = comments;
+        // A long comment becomes several.
+        for comment in comments {
+            let text: Vec<char> = comment.text.trim().chars().collect();
+            for part in text.chunks(MAX_COMMENT) {
+                let text = part.iter().collect::<String>().trim().to_owned();
+                if !text.is_empty() {
+                    card.comments.push(Comment {
+                        id: self.alloc(),
+                        text,
+                        at: comment.at,
+                    });
+                }
+            }
+        }
         card.attachments.clear();
         card.cover_image = None;
         card
@@ -841,10 +907,10 @@ impl Board {
         let Some(project) = self.projects.get(&project_id) else {
             return false;
         };
-        if self.templates.len() >= MAX_TEMPLATES {
+        let name = clean_title(name, &project.name);
+        if self.templates.len() >= MAX_TEMPLATES && !self.templates.iter().any(|t| t.name == name) {
             return false;
         }
-        let name = clean_title(name, &project.name);
         if name.is_empty() {
             return false;
         }
@@ -911,10 +977,12 @@ impl Board {
         let Some(card) = project.cards.get(&card_id) else {
             return false;
         };
-        if self.card_templates.len() >= MAX_CARD_TEMPLATES {
+        let name = clean_title(name, &card.title);
+        if self.card_templates.len() >= MAX_CARD_TEMPLATES
+            && !self.card_templates.iter().any(|t| t.name == name)
+        {
             return false;
         }
-        let name = clean_title(name, &card.title);
         if name.is_empty() {
             return false;
         }
@@ -1133,8 +1201,14 @@ impl Board {
         note: &str,
         created_at: i64,
     ) -> Option<u64> {
-        let title = trim_chars(title.trim(), MAX_TITLE);
-        let note = trim_chars(note.trim(), MAX_NOTE);
+        // A title that doesn't fit is kept whole in the description.
+        let whole = title.trim();
+        let title = trim_chars(whole, MAX_TITLE);
+        let note = if whole.chars().count() > MAX_TITLE {
+            trim_chars(format!("{whole}\n\n{note}").trim(), MAX_NOTE)
+        } else {
+            trim_chars(note.trim(), MAX_NOTE)
+        };
         if title.is_empty() {
             return None;
         }
@@ -1191,6 +1265,14 @@ impl Board {
         if next.due != card.due || next.remind != card.remind {
             next.snoozed_until = None;
         }
+        // A reminder moved to a time still ahead goes off again, even if the
+        // earlier one was dismissed.
+        if next.remind != card.remind
+            && let Some((remind, due)) = next.remind.zip(next.due)
+            && remind.fires_at(due) > chrono::Local::now().naive_local()
+        {
+            next.reminded = None;
+        }
         let completed = next.due_done && !card.due_done;
         if completed {
             next.log(Activity::Completed { at: now_unix() });
@@ -1200,8 +1282,9 @@ impl Board {
         let follow_up = if completed {
             next.repeat.take().zip(next.due).map(|(repeat, due)| {
                 let mut copy = next.clone();
-                let next_due = repeat.next(due);
+                let (next_due, repeat_day) = repeat.next_on(due, next.repeat_day);
                 copy.due = Some(next_due);
+                copy.repeat_day = repeat_day;
                 // The start moves along with the due date.
                 copy.start = next.start.map(|start| start + (next_due - due));
                 copy.due_done = false;
@@ -1441,17 +1524,20 @@ impl Board {
     }
 
     pub fn add_label(&mut self, project_id: u64, name: &str, color: u8) -> Option<u64> {
+        // Numbered like cards, so labels made on two synced computers differ
+        // and a deleted label's number isn't used again. The labels a project
+        // starts with count from one on their own.
+        let id = loop {
+            let id = self.alloc();
+            let project = self.projects.get(&project_id)?;
+            if project.labels.len() >= MAX_LABELS {
+                return None;
+            }
+            if project.labels.iter().all(|label| label.id != id) {
+                break id;
+            }
+        };
         let project = self.projects.get_mut(&project_id)?;
-        if project.labels.len() >= MAX_LABELS {
-            return None;
-        }
-        let id = project
-            .labels
-            .iter()
-            .map(|label| label.id)
-            .max()
-            .unwrap_or(0)
-            + 1;
         project.labels.push(Label {
             id,
             name: trim_chars(name.trim(), MAX_LABEL_NAME),
@@ -1632,6 +1718,7 @@ impl Board {
             .copied()
             .filter(|card| *card != lead)
             .collect();
+        let before = project.columns[&to_column].card_ids.clone();
         let anchor = target
             .iter()
             .skip(index)
@@ -1650,6 +1737,10 @@ impl Board {
             .unwrap_or(to_ids.len());
         for (offset, (_, card)) in ordered.iter().enumerate() {
             to_ids.insert(at + offset, *card);
+        }
+        // Everything was there already.
+        if *to_ids == before {
+            return 0;
         }
         for (from, card) in &ordered {
             if *from != to_column {
@@ -2058,6 +2149,7 @@ pub fn normalize(mut board: Board) -> Board {
         project.labels.truncate(MAX_LABELS);
         let mut label_ids = std::collections::BTreeSet::new();
         project.labels.retain(|label| label_ids.insert(label.id));
+        max_id = max_id.max(label_ids.last().copied().unwrap_or(0));
         for label in &mut project.labels {
             label.color = label.color.min(COLOR_COUNT - 1);
             label.name = trim_chars(label.name.trim(), MAX_LABEL_NAME);
@@ -2078,6 +2170,10 @@ pub fn normalize(mut board: Board) -> Board {
         }
         let fields = project.fields.clone();
         for card in project.cards.values_mut() {
+            // Dates no calendar here can show; adding days to them overflows.
+            let shown = |date: &NaiveDate| (1..=9999).contains(&chrono::Datelike::year(date));
+            card.due = card.due.filter(shown);
+            card.start = card.start.filter(shown);
             card.fields = clean_fields(&card.fields, &fields);
             let mut seen = std::collections::BTreeSet::new();
             card.labels
@@ -2223,10 +2319,10 @@ fn trim_chars(value: &str, max: usize) -> String {
     value.chars().take(max).collect()
 }
 
-/// The UTC calendar day of a unix time.
+/// The calendar day of a unix time where the person is.
 pub fn date_of(unix: i64) -> NaiveDate {
     chrono::DateTime::from_timestamp(unix, 0)
-        .map(|time| time.date_naive())
+        .map(|time| time.with_timezone(&chrono::Local).date_naive())
         .unwrap_or_default()
 }
 
@@ -2769,15 +2865,15 @@ mod tests {
     fn repeats_step_by_day_week_and_month() {
         let day = NaiveDate::from_ymd_opt(2026, 3, 31).unwrap();
         assert_eq!(
-            Repeat::Daily.next(day),
+            Repeat::Daily.next_on(day, None).0,
             NaiveDate::from_ymd_opt(2026, 4, 1).unwrap()
         );
         assert_eq!(
-            Repeat::Weekly.next(day),
+            Repeat::Weekly.next_on(day, None).0,
             NaiveDate::from_ymd_opt(2026, 4, 7).unwrap()
         );
         assert_eq!(
-            Repeat::Monthly.next(day),
+            Repeat::Monthly.next_on(day, None).0,
             NaiveDate::from_ymd_opt(2026, 4, 30).unwrap()
         );
     }
@@ -3025,5 +3121,116 @@ mod tests {
     #[test]
     fn field_options_come_on_lines_or_between_commas() {
         assert_eq!(parse_options("Low\n High , Low\n\n"), ["Low", "High"]);
+    }
+
+    #[test]
+    fn a_monthly_card_for_the_31st_goes_back_to_the_31st() {
+        let day = |m, d| NaiveDate::from_ymd_opt(2026, m, d).unwrap();
+        let mut at = (day(1, 31), None);
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            at = Repeat::Monthly.next_on(at.0, at.1);
+            seen.push(at.0);
+        }
+        assert_eq!(seen, [day(2, 28), day(3, 31), day(4, 30), day(5, 31)]);
+        // Moved to another day by hand since: that day counts.
+        assert_eq!(Repeat::Monthly.next_on(day(2, 10), Some(31)).0, day(3, 10));
+    }
+
+    #[test]
+    fn a_reminder_changed_after_it_was_dismissed_goes_off_again() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let card = board.add_card(id, todo, "Call", "", 0).unwrap();
+        let due = chrono::Local::now().date_naive() + chrono::Duration::days(1);
+        let mut draft = board.card(id, card).unwrap().clone();
+        draft.due = Some(due);
+        draft.remind = Some(Reminder {
+            days_before: 1,
+            hour: 0,
+            minute: 0,
+        });
+        assert!(board.save_card(id, &draft));
+        assert!(board.dismiss_reminder(id, card));
+        let mut draft = board.card(id, card).unwrap().clone();
+        draft.remind = Some(Reminder {
+            days_before: 0,
+            hour: 9,
+            minute: 0,
+        });
+        assert!(board.save_card(id, &draft));
+        let then = due.and_hms_opt(9, 0, 0).unwrap();
+        assert_eq!(board.due_reminders(then, 0).len(), 1);
+    }
+
+    #[test]
+    fn an_import_keeps_what_is_too_long_somewhere_on_the_card() {
+        let mut board = Board::empty();
+        let labels = (0..25).map(|n| (format!("L{n}"), 0)).collect();
+        let mut card = Card::imported("Big".into(), "n".repeat(MAX_NOTE), 5);
+        card.labels = vec![2, 24];
+        card.comments = vec![Comment {
+            id: 0,
+            text: "c".repeat(MAX_COMMENT + 7),
+            at: 1,
+        }];
+        card.checklist = vec![CheckItem {
+            text: "k".repeat(MAX_CHECK_TEXT + 3),
+            done: false,
+        }];
+        let id = board.import_project("P", labels, vec![("A".into(), vec![card])], Vec::new());
+        let card = board.projects[&id].cards.values().next().unwrap();
+        let all: String = std::iter::once(card.note.as_str())
+            .chain(card.comments.iter().map(|comment| comment.text.as_str()))
+            .collect();
+        assert_eq!(card.labels.len(), 1);
+        assert!(all.contains("L24"));
+        assert!(all.contains(&"k".repeat(MAX_CHECK_TEXT + 3)));
+        assert_eq!(all.matches('c').count(), MAX_COMMENT + 7);
+    }
+
+    #[test]
+    fn moving_cards_to_where_they_are_is_no_move() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        board.add_card(id, todo, "A", "", 0).unwrap();
+        let last = board.projects[&id].columns[&todo].card_ids[0];
+        assert_eq!(board.move_cards(id, &[last], last, todo, usize::MAX), 0);
+    }
+
+    #[test]
+    fn dates_far_out_of_range_are_dropped_on_load() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let card = board.add_card(id, todo, "A", "", 0).unwrap();
+        board
+            .projects
+            .get_mut(&id)
+            .unwrap()
+            .cards
+            .get_mut(&card)
+            .unwrap()
+            .due = Some(NaiveDate::MIN);
+        assert_eq!(normalize(board).card(id, card).unwrap().due, None);
+    }
+
+    #[test]
+    fn numbers_read_the_same_with_either_mark() {
+        for text in ["1500,50", "1500.50", "1.500,50", "1,500.50", "1 500,50"] {
+            assert_eq!(parse_number(text), Some(1500.5), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_long_title_is_kept_whole_in_the_description() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let todo = board.projects[&id].column_order[0];
+        let long = "word ".repeat(40);
+        let card = board.add_card(id, todo, &long, "", 0).unwrap();
+        assert_eq!(board.card(id, card).unwrap().note, long.trim());
     }
 }

@@ -247,7 +247,13 @@ impl Filter {
     /// The search text and the choices as one search, e.g. to save it.
     pub fn as_query(&self, labels: &[Label]) -> String {
         let mut parts = vec![self.text.trim().to_owned()];
-        for label in labels.iter().filter(|l| self.labels.contains(&l.id)) {
+        // A label without a name can't be searched for.
+        let named = |label: &&Label| !label.name.trim().is_empty();
+        for label in labels
+            .iter()
+            .filter(|l| self.labels.contains(&l.id))
+            .filter(named)
+        {
             parts.push(format!("label:\"{}\"", label.name));
         }
         parts.push(

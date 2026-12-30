@@ -493,4 +493,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Šio aplanko naudoti negalima: Levha nepavyko jame rašyti.",
     sync_changes_in: "Gauti pakeitimai iš kito kompiuterio.",
     sync_copy_merged: "Sulieta nesutampanti kopija iš kito kompiuterio.",
+    limit_reached: "Pasiekta riba. Ištrinkite vieną, kad pridėtumėte naują.",
 };

@@ -13,7 +13,10 @@ use crate::card_sections::{self, CardContext, CardOp};
 use crate::filter::fold;
 use crate::i18n::{fill, t};
 use crate::icons::{self, icon};
-use crate::model::{CheckItem, DueState, Label, MAX_CHECK_ITEMS, MAX_LABELS, Repeat, TimeOfDay};
+use crate::model::{
+    CheckItem, DueState, Label, MAX_CHECK_ITEMS, MAX_CHECK_TEXT, MAX_LABELS, MAX_TITLE, Repeat,
+    TimeOfDay,
+};
 use crate::store;
 use crate::theme::{LABEL_COLORS, Palette};
 use crate::widgets::{
@@ -40,6 +43,17 @@ enum LabelOp {
 }
 
 impl LevhaApp {
+    /// Keeps what was typed in a card's window but not yet added: a checklist
+    /// item joins the list, a comment waits for the card to be opened again.
+    fn keep_unsent(&mut self, ed: &mut CardEditor) {
+        add_item(ed);
+        if ed.new_comment.trim().is_empty() {
+            self.comment_drafts.remove(&ed.id);
+        } else {
+            self.comment_drafts.insert(ed.id, ed.new_comment.clone());
+        }
+    }
+
     /// Shows the card window. Returns false once it should close.
     pub(crate) fn card_modal(&mut self, ctx: &egui::Context, ed: &mut CardEditor) -> bool {
         let Some(project_id) = self.board.active_project_id else {
@@ -113,7 +127,8 @@ impl LevhaApp {
         let width = WIDTH.min(screen.width() - 48.0);
         let inside = width - MARGIN * 2.0;
         let max_height = (screen.height() - TOP - 24.0).max(320.0);
-        let id = Id::unique("card-modal");
+        // By card: text boxes inside keep their own undo history by id.
+        let id = Id::unique(("card-modal", ed.id));
         let area = egui::Modal::default_area(id).anchor(egui::Align2::CENTER_TOP, vec2(0.0, TOP));
         let response = egui::Modal::new(id)
             .area(area)
@@ -152,6 +167,7 @@ impl LevhaApp {
                         .show(ui, |ui| {
                             let title = ui.add(
                                 TextEdit::multiline(&mut ed.draft.title)
+                                    .char_limit(MAX_TITLE)
                                     .font(semibold(20.0))
                                     .frame(Frame::NONE)
                                     .desired_rows(1)
@@ -313,16 +329,9 @@ impl LevhaApp {
         if self.modal_closes(&response) {
             keep = false;
         }
-        // Closing keeps what was typed but not yet added: a checklist item
-        // joins the list, a comment waits for the card to be opened again.
         let leaving = !keep || archive || save_template || edit_fields;
         if leaving {
-            add_item(ed);
-            if ed.new_comment.trim().is_empty() {
-                self.comment_drafts.remove(&ed.id);
-            } else {
-                self.comment_drafts.insert(ed.id, ed.new_comment.clone());
-            }
+            self.keep_unsent(ed);
         }
 
         for op in ops {
@@ -357,6 +366,7 @@ impl LevhaApp {
         }
         if let Some(next) = self.apply_card_ops(ctx, project_id, ed, card_ops) {
             // Save this card first, then open the linked one.
+            self.keep_unsent(ed);
             if self.board.save_card(project_id, &ed.draft) {
                 self.touch();
             }
@@ -387,7 +397,9 @@ impl LevhaApp {
             return false;
         }
         if save_template {
-            self.board.save_card(project_id, &ed.draft);
+            if self.board.save_card(project_id, &ed.draft) {
+                self.touch();
+            }
             self.dialog = crate::app::Dialog::SaveCardTemplate {
                 project_id,
                 card_id: ed.id,
@@ -708,6 +720,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
     }
     let mut remove = None;
     let mut next = None;
+    let card = ed.id;
     let width = ui.available_width();
     ui.spacing_mut().item_spacing.y = 5.0;
     for (index, item) in ed.draft.checklist.iter_mut().enumerate() {
@@ -717,7 +730,8 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
             let color = if item.done { p.text_secondary } else { p.ink };
             let edit = ui.add(
                 TextEdit::multiline(&mut item.text)
-                    .id(check_item_id(index))
+                    .id(check_item_id(card, index))
+                    .char_limit(MAX_CHECK_TEXT)
                     .frame(Frame::NONE)
                     .margin(Margin::symmetric(0, 4))
                     .desired_rows(1)
@@ -750,13 +764,22 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
     }
     if let Some(index) = next {
         if index < total {
-            ui.memory_mut(|memory| memory.request_focus(check_item_id(index)));
+            ui.memory_mut(|memory| memory.request_focus(check_item_id(card, index)));
         } else {
             ed.focus_new_item = true;
         }
     }
     let deleted = remove.map(|index| {
         ed.draft.checklist.remove(index);
+        // The rows below move up one box; Ctrl+Z there must not bring back
+        // what another item said.
+        for row in index..total {
+            let id = check_item_id(card, row);
+            if let Some(mut state) = TextEdit::load_state(ui.ctx(), id) {
+                state.clear_undoer();
+                state.store(ui.ctx(), id);
+            }
+        }
         t().item_deleted
     });
     if total < MAX_CHECK_ITEMS {
@@ -766,6 +789,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
             let typing = !ed.new_item.trim().is_empty();
             let response = ui.add(
                 TextEdit::singleline(&mut ed.new_item)
+                    .char_limit(MAX_CHECK_TEXT)
                     .id_salt("new-check-item")
                     .hint_text(t().add_item_hint)
                     .desired_width(if typing { width - 90.0 } else { width })
@@ -789,8 +813,10 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
     deleted
 }
 
-fn check_item_id(index: usize) -> Id {
-    Id::unique(("check-item", index))
+/// A checklist row's text box. It names the card, because a box keeps its own
+/// undo history under its id.
+fn check_item_id(card: u64, index: usize) -> Id {
+    Id::unique(("check-item", card, index))
 }
 
 fn popup(response: &egui::Response) -> egui::Popup<'_> {

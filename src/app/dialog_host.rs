@@ -30,6 +30,8 @@ impl LevhaApp {
                 Outcome::Confirm => {
                     if self.board.save_search(name, query) {
                         self.touch();
+                    } else if self.board.saved_searches.len() >= crate::model::MAX_SAVED_SEARCHES {
+                        self.note(ctx, t().limit_reached);
                     }
                     false
                 }
@@ -50,6 +52,8 @@ impl LevhaApp {
                     if self.board.save_project_as_template(*id, name) {
                         self.note(ctx, t().template_saved);
                         self.touch();
+                    } else {
+                        self.note(ctx, t().limit_reached);
                     }
                     false
                 }
@@ -77,6 +81,8 @@ impl LevhaApp {
                     {
                         self.note(ctx, t().card_template_saved);
                         self.touch();
+                    } else {
+                        self.note(ctx, t().limit_reached);
                     }
                     false
                 }

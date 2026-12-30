@@ -491,4 +491,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Ta fascikla ne može da se koristi: Levha ne može da piše u nju.",
     sync_changes_in: "Stigle su izmene sa drugog računara.",
     sync_copy_merged: "Spojena je neusaglašena kopija sa drugog računara.",
+    limit_reached: "Dostignuto je ograničenje. Izbrišite nešto da biste dodali novo.",
 };

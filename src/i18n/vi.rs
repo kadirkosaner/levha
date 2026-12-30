@@ -493,4 +493,5 @@ has:attachment · has:comment   no:attachment   no:comment",
     sync_failed: "Không dùng được thư mục đó: Levha không ghi được vào đấy.",
     sync_changes_in: "Đã nhận thay đổi từ máy khác.",
     sync_copy_merged: "Đã gộp một bản sao xung đột từ máy khác.",
+    limit_reached: "Đã đạt giới hạn. Hãy xóa bớt một mục để thêm mục mới.",
 };

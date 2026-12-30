@@ -25,7 +25,13 @@ pub(crate) fn text_modal(
     confirm: &str,
 ) -> Outcome {
     let mut outcome = Outcome::Open;
-    let response = egui::Modal::new(Id::unique(("text-modal", title)))
+    let id = Id::unique(("text-modal", title));
+    // Not shown in the frame before this one: it has just been opened.
+    let frame = ctx.cumulative_frame_nr();
+    let last = ctx.data_mut(|data| data.get_temp::<u64>(id));
+    let opened = last.is_none_or(|last| last + 1 < frame);
+    ctx.data_mut(|data| data.insert_temp(id, frame));
+    let response = egui::Modal::new(id)
         .frame(modal_frame(p, 24))
         .show(ctx, |ui| {
             ui.set_width(360.0);
@@ -47,6 +53,8 @@ pub(crate) fn text_modal(
             );
             if ui.memory(|memory| memory.focused().is_none()) {
                 response.request_focus();
+            }
+            if opened {
                 // What is there already is selected, ready to be typed over.
                 let mut state = TextEdit::load_state(ui.ctx(), response.id).unwrap_or_default();
                 let all = egui::text::CCursorRange::two(
@@ -54,6 +62,8 @@ pub(crate) fn text_modal(
                     egui::text::CCursor::new(value.chars().count()),
                 );
                 state.cursor.set_char_range(Some(all));
+                // Ctrl+Z must not bring back the name of something else.
+                state.clear_undoer();
                 state.store(ui.ctx(), response.id);
             }
             let submit = ui.input(|input| input.key_pressed(Key::Enter));
