@@ -13,6 +13,8 @@ pub(crate) struct QuickAdd {
     rehide: bool,
     /// The new card's date, when it is added from a day of the calendar.
     due: Option<NaiveDate>,
+    /// Dates and labels in the title stay plain words.
+    plain: bool,
 }
 
 impl LevhaApp {
@@ -54,6 +56,7 @@ impl LevhaApp {
             column,
             rehide,
             due: None,
+            plain: false,
         });
     }
 
@@ -82,6 +85,7 @@ impl LevhaApp {
         let Some(project) = self.board.projects.get(&state.project) else {
             return false;
         };
+        let labels = project.labels.clone();
         let lists: Vec<(u64, String)> = project
             .column_order
             .iter()
@@ -110,6 +114,15 @@ impl LevhaApp {
                 );
                 if ui.memory(|memory| memory.focused().is_none()) {
                     field.request_focus();
+                }
+                let typed = board_view::typed_title(&state.title, state.plain, &labels, self.today);
+                if typed.found() {
+                    let text = typed.summary(&labels, self.today);
+                    state.plain = board_view::typed_note(ui, &text, p);
+                } else if state.title.is_empty() {
+                    state.plain = false;
+                    let hint = RichText::new(t().quick_add_smart_hint);
+                    ui.label(hint.size(12.0).color(p.text_tertiary));
                 }
                 ui.add_space(6.0);
                 // The project and the list share the width.
@@ -180,11 +193,16 @@ impl LevhaApp {
                 .and_then(|project| project.columns.get(&state.column))
                 .map(|column| column.title.clone())
                 .unwrap_or_default();
-            let added =
-                self.board
-                    .add_card(state.project, state.column, &state.title, "", now_unix());
-            if let Some(card) = added {
-                self.board.set_due(state.project, card, state.due);
+            let mut typed = board_view::typed_title(&state.title, state.plain, &labels, self.today);
+            // A day picked on the calendar holds unless another was typed; a
+            // time alone means that day.
+            if typed.due.is_none() || typed.day_guessed {
+                typed.due = state.due.or(typed.due);
+            }
+            let added = self
+                .board
+                .add_typed_card(state.project, state.column, &typed, now_unix());
+            if added.is_some() {
                 self.quick_add_last = Some((state.project, state.column));
                 self.touch();
                 self.note(ctx, fill(t().quick_added, &[&list]));

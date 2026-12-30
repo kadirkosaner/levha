@@ -12,7 +12,7 @@ use crate::history::History;
 use crate::i18n::{self, Lang, fill, t};
 use crate::icons::{self, icon};
 use crate::model::{
-    BACKGROUND_COUNT, Board, Card, DueState, Label, MAX_COLUMNS, format_day, format_long,
+    BACKGROUND_COUNT, Board, Card, CardOrder, DueState, Label, MAX_COLUMNS, format_day, format_long,
 };
 use crate::settings::SettingsSection;
 use crate::store::{self, now_unix};
@@ -93,6 +93,8 @@ struct Composer {
     title: String,
     /// Takes the keyboard once, when it opens.
     focus: bool,
+    /// Dates and labels in the titles stay plain words.
+    plain: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -223,6 +225,9 @@ enum BoardAction {
     RenameColumn(u64, String),
     DeleteColumn(u64),
     ShiftColumn(u64, i32),
+    /// To this place among the lists, counted without it.
+    PlaceColumn(u64, usize),
+    SortColumn(u64, CardOrder),
     Collapse(u64, bool),
     Limit(u64),
     ArchiveAll(u64),
@@ -526,6 +531,7 @@ impl LevhaApp {
             column_id,
             title,
             focus: true,
+            plain: false,
         });
     }
 

@@ -1009,6 +1009,16 @@ pub struct Strings {
     pub time_by_project: &'static str,
     pub time_by_card: &'static str,
     pub no_time_yet: &'static str,
+    pub sort_list: &'static str,
+    pub sort_choices: [&'static str; 5],
+    pub list_sorted: &'static str,
+    pub typed_words_hint: &'static str,
+    pub quick_add_smart_hint: &'static str,
+    pub columns_button: &'static str,
+    pub print: &'static str,
+    pub print_failed: &'static str,
+    pub edit_title: &'static str,
+    pub done_on_board: &'static str,
 }
 
 #[cfg(test)]

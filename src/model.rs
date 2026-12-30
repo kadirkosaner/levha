@@ -119,6 +119,27 @@ pub struct CheckItem {
     pub due: Option<NaiveDate>,
 }
 
+/// Ways to put a list's cards in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CardOrder {
+    Date,
+    Name,
+    Label,
+    Priority,
+    Newest,
+}
+
+impl CardOrder {
+    /// In the order of `Strings::sort_choices`.
+    pub const ALL: [CardOrder; 5] = [
+        CardOrder::Date,
+        CardOrder::Name,
+        CardOrder::Label,
+        CardOrder::Priority,
+        CardOrder::Newest,
+    ];
+}
+
 /// A time of day on a due date, in local time.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TimeOfDay {
@@ -1289,6 +1310,61 @@ impl Board {
             project.cards.remove(&card_id);
         }
         true
+    }
+
+    /// Puts a list at `index`, counted without the list itself.
+    pub fn place_column(&mut self, project_id: u64, column_id: u64, index: usize) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let Some(from) = project.column_order.iter().position(|id| *id == column_id) else {
+            return false;
+        };
+        project.column_order.remove(from);
+        let to = index.min(project.column_order.len());
+        project.column_order.insert(to, column_id);
+        from != to
+    }
+
+    /// Puts a list's cards in order, once. Cards with nothing to order them
+    /// by go last, and equal ones keep their places.
+    pub fn sort_column(&mut self, project_id: u64, column_id: u64, order: CardOrder) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let Project {
+            columns,
+            cards,
+            labels,
+            ..
+        } = project;
+        let Some(column) = columns.get_mut(&column_id) else {
+            return false;
+        };
+        let before = column.card_ids.clone();
+        let last = usize::MAX;
+        column.card_ids.sort_by_cached_key(|id| {
+            let card = &cards[id];
+            let none = (last, String::new(), None);
+            match order {
+                CardOrder::Date => match card.due_key() {
+                    Some(key) => (0, String::new(), Some(key)),
+                    None => none,
+                },
+                CardOrder::Name => (0, crate::filter::fold(&card.title), None),
+                CardOrder::Label => {
+                    // The project's own order of labels.
+                    let first = labels.iter().position(|l| card.labels.contains(&l.id));
+                    (first.unwrap_or(last), String::new(), None)
+                }
+                CardOrder::Priority => {
+                    let rank = usize::from(MAX_PRIORITY - card.priority.min(MAX_PRIORITY));
+                    (rank, String::new(), None)
+                }
+                CardOrder::Newest => (last - card.created_at.max(0) as usize, String::new(), None),
+            }
+        });
+        column.card_ids != before
     }
 
     pub fn shift_column(&mut self, project_id: u64, column_id: u64, direction: i32) -> bool {
@@ -2654,6 +2730,39 @@ mod tests {
             .map(|column_id| project.columns[column_id].title.as_str())
             .collect();
         assert_eq!(titles, ["Yapılacak", "Sürüyor", "Bitti"]);
+    }
+
+    #[test]
+    fn a_list_sorts_its_cards_and_moves_among_the_others() {
+        let mut board = Board::empty();
+        let id = board.add_project("Work");
+        let lists = board.projects[&id].column_order.clone();
+        let cards = ["Ink", "apple", "Bread"].map(|title| {
+            board
+                .add_card(id, lists[0], title, "", title.len() as i64)
+                .unwrap()
+        });
+        let day = NaiveDate::from_ymd_opt(2027, 1, 2);
+        board.set_due(id, cards[2], day);
+        board.set_priority(id, cards[0], 1);
+        let label = board.projects[&id].labels[0].id;
+        board.toggle_label_on(id, &[cards[1]], label);
+        let mut sorted = |order| {
+            board.sort_column(id, lists[0], order);
+            board.projects[&id].columns[&lists[0]].card_ids.clone()
+        };
+        assert_eq!(sorted(CardOrder::Name), [cards[1], cards[2], cards[0]]);
+        assert_eq!(sorted(CardOrder::Date), [cards[2], cards[1], cards[0]]);
+        assert_eq!(sorted(CardOrder::Label), [cards[1], cards[2], cards[0]]);
+        assert_eq!(sorted(CardOrder::Priority), [cards[0], cards[1], cards[2]]);
+        assert_eq!(sorted(CardOrder::Newest)[2], cards[0]);
+
+        assert!(board.place_column(id, lists[0], 2));
+        assert_eq!(
+            board.projects[&id].column_order,
+            [lists[1], lists[2], lists[0]]
+        );
+        assert!(!board.place_column(id, lists[0], 9), "already last");
     }
 
     #[test]
