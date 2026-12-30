@@ -4,6 +4,18 @@
 
 Levha'daki önemli değişiklikler. Türkçe notlar 2.2.0 ile başlar; önceki sürümler [İngilizce listede](CHANGELOG.md).
 
+## [3.1.0] - 2026-12-30
+
+### Eklendi
+- **Ekran görüntüsü yapıştırma**: açık ya da seçili karta Ctrl+V ile yapıştırın; resim olarak eklenir.
+- **Hafta görünümü**: takvimde saatli kartlar kendi saatinde, tahmini süresi kadar uzun durur. Kartı başka bir saate sürükleyin ya da boş bir saate tıklayıp oraya kart ekleyin.
+- **Küçük pencere**: Günüm ya da bir kısa liste, diğer pencerelerin üstünde duran küçük bir pencerede açılır; Levha tepsideyken de kalır. Bugün sayfasından ya da listeden açın.
+- **Odak süresi**: kaç dakika çalışıp kaç dakika dinleneceğinizi belirleyin ve bir kartta başlatın. Süre karta yazılır; ne zaman bırakacağınızı ve molanın bittiğini bir bildirim söyler.
+- **Takvim dosyası (.ics)**: son tarihleri Google Takvim, Outlook ya da Apple Takvim için kaydedin; Ayarlar → İçe ve dışa aktarma altında.
+
+### Düzeltildi
+- Levha ile diğer programlar arasında kopyalayıp yapıştırma. Şimdiye kadar metin yalnızca Levha'nın içinde kopyalanıp yapıştırılabiliyordu.
+
 ## [3.0.0] - 2026-12-30
 
 Şimdiye kadarki en büyük güncelleme. **Bilgisayarlar arasında eşitleme yapıyorsanız hepsini birlikte güncelleyin:** eski sürüm, yeni bilgileri (bağlantılar, süreler, kurallar, kısa listeler) kaydederken siler.

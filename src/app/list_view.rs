@@ -85,6 +85,10 @@ impl LevhaApp {
             self.dialog = Dialog::RenameQuickList { id, name };
             ui.close();
         }
+        if ui.button(t().open_small_window).clicked() {
+            self.open_small_window(ui.ctx(), crate::mini::Page::List(id));
+            ui.close();
+        }
         let some = ticked > 0;
         if ui.add_enabled(some, Button::new(t().untick_all)).clicked() {
             self.board.untick_all(id);
@@ -138,6 +142,12 @@ impl LevhaApp {
                     ui.set_height(40.0);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         overflow_menu(ui, p, t().lists, |ui| self.quick_list_menu(ui, id));
+                        if outline_icon_button(ui, icons::EXTERNAL, t().small_window, p)
+                            .on_hover_text(t().small_window_hint)
+                            .clicked()
+                        {
+                            self.open_small_window(ctx, crate::mini::Page::List(id));
+                        }
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                             let title = RichText::new(&list.name).font(semibold(18.0)).color(p.ink);
                             let title = Button::new(title).frame(false).truncate();
@@ -433,7 +443,7 @@ fn drop_line(
 }
 
 /// The box in front of something to tick.
-pub(super) fn tick_box(painter: &egui::Painter, center: Pos2, done: bool, p: Palette) {
+pub(crate) fn tick_box(painter: &egui::Painter, center: Pos2, done: bool, p: Palette) {
     let rect = Rect::from_center_size(center, vec2(16.0, 16.0));
     if done {
         painter.rect_filled(rect, 4, p.success);

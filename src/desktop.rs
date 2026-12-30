@@ -154,6 +154,14 @@ impl Desktop {
         }
     }
 
+    /// Brings the main window back, from the tray too.
+    pub fn show_window(&self, ctx: &egui::Context) {
+        #[cfg(windows)]
+        self.windows.show();
+        self.hidden.store(false, Ordering::Relaxed);
+        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+    }
+
     /// Once per press of the quick-add shortcut: `Some(was_hidden)`, so the
     /// window can go back to the tray after the card is added.
     pub fn take_quick_add(&self) -> Option<bool> {
@@ -350,6 +358,12 @@ mod windows {
             }));
         }
 
+        pub fn show(&self) {
+            if let Some(hwnd) = self.hwnd {
+                show_window(hwnd);
+            }
+        }
+
         pub fn hide(&self) {
             if let Some(hwnd) = self.hwnd {
                 // SAFETY: the handle is this program's own main window.
@@ -435,7 +449,8 @@ mod windows {
     ) {
         let mut sent = HashSet::new();
         loop {
-            std::thread::sleep(Duration::from_secs(20));
+            // Often enough for the end of a focus time.
+            std::thread::sleep(Duration::from_secs(3));
             if !enabled.load(Ordering::Relaxed) {
                 continue;
             }

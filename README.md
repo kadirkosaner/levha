@@ -32,14 +32,14 @@ Click a card to open it:
 - The buttons under the title add a label, a date, a checklist, a file, a priority, a link, a time or a cover. The `···` in the corner saves the card as a template, prints, archives or deletes it.
 - **Priority**: low, medium or high, as a small flag.
 - **Linked cards**: say that a card waits for another one, or make smaller cards part of a bigger one. A waiting card shows a lock until the other is done, and a bigger card counts its finished parts. Links work across projects.
-- **Time**: start the timer while you work on a card, or type the time in, and compare it with your estimate. The running timer shows in the status bar.
+- **Time**: start the timer while you work on a card, or type the time in, and compare it with your estimate. The running timer shows in the status bar. **Focus** runs the timer for as many minutes as you set, then a break as long as you set.
 - **Labels**: each project starts with six (Easy, Waiting, Important, Urgent, Idea, Info). On the card they show as a small colored dot and a name. Rename them, recolor them or add your own.
 - **Due date** from a calendar, with an optional **time** and **start date**. A date turns yellow when it is close and red when it is late; a green check marks it done.
 - **Reminder** on the day or 1, 2 or 7 days before the due date, at a time you pick, and **Repeat** every day, week or month, every few of them, or on weekdays only. When a repeating card is done, the next one opens below it.
 - **Cover**: a soft colored band, or one of the card's images.
 - **Checklist** with progress on the card, such as `☑ 2/4`. Click that count to open the checklist on the board and tick items there. Items can have a date, be dragged into order, and be turned into cards of their own.
 - **Description** in Markdown: headings, **bold**, *italic*, lists, task boxes you can tick (`- [ ]`), quotes, `code` and links. `[[Card title]]` links to another card in the project. Click the description to edit it.
-- **Attachments**: add files with the **Attachment** button or drop them onto the card window. Images show a thumbnail. Files are copied into Levha's data folder, so the card keeps them even if the original moves.
+- **Attachments**: add files with the **Attachment** button or drop them onto the card window, or paste a screenshot with Ctrl+V. Images show a thumbnail. Files are copied into Levha's data folder, so the card keeps them even if the original moves.
 - **Comments**, and behind **Show history** when the card was created, moved, archived, restored or marked done.
 
 Changes are saved as you make them. Close the card with Esc, the × button or a click outside. Right-click a card, on the board or in any other view, to label it, date it, move it, copy it or archive it without opening it.
@@ -55,11 +55,11 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 - **Timeline** shows cards as bars over days, weeks or months, with arrows between linked cards. Drag a bar to move it, or its end to make it longer. Click a day in the row of a card without a date to give it one.
 - **Table** lists every card with its list, labels, due date, priority, custom fields, checklist progress and creation date. Click a cell to change it where it stands, a column heading to sort, and **Columns** to hide what you don't need. The card names stay in sight when you scroll sideways.
 - **Summary** shows number tiles (finished in the last seven days, overdue, open, due in the next seven days; click overdue or due to see those cards), a bar chart of cards finished per week, cards per list and the most overdue cards. If you use the timer, it also adds up your time by week, project and card.
-- **Calendar**, the tab beside Board, shows the month with each card on its due date, or on every day from its start date to its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day. Click a day to add a card due then.
+- **Calendar**, the tab beside Board, shows the month with each card on its due date, or on every day from its start date to its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day. Click a day to add a card due then. **Week** shows the days with their hours: drag a card to the hour you want.
 
 **Quick lists**
 
-For things that don't need a board, such as shopping: press **+** beside **Quick lists** in the sidebar, name the list and type. Tick things off, clear the ticked ones, or untick them all to use the list again next week. Paste several lines and each becomes an item.
+For things that don't need a board, such as shopping: press **+** beside **Quick lists** in the sidebar, name the list and type. Tick things off, clear the ticked ones, or untick them all to use the list again next week. Paste several lines and each becomes an item. **Small window** keeps the list, or My day, in a little window on top of the others.
 
 ![A quick list](docs/quick-list.png)
 
@@ -105,7 +105,7 @@ The ⋯ menu of a project, in the sidebar or above the board, opens **Project se
 
 **Spreadsheet export**
 
-Settings → Import and export → **Spreadsheet (CSV)** saves the open project's cards for Excel or Google Sheets, custom fields included.
+Settings → Import and export → **Spreadsheet (CSV)** saves the open project's cards for Excel or Google Sheets, custom fields included. **Calendar file (.ics)** saves the due dates of this project or of all projects for Google Calendar, Outlook or Apple Calendar.
 
 **Sync between computers**
 

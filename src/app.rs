@@ -52,6 +52,7 @@ mod today_view;
 
 pub(crate) use card_menu::{CardCommand, CardMenu, card_menu, due_rows, label_row};
 pub(crate) use chrome::row_close;
+pub(crate) use list_view::tick_box;
 
 /// How far beyond a list's visible part cards are still drawn, so they are
 /// ready as soon as they scroll in.
@@ -67,6 +68,8 @@ pub(crate) struct CardDrag {
     pub card_id: u64,
     /// On the calendar, the day it was picked up from.
     pub day: Option<NaiveDate>,
+    /// Picked up from the hours of a day: how many minutes below its start.
+    pub held: Option<i32>,
 }
 
 /// How the open project is shown.
@@ -289,6 +292,10 @@ pub struct LevhaApp {
     pub(crate) table_sort: crate::table_view::TableSort,
     /// First day of the month the calendar shows.
     pub(crate) calendar_month: NaiveDate,
+    /// The Monday of the week the calendar shows, when it shows weeks.
+    pub(crate) calendar_week: Option<NaiveDate>,
+    pub(crate) focus: Option<crate::focus::Focus>,
+    pub(crate) mini: crate::mini::Mini,
     pub(crate) timeline: crate::timeline_view::Timeline,
     pub(crate) table_edit: Option<crate::table_view::CellEdit>,
     /// The board was swapped for another; rules leave its cards alone.
@@ -438,6 +445,9 @@ impl LevhaApp {
             board_mode: BoardMode::Lists,
             table_sort: Default::default(),
             calendar_month: today.with_day(1).unwrap_or(today),
+            calendar_week: None,
+            focus: None,
+            mini: Default::default(),
             timeline: Default::default(),
             table_edit: None,
             board_replaced: false,
@@ -636,7 +646,7 @@ impl LevhaApp {
     }
 
     /// The open card window shows what a rule just changed on its card.
-    fn refresh_open_card(&mut self) {
+    pub(crate) fn refresh_open_card(&mut self) {
         let project = self.board.active_project_id;
         if let Dialog::Card(editor) = &mut self.dialog
             && let Some(card) = project.and_then(|id| self.board.card(id, editor.id))
@@ -693,6 +703,7 @@ impl LevhaApp {
 
 impl eframe::App for LevhaApp {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.stop_focus();
         self.end_list_edit();
         if let Some(edit) = self.table_edit.take() {
             self.end_table_edit(&edit);
@@ -719,6 +730,7 @@ impl eframe::App for LevhaApp {
             && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
         if matches!(self.dialog, Dialog::None) {
             self.keyboard(&ctx);
+            self.paste_on_board(&ctx);
         }
 
         if self.prefs.status_bar {
@@ -741,7 +753,10 @@ impl eframe::App for LevhaApp {
         if matches!(self.dialog, Dialog::None) {
             self.bulk_bar(&ctx);
         }
+        self.focus_tick(&ctx);
         self.reminders(&ctx);
+        self.focus_banner(&ctx);
+        self.small_window(&ctx);
         self.toast(&ctx);
         self.typing_before = ctx.egui_wants_keyboard_input();
 
@@ -846,6 +861,19 @@ impl LevhaApp {
 }
 
 impl LevhaApp {
+    /// A picture pasted on the board goes to the highlighted card.
+    fn paste_on_board(&mut self, ctx: &egui::Context) {
+        let Some(image) = crate::card_modal::pasted_image(ctx) else {
+            return;
+        };
+        match (self.board.active_project_id, self.selected) {
+            (Some(project), Some(card)) if self.showing_board() => {
+                self.attach_pasted(ctx, project, card, &image);
+            }
+            _ => self.note(ctx, t().paste_where),
+        }
+    }
+
     pub(crate) fn selected_card(&self) -> Option<u64> {
         self.selected
     }

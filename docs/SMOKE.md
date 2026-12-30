@@ -52,6 +52,15 @@ Run against a Release build of Levha on Windows. Tick each item once.
 - [ ] **Export board…** writes a JSON; **Restore from file…** loads it.
 - [ ] **Import from Trello…** with a small export; preview then import; Ctrl+Z undoes.
 
+## New in 3.1
+
+- [ ] Copy text in another program and paste it in Levha, and the other way round.
+- [ ] Win+Shift+S, then Ctrl+V in an open card, and on a highlighted card on the board.
+- [ ] Calendar → Week: drag a card to an hour, to **All day** and back; click an empty hour.
+- [ ] Today → **Small window**: stays on top, tick a card, open one. Close Levha to the tray: it stays and still works. Restart: it is where it was.
+- [ ] Set focus to 1 minute and the break to 1, start it on a card, close to the tray: both notifications arrive and one minute is logged.
+- [ ] Import a saved `.ics` file into Google Calendar or Outlook.
+
 ## New in 3.0
 
 - [ ] Timeline: drag a bar, then its end; click a day for a card without a date.

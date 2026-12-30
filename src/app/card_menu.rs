@@ -15,6 +15,7 @@ pub(crate) enum CardCommand {
     MoveToProject(u64),
     Priority(u8),
     ToggleMyDay,
+    Focus,
     Duplicate,
     /// The checklist on the board, shown or hidden.
     ToggleChecklist,
@@ -92,6 +93,10 @@ impl CardMenu<'_> {
         };
         if ui.button(text).clicked() {
             row_set(&mut command, CardCommand::ToggleMyDay);
+            ui.close();
+        }
+        if ui.button(t().focus_start).clicked() {
+            row_set(&mut command, CardCommand::Focus);
             ui.close();
         }
         ui.separator();
@@ -357,6 +362,7 @@ impl LevhaApp {
                     }
                 }
             }
+            CardCommand::Focus => self.start_focus(project_id, card_id),
             CardCommand::Duplicate => {
                 for id in &ids {
                     changed |= self

@@ -1024,6 +1024,7 @@ impl LevhaApp {
                 ui,
                 drag_id,
                 CardDrag {
+                    held: None,
                     card_id: card.id,
                     day: None,
                 },

@@ -1,6 +1,7 @@
 //! The calendar view of a project: a month grid with each card on its due
 //! date. Dragging a card to another day changes its due date; cards without
 //! one wait in a column on the right and get a date when dropped on a day.
+//! `week_view` shows a week with its hours instead.
 
 use chrono::{Datelike, Duration, Months, NaiveDate};
 use eframe::egui::{
@@ -11,35 +12,41 @@ use eframe::egui::{
 use crate::app::{CardCommand, CardDrag, LevhaApp, card_menu};
 use crate::i18n::{self, fill, t};
 use crate::icons;
-use crate::model::{Board, Card, DueState};
+use crate::model::{Board, Card, DueState, TimeOfDay, format_day};
 use crate::theme::{Palette, label_color};
-use crate::widgets::{quiet_icon, semibold};
+use crate::widgets::{quiet_icon, segmented, semibold};
 
 const UNDATED_WIDTH: f32 = 230.0;
-const CHIP_HEIGHT: f32 = 22.0;
+pub(crate) const CHIP_HEIGHT: f32 = 22.0;
 
-enum CalendarAction {
+pub(crate) enum CalendarAction {
+    /// The day, and the time or none.
+    SetDueAt(u64, NaiveDate, Option<TimeOfDay>),
+    Week(NaiveDate),
     SetDue(u64, Option<NaiveDate>),
     Month(NaiveDate),
     Card(u64, CardCommand),
     /// Add a card due on this day.
-    Add(NaiveDate),
+    Add(NaiveDate, Option<TimeOfDay>),
 }
 
 /// One card as the calendar needs it.
-struct Entry {
-    id: u64,
-    title: String,
-    due: Option<NaiveDate>,
+pub(crate) struct Entry {
+    pub id: u64,
+    pub title: String,
+    pub due: Option<NaiveDate>,
+    /// The time on the due date, and how many minutes it takes.
+    pub at: Option<TimeOfDay>,
+    pub minutes: Option<u32>,
     start: Option<NaiveDate>,
     /// "14:00" when the card has a time.
     time: Option<String>,
-    state: Option<DueState>,
-    color: Option<Color32>,
+    pub state: Option<DueState>,
+    pub color: Option<Color32>,
 }
 
 impl Entry {
-    fn spans(&self, day: NaiveDate) -> bool {
+    pub(crate) fn spans(&self, day: NaiveDate) -> bool {
         match (self.start, self.due) {
             (Some(start), Some(due)) => start <= day && day <= due,
             (None, Some(due)) => day == due,
@@ -80,6 +87,8 @@ impl LevhaApp {
                 title: card.title.clone(),
                 due: card.due,
                 start: card.start,
+                at: card.due_time,
+                minutes: card.estimate,
                 time: card.due_time.map(|time| time.label()),
                 state: card.due_state(today),
                 color: card
@@ -91,6 +100,7 @@ impl LevhaApp {
             .collect();
 
         let month = self.calendar_month;
+        let week = self.calendar_week;
         let mut actions = Vec::new();
 
         // Month title and navigation.
@@ -105,27 +115,66 @@ impl LevhaApp {
                 .corner_radius(6)
                 .min_size(vec2(32.0, 28.0));
             if ui.add(button).clicked() {
-                actions.push(CalendarAction::Month(now));
+                actions.push(if week.is_some() {
+                    CalendarAction::Week(today)
+                } else {
+                    CalendarAction::Month(now)
+                });
             }
             ui.spacing_mut().item_spacing.x = 2.0;
             if quiet_icon(ui, icons::CHEVRON_LEFT, p)
-                .on_hover_text(t().prev_month)
+                .on_hover_text(if week.is_some() {
+                    t().prev_week
+                } else {
+                    t().prev_month
+                })
                 .clicked()
             {
-                actions.push(CalendarAction::Month(month - Months::new(1)));
+                actions.push(match week {
+                    Some(week) => CalendarAction::Week(week - Duration::days(7)),
+                    None => CalendarAction::Month(month - Months::new(1)),
+                });
             }
             if quiet_icon(ui, icons::CHEVRON_RIGHT, p)
-                .on_hover_text(t().next_month)
+                .on_hover_text(if week.is_some() {
+                    t().next_week
+                } else {
+                    t().next_month
+                })
                 .clicked()
             {
-                actions.push(CalendarAction::Month(month + Months::new(1)));
+                actions.push(match week {
+                    Some(week) => CalendarAction::Week(week + Duration::days(7)),
+                    None => CalendarAction::Month(month + Months::new(1)),
+                });
             }
             ui.add_space(8.0);
-            ui.label(
-                RichText::new(i18n::format_month_in(i18n::current(), month))
-                    .font(semibold(16.0))
-                    .color(p.ink),
-            );
+            let mut weekly = u8::from(week.is_some());
+            let size = vec2(160.0, 30.0);
+            let changed = ui.allocate_ui(size, |ui| {
+                segmented(ui, &[t().month, t().week], &mut weekly, p)
+            });
+            if changed.inner {
+                actions.push(match week {
+                    // The month most of the week is in.
+                    Some(week) => {
+                        let middle = week + Duration::days(3);
+                        CalendarAction::Month(middle.with_day(1).unwrap_or(middle))
+                    }
+                    None if month == now => CalendarAction::Week(today),
+                    None => CalendarAction::Week(month),
+                });
+            }
+            ui.add_space(8.0);
+            let title = match week {
+                Some(week) => format!(
+                    "{} – {}",
+                    format_day(week, today),
+                    format_day(week + Duration::days(6), today)
+                ),
+                None => i18n::format_month_in(i18n::current(), month),
+            };
+            ui.label(RichText::new(title).font(semibold(16.0)).color(p.ink));
         });
         ui.add_space(6.0);
 
@@ -142,7 +191,10 @@ impl LevhaApp {
         );
         ui.allocate_rect(full, Sense::hover());
 
-        self.month_grid(ui, grid, month, &self.board, &entries, &mut actions);
+        match week {
+            Some(week) => self.week_grid(ui, grid, week, &entries, &mut actions),
+            None => self.month_grid(ui, grid, month, &self.board, &entries, &mut actions),
+        }
         undated_column(ui, undated, &self.board, &entries, today, p, &mut actions);
 
         for action in actions {
@@ -150,13 +202,25 @@ impl LevhaApp {
                 CalendarAction::Card(id, command) => {
                     self.run_card_command(&ctx, project_id, id, command);
                 }
-                CalendarAction::Add(day) => self.open_quick_add_on(day),
+                CalendarAction::Add(day, time) => self.open_quick_add_on(day, time),
+                CalendarAction::SetDueAt(id, day, time) => {
+                    if self.board.set_due_at(project_id, id, day, time) {
+                        self.touch();
+                    }
+                }
                 CalendarAction::SetDue(id, due) => {
                     if self.board.set_due(project_id, id, due) {
                         self.touch();
                     }
                 }
-                CalendarAction::Month(first) => self.calendar_month = first,
+                CalendarAction::Month(first) => {
+                    self.calendar_week = None;
+                    self.calendar_month = first;
+                }
+                CalendarAction::Week(day) => {
+                    let past = i64::from(day.weekday().num_days_from_monday());
+                    self.calendar_week = Some(day - Duration::days(past));
+                }
             }
         }
     }
@@ -245,7 +309,7 @@ impl LevhaApp {
                 actions.push(CalendarAction::SetDue(payload.card_id, Some(due)));
             }
             if drop.clicked() {
-                actions.push(CalendarAction::Add(day));
+                actions.push(CalendarAction::Add(day, None));
             }
 
             // Day number, with today in a filled circle.
@@ -362,7 +426,7 @@ impl LevhaApp {
 /// card that spans several days is drawn lighter.
 /// `place` tells apart the same card in a day and in the list of all its cards.
 #[allow(clippy::too_many_arguments)]
-fn chip(
+pub(crate) fn chip(
     ui: &mut egui::Ui,
     place: &str,
     board: &Board,
@@ -380,6 +444,7 @@ fn chip(
         CardDrag {
             card_id: entry.id,
             day: on,
+            held: None,
         },
         |ui| {
             let (rect, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), Sense::click());

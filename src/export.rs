@@ -32,21 +32,11 @@ impl LevhaApp {
         let Some(project) = self.board.active() else {
             return;
         };
-        let name: String = project
-            .name
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == ' ' || c == '-' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
+        let name = file_name(&project.name);
         let today = Local::now().date_naive();
         let Some(path) = rfd::FileDialog::new()
             .add_filter("CSV", &["csv"])
-            .set_file_name(format!("{} {today}.csv", name.trim()))
+            .set_file_name(format!("{name} {today}.csv"))
             .save_file()
         else {
             return;
@@ -82,6 +72,21 @@ impl LevhaApp {
             }
         }
     }
+}
+
+/// A project's name as part of a file name.
+pub(crate) fn file_name(name: &str) -> String {
+    let name: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    name.trim().to_owned()
 }
 
 /// Excel splits CSV on the list separator of the computer's region, which

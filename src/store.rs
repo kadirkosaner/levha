@@ -135,6 +135,9 @@ pub struct Prefs {
     pub notifications: bool,
     /// Check GitHub for a newer Levha release when Settings → About opens.
     pub update_check: bool,
+    /// Focus time and the break after it, in minutes.
+    pub focus_minutes: u16,
+    pub break_minutes: u16,
 }
 
 impl Default for Prefs {
@@ -151,6 +154,8 @@ impl Default for Prefs {
             tray: true,
             notifications: true,
             update_check: true,
+            focus_minutes: 25,
+            break_minutes: 5,
         }
     }
 }
@@ -186,10 +191,16 @@ impl Prefs {
             tray: get(value, "tray").unwrap_or(defaults.tray),
             notifications: get(value, "notifications").unwrap_or(defaults.notifications),
             update_check: get(value, "update_check").unwrap_or(defaults.update_check),
+            focus_minutes: get::<u16>(value, "focus_minutes")
+                .unwrap_or(defaults.focus_minutes)
+                .clamp(1, crate::focus::MAX_WORK),
+            break_minutes: get::<u16>(value, "break_minutes")
+                .unwrap_or(defaults.break_minutes)
+                .min(crate::focus::MAX_BREAK),
         }
     }
 
-    const KEYS: [&str; 11] = [
+    const KEYS: [&str; 13] = [
         "theme",
         "compact",
         "language",
@@ -201,6 +212,8 @@ impl Prefs {
         "tray",
         "notifications",
         "update_check",
+        "focus_minutes",
+        "break_minutes",
     ];
 
     fn write(&self, object: &mut serde_json::Map<String, serde_json::Value>) {
@@ -218,6 +231,8 @@ impl Prefs {
         object.insert("tray".to_owned(), json!(self.tray));
         object.insert("notifications".to_owned(), json!(self.notifications));
         object.insert("update_check".to_owned(), json!(self.update_check));
+        object.insert("focus_minutes".to_owned(), json!(self.focus_minutes));
+        object.insert("break_minutes".to_owned(), json!(self.break_minutes));
     }
 }
 
@@ -359,9 +374,37 @@ pub fn copy_attachment(
         .filter(|name| !name.is_empty())
         .unwrap_or("file")
         .to_owned();
+    let (stored, target) = free_place(path, card_id, &name)?;
+    fs::copy(source, target).map_err(|_| AttachError::Io)?;
+    Ok((name, stored, size))
+}
+
+/// Saves a pasted picture as a PNG file among the card's attachments. Returns
+/// the relative path to store and the size.
+pub fn attach_image(
+    path: &Path,
+    card_id: u64,
+    name: &str,
+    pixels: &image::RgbaImage,
+) -> Result<(String, u64), AttachError> {
+    let (stored, target) = free_place(path, card_id, name)?;
+    pixels
+        .save_with_format(&target, image::ImageFormat::Png)
+        .map_err(|_| {
+            // No half-written picture is left behind.
+            let _ = fs::remove_file(&target);
+            AttachError::Io
+        })?;
+    let size = fs::metadata(&target).map_err(|_| AttachError::Io)?.len();
+    Ok((stored, size))
+}
+
+/// Where a new attachment goes: its path in the attachments folder, and the
+/// full one. The card's folder is made if needed.
+fn free_place(path: &Path, card_id: u64, name: &str) -> Result<(String, PathBuf), AttachError> {
     let dir = attachments_dir(path).join(card_id.to_string());
     fs::create_dir_all(&dir).map_err(|_| AttachError::Io)?;
-    let source_path = Path::new(&name);
+    let source_path = Path::new(name);
     let stem = source_path
         .file_stem()
         .and_then(|stem| stem.to_str())
@@ -371,14 +414,14 @@ pub fn copy_attachment(
         .and_then(|ext| ext.to_str())
         .map(|ext| format!(".{ext}"))
         .unwrap_or_default();
-    let mut stored = name.clone();
+    let mut stored = name.to_owned();
     let mut n = 2;
     while dir.join(&stored).exists() {
         stored = format!("{stem} ({n}){extension}");
         n += 1;
     }
-    fs::copy(source, dir.join(&stored)).map_err(|_| AttachError::Io)?;
-    Ok((name, format!("{card_id}/{stored}"), size))
+    let target = dir.join(&stored);
+    Ok((format!("{card_id}/{stored}"), target))
 }
 
 /// Every attachment file the current board or any backup copy refers to.

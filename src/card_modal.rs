@@ -92,6 +92,8 @@ impl LevhaApp {
             data_path: &data_path,
             today: self.today,
             titles: &titles,
+            focus: self.focus.filter(|focus| focus.card == ed.id),
+            focus_minutes: (self.prefs.focus_minutes, self.prefs.break_minutes),
         };
         let mut card_ops: Vec<CardOp> = Vec::new();
         let cover_image = card_now
@@ -114,6 +116,9 @@ impl LevhaApp {
         });
         if !dropped.is_empty() {
             card_ops.push(CardOp::AddFiles(dropped));
+        }
+        if let Some(image) = pasted_image(ctx) {
+            card_ops.push(CardOp::PasteImage(image));
         }
 
         let mut keep = true;
@@ -550,6 +555,14 @@ impl LevhaApp {
                         self.touch();
                     }
                 }
+                CardOp::StartFocus => self.start_focus(project_id, ed.id),
+                CardOp::StopFocus => self.stop_focus(),
+                CardOp::FocusMinutes(work, rest) => {
+                    self.prefs.focus_minutes = work;
+                    self.prefs.break_minutes = rest;
+                    self.touch();
+                }
+                CardOp::PasteImage(image) => self.attach_pasted(ctx, project_id, ed.id, &image),
                 CardOp::AddTime(minutes) => {
                     let now = store::now_unix();
                     if self.board.add_time(project_id, ed.id, minutes, now) {
@@ -564,6 +577,46 @@ impl LevhaApp {
             }
         }
         open
+    }
+
+    /// Saves a picture from the clipboard as an attachment of the card.
+    pub(crate) fn attach_pasted(
+        &mut self,
+        ctx: &egui::Context,
+        project_id: u64,
+        card_id: u64,
+        image: &egui::ColorImage,
+    ) {
+        let Some(card) = self.board.card(project_id, card_id) else {
+            return;
+        };
+        if card.attachments.len() >= crate::model::MAX_ATTACHMENTS {
+            let limit = &crate::model::MAX_ATTACHMENTS;
+            self.note(ctx, fill(t().attach_limit, &[limit]));
+            return;
+        }
+        let when = chrono::Local::now().format("%Y-%m-%d %H.%M.%S");
+        let name = format!("{} {when}.png", t().pasted_image);
+        let [width, height] = image.resolution().map(|side| side as u32);
+        let bytes = image
+            .pixels()
+            .iter()
+            .flat_map(|pixel| pixel.to_srgba_unmultiplied())
+            .collect();
+        let saved = image::RgbaImage::from_raw(width, height, bytes)
+            .filter(|_| width > 0 && height > 0)
+            .and_then(|pixels| store::attach_image(&self.path, card_id, &name, &pixels).ok());
+        let Some((file, size)) = saved else {
+            self.note(ctx, fill(t().attach_failed, &[&name]));
+            return;
+        };
+        let added = self
+            .board
+            .add_attachment(project_id, card_id, &name, &file, size);
+        if added.is_some() {
+            self.note_undo(ctx, t().image_pasted);
+            self.touch();
+        }
     }
 
     fn attach_files(
@@ -611,6 +664,16 @@ impl LevhaApp {
     }
 }
 
+/// A picture pasted in this frame, with Ctrl+V anywhere in the window.
+pub(crate) fn pasted_image(ctx: &egui::Context) -> Option<std::sync::Arc<egui::ColorImage>> {
+    ctx.input(|input| {
+        input.events.iter().find_map(|event| match event {
+            egui::Event::PasteImage(image) => Some(image.clone()),
+            _ => None,
+        })
+    })
+}
+
 /// What can be added to a card. The buttons are always here, even once the
 /// card has the thing: a popup belongs to the button that opened it, and
 /// would vanish with it after the first choice.
@@ -638,7 +701,11 @@ fn action_row(
         }
         let limit = store::MAX_ATTACHMENT_BYTES / 1024 / 1024;
         if outline_icon_button(ui, icons::PAPERCLIP, t().side_attachment, p)
-            .on_hover_text(fill(t().attach_hint, &[&limit]))
+            .on_hover_text(format!(
+                "{}\n{}",
+                fill(t().attach_hint, &[&limit]),
+                t().paste_hint
+            ))
             .clicked()
         {
             card_ops.push(CardOp::PickFiles);

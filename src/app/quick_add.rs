@@ -13,16 +13,23 @@ pub(crate) struct QuickAdd {
     rehide: bool,
     /// The new card's date, when it is added from a day of the calendar.
     due: Option<NaiveDate>,
+    /// The time of day, when it is added from the hours of a week.
+    time: Option<crate::model::TimeOfDay>,
     /// Dates and labels in the title stay plain words.
     plain: bool,
 }
 
 impl LevhaApp {
     /// Quick add for a day picked on the calendar.
-    pub(crate) fn open_quick_add_on(&mut self, day: NaiveDate) {
+    pub(crate) fn open_quick_add_on(
+        &mut self,
+        day: NaiveDate,
+        time: Option<crate::model::TimeOfDay>,
+    ) {
         self.open_quick_add(false);
         if let Dialog::QuickAdd(state) = &mut self.dialog {
             state.due = Some(day);
+            state.time = time;
         }
     }
 
@@ -56,6 +63,7 @@ impl LevhaApp {
             column,
             rehide,
             due: None,
+            time: None,
             plain: false,
         });
     }
@@ -102,7 +110,10 @@ impl LevhaApp {
                         .color(p.ink),
                 );
                 if let Some(due) = state.due {
-                    let text = format!("{}: {}", t().due_date, format_long(due));
+                    let mut text = format!("{}: {}", t().due_date, format_long(due));
+                    if let Some(time) = state.time {
+                        text = format!("{text} {}", time.label());
+                    }
                     ui.label(RichText::new(text).size(13.0).color(p.text_secondary));
                 }
                 ui.add_space(8.0);
@@ -198,6 +209,7 @@ impl LevhaApp {
             // time alone means that day.
             if typed.due.is_none() || typed.day_guessed {
                 typed.due = state.due.or(typed.due);
+                typed.time = typed.time.or(state.time);
             }
             let added = self
                 .board

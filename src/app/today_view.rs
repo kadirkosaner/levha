@@ -10,6 +10,12 @@ impl LevhaApp {
         self.dated_items(self.today + chrono::Duration::days(1))
     }
 
+    /// Unfinished cards due by a day, the oldest date first.
+    pub(crate) fn due_until(&self, until: NaiveDate) -> Vec<u64> {
+        let items = self.dated_items(until);
+        items.iter().map(|item| item.card.id).collect()
+    }
+
     /// Every unfinished card due by `until`, the oldest date first.
     fn dated_items(&self, until: NaiveDate) -> Vec<TodayItem> {
         let mut items = Vec::new();
@@ -97,6 +103,14 @@ impl LevhaApp {
                             .size(12.0)
                             .color(p.text_secondary),
                     );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if outline_icon_button(ui, icons::EXTERNAL, t().small_window, p)
+                            .on_hover_text(t().small_window_hint)
+                            .clicked()
+                        {
+                            self.open_small_window(ctx, crate::mini::Page::MyDay);
+                        }
+                    });
                 });
                 ui.add_space(8.0);
                 ScrollArea::vertical()

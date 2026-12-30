@@ -64,7 +64,23 @@ impl LevhaApp {
                     {
                         self.show_today();
                     }
-                    if let Some((project, card)) = self.board.running_timer()
+                    let focus = self
+                        .focus
+                        .filter(|focus| focus.phase != crate::focus::Phase::Over);
+                    if let Some(focus) = focus
+                        && let Some(on) = self.board.card(focus.project, focus.card)
+                    {
+                        let name: String = on.title.chars().take(40).collect();
+                        let what = if focus.phase == crate::focus::Phase::Work {
+                            t().focus
+                        } else {
+                            t().focus_break
+                        };
+                        let text = format!("{what} {} · {name}", focus.left(now_unix()));
+                        if status_item(ui, icons::TIMER, &text, p.ink).clicked() {
+                            self.open_card_in(focus.project, focus.card);
+                        }
+                    } else if let Some((project, card)) = self.board.running_timer()
                         && let Some(on) = self.board.card(project, card)
                     {
                         let name: String = on.title.chars().take(40).collect();

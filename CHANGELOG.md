@@ -4,6 +4,18 @@
 
 All notable changes to Levha are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## [3.1.0] - 2026-12-30
+
+### Added
+- **Paste a screenshot** with Ctrl+V into an open or highlighted card; it is attached as a picture.
+- **Week view** in the calendar: cards with a time stand at their hour, as tall as their estimate. Drag a card to another hour, or click an empty one to add a card there.
+- **Small window**: My day or a quick list in a little window that stays on top of the others, also while Levha is in the tray. Open it from Today or from a list.
+- **Focus time**: set how many minutes you work and rest, and start it on a card. The time is logged on the card, and a notification tells you when to stop and when the break is over.
+- **Calendar file (.ics)**: save due dates for Google Calendar, Outlook or Apple Calendar, under Settings → Import and export.
+
+### Fixed
+- Copying and pasting between Levha and other programs. Until now, text could only be copied and pasted inside Levha.
+
 ## [3.0.0] - 2026-12-30
 
 The biggest update so far. **If you sync between computers, update all of them together:** an older version drops the new data (links, times, rules, quick lists) when it saves.

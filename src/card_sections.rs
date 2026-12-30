@@ -49,6 +49,12 @@ pub(crate) enum CardOp {
     NewPart(String),
     StartTimer,
     StopTimer,
+    StartFocus,
+    StopFocus,
+    /// Minutes of work and of the break.
+    FocusMinutes(u16, u16),
+    /// A picture from the clipboard.
+    PasteImage(std::sync::Arc<egui::ColorImage>),
     AddTime(u32),
     RemoveTime(u64),
     /// Turns a checklist item into a card that is part of this one.
@@ -65,6 +71,10 @@ pub(crate) struct CardContext<'a> {
     pub today: NaiveDate,
     /// Card titles in this project, folded for matching, to their ids.
     pub titles: &'a HashMap<String, u64>,
+    /// The focus time running on this card.
+    pub focus: Option<crate::focus::Focus>,
+    /// Minutes of work and of the break.
+    pub focus_minutes: (u16, u16),
 }
 
 const TILE: egui::Vec2 = vec2(150.0, 112.0);

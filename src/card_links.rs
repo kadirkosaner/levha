@@ -9,6 +9,7 @@ use eframe::egui::{
 use crate::app::{CardEditor, row_close};
 use crate::card_sections::{CardContext, CardOp, moment};
 use crate::filter::fold;
+use crate::focus::Phase;
 use crate::i18n::t;
 use crate::icons::{self, icon};
 use crate::model::{Board, MAX_PRIORITY, MAX_TITLE};
@@ -16,7 +17,8 @@ use crate::store::now_unix;
 use crate::theme::Palette;
 use crate::timelog::{clock, parse_minutes};
 use crate::widgets::{
-    accent_button, caption, heading, medium, one_line, overline, quiet_button, segmented,
+    accent_button, caption, heading, medium, one_line, outline_icon_button, overline, quiet_button,
+    segmented,
 };
 
 /// What is being typed in the links and time popups.
@@ -372,6 +374,35 @@ pub(crate) fn time_text(worked: i64, estimate: Option<u32>) -> String {
     }
 }
 
+/// How long to focus and to rest, and the button that starts it; while it
+/// runs, what is left.
+fn focus_part(ui: &mut egui::Ui, cx: &CardContext, p: Palette, ops: &mut Vec<CardOp>) {
+    overline(ui, t().focus, p);
+    if let Some(focus) = cx.focus.filter(|focus| focus.phase != Phase::Over) {
+        let name = if focus.phase == Phase::Work {
+            t().focus_work
+        } else {
+            t().focus_break
+        };
+        ui.horizontal(|ui| {
+            let text = format!("{name} {}", focus.left(now_unix()));
+            ui.label(RichText::new(text).font(medium(14.0)).color(p.ink));
+            if quiet_button(ui, t().focus_stop, p.danger).clicked() {
+                ops.push(CardOp::StopFocus);
+            }
+        });
+        return;
+    }
+    let (mut work, mut rest) = cx.focus_minutes;
+    if crate::focus::minutes_boxes(ui, &mut work, &mut rest, p) {
+        ops.push(CardOp::FocusMinutes(work, rest));
+    }
+    ui.add_space(2.0);
+    if outline_icon_button(ui, icons::TIMER, t().focus_start, p).clicked() {
+        ops.push(CardOp::StartFocus);
+    }
+}
+
 pub(crate) fn time_popup(
     response: &egui::Response,
     ed: &mut CardEditor,
@@ -406,6 +437,8 @@ pub(crate) fn time_popup(
                 CardOp::StartTimer
             });
         }
+        ui.add_space(8.0);
+        focus_part(ui, cx, p, ops);
         ui.add_space(8.0);
         overline(ui, t().estimate, p);
         let draft = ed.draft.estimate;

@@ -32,7 +32,9 @@ impl LevhaApp {
     /// Runs once a frame, after the rest of the interface.
     pub(crate) fn reminders(&mut self, ctx: &egui::Context) {
         self.handle_close(ctx);
-        self.desktop.set_pending(self.pending_reminders());
+        let mut pending = self.pending_reminders();
+        pending.extend(self.focus_notices());
+        self.desktop.set_pending(pending);
 
         let now = Local::now();
         let due = self.board.due_reminders(now.naive_local(), now.timestamp());
@@ -50,6 +52,7 @@ impl LevhaApp {
 
     /// The new version is in place: save, start it, and close for real.
     pub(crate) fn restart_into_update(&mut self) {
+        self.stop_focus();
         self.save_before_exit();
         if let Ok(exe) = std::env::current_exe()
             && std::process::Command::new(exe)

@@ -72,6 +72,8 @@ struct Requests {
     import: bool,
     export: bool,
     csv: bool,
+    /// Dates of the open project, or of all.
+    ics: Option<bool>,
     restore_file: bool,
     sync_choose: bool,
     sync_stop: bool,
@@ -165,6 +167,9 @@ impl LevhaApp {
         if asked.csv {
             self.start_csv_export(ctx);
         }
+        if let Some(all) = asked.ics {
+            self.start_ics_export(ctx, all);
+        }
         if asked.restore_file && self.start_restore_file(ctx) {
             keep = false;
         }
@@ -218,6 +223,9 @@ fn general(ui: &mut egui::Ui, p: Palette, prefs: &mut store::Prefs, asked: &mut 
     });
     setting_row(ui, p, t().start_today, t().start_today_desc, |ui| {
         toggle(ui, &mut prefs.start_on_today, p);
+    });
+    setting_row(ui, p, t().focus_title, t().focus_desc, |ui| {
+        crate::focus::minutes_boxes(ui, &mut prefs.focus_minutes, &mut prefs.break_minutes, p);
     });
     // The tray and system notifications are Windows features for now.
     if cfg!(windows) {
@@ -452,6 +460,16 @@ fn transfer(ui: &mut egui::Ui, p: Palette, asked: &mut Requests) {
     setting_row(ui, p, t().csv_title, t().csv_desc, |ui| {
         if outline_icon_button(ui, icons::TABLE, t().export_short, p).clicked() {
             asked.csv = true;
+        }
+    });
+    section_text(ui, p, t().ics_title, t().ics_desc);
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        if outline_icon_button(ui, icons::CALENDAR, t().ics_project, p).clicked() {
+            asked.ics = Some(false);
+        }
+        if outline_icon_button(ui, icons::CALENDAR, t().ics_all, p).clicked() {
+            asked.ics = Some(true);
         }
     });
 }

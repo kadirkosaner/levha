@@ -1,7 +1,7 @@
 # Levha roadmap
 
 Source of truth: [github.com/kadirkosaner/levha](https://github.com/kadirkosaner/levha).  
-Latest published release: **2.2.4** (30 Ara 2026, Europe/Istanbul). Next: **3.0.0**.
+Latest published release: **3.0.0** (30 Dec 2026, Europe/Istanbul). Next: **3.1.0**.
 
 ## Where we are
 
@@ -16,8 +16,9 @@ Latest published release: **2.2.4** (30 Ara 2026, Europe/Istanbul). Next: **3.0.
 | **2.1** | Quick add (Ctrl+Alt+Space), custom fields, CSV export, archive search, project settings, click-without-lift drag fix |
 | **2.2** | One sidebar, simpler card window and settings, 36 languages, full code check (2.2.4) |
 | **3.0** | Timeline, linked cards, rules, time tracking, My day, quick lists, smart titles, editable table, print / PDF |
+| **3.1** | Paste screenshots, week view, small window, focus time, .ics export, system clipboard fix |
 
-## Next after 3.0
+## Next after 3.1
 
 ### Still useful polish
 

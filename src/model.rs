@@ -1597,6 +1597,25 @@ impl Board {
         true
     }
 
+    /// Dates a card and sets its time of day, or takes the time away.
+    pub fn set_due_at(
+        &mut self,
+        project_id: u64,
+        card_id: u64,
+        due: NaiveDate,
+        time: Option<TimeOfDay>,
+    ) -> bool {
+        let moved = self.set_due(project_id, card_id, Some(due));
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        if card.due_time == time {
+            return moved;
+        }
+        card.due_time = time;
+        true
+    }
+
     pub fn rename_card(&mut self, project_id: u64, card_id: u64, title: &str) -> bool {
         let Some(mut card) = self.card(project_id, card_id).cloned() else {
             return false;
