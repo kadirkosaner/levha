@@ -16,7 +16,9 @@ The interface is available in 36 languages: English, Türkçe, Azərbaycanca, Ba
 
 - Pick a project on the left or create a new one. Each project starts with three lists: To do, Doing, Done.
 - Add lists from the **Add a list** box on the right, or to the right of any list from its `···` menu. Click a list's title to rename it; move it from the same menu.
+- Drag a list by its header to move it, and sort its cards by date, name, label, priority or age from its `···` menu.
 - Drag cards between lists or within a list. While you drag, a dashed slot opens where the card will land.
+- **Smart titles**: type `Pay the bill tomorrow 15:00 #urgent` and the card gets its date, time and label by itself. What was understood shows under the box; click it to keep the words in the title. Dates are read in English, Turkish and the interface language.
 - Type or paste several lines while adding a card and each line becomes its own card (Shift+Enter starts a new line).
 - From a list's `···` menu:
   - **Collapse list** folds it into a narrow strip with the title on its side. Click to open it again; you can still drop cards on it.
@@ -27,12 +29,15 @@ The interface is available in 36 languages: English, Türkçe, Azərbaycanca, Ba
 
 Click a card to open it:
 
-- The buttons under the title add a label, a date, a checklist, a file or a cover. The `···` in the corner saves the card as a template, archives or deletes it.
+- The buttons under the title add a label, a date, a checklist, a file, a priority, a link, a time or a cover. The `···` in the corner saves the card as a template, prints, archives or deletes it.
+- **Priority**: low, medium or high, as a small flag.
+- **Linked cards**: say that a card waits for another one, or make smaller cards part of a bigger one. A waiting card shows a lock until the other is done, and a bigger card counts its finished parts. Links work across projects.
+- **Time**: start the timer while you work on a card, or type the time in, and compare it with your estimate. The running timer shows in the status bar.
 - **Labels**: each project starts with six (Easy, Waiting, Important, Urgent, Idea, Info). On the card they show as a small colored dot and a name. Rename them, recolor them or add your own.
 - **Due date** from a calendar, with an optional **time** and **start date**. A date turns yellow when it is close and red when it is late; a green check marks it done.
-- **Reminder** on the day or 1, 2 or 7 days before the due date, at a time you pick, and **Repeat** every day, week or month. When a repeating card is done, the next one opens below it.
+- **Reminder** on the day or 1, 2 or 7 days before the due date, at a time you pick, and **Repeat** every day, week or month, every few of them, or on weekdays only. When a repeating card is done, the next one opens below it.
 - **Cover**: a soft colored band, or one of the card's images.
-- **Checklist** with progress on the card, such as `☑ 2/4`.
+- **Checklist** with progress on the card, such as `☑ 2/4`. Click that count to open the checklist on the board and tick items there. Items can have a date, be dragged into order, and be turned into cards of their own.
 - **Description** in Markdown: headings, **bold**, *italic*, lists, task boxes you can tick (`- [ ]`), quotes, `code` and links. `[[Card title]]` links to another card in the project. Click the description to edit it.
 - **Attachments**: add files with the **Attachment** button or drop them onto the card window. Images show a thumbnail. Files are copied into Levha's data folder, so the card keeps them even if the original moves.
 - **Comments**, and behind **Show history** when the card was created, moved, archived, restored or marked done.
@@ -46,10 +51,25 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 - **Search** (Ctrl+F) looks through card titles, descriptions, checklist items, comments and attachment names. I, ı, İ and i all match each other, so search works the same whatever language the cards are in.
 - **Search terms** narrow things down: `label:urgent`, `list:doing`, `date:overdue` (or `today`, `tomorrow`, `week`, `done`), `no:date`, `no:label`, and `-` in front of a term to leave it out. Turkish keys work as well (`etiket:acil`, `tarih:gecikti`). They work in the command palette too. Keep a search you use often with the bookmark button beside the search box; it appears under **Saved searches** in the sidebar.
 - **Filter** by label or by due state, including cards with no label or no date. Lists show only the cards that match, and the status bar says how many there are.
-- **Today** in the sidebar gathers late cards and cards due in the next seven days from every project. Tick the circle to mark one done.
-- **Table**, the third tab, lists every card with its list, labels, due date, checklist progress and creation date. Click a column heading to sort; cards can be grouped by list.
-- **Summary**, the fourth tab, shows number tiles (finished in the last seven days, overdue, open, due in the next seven days; click overdue or due to see those cards), a bar chart of cards finished per week, cards per list and the most overdue cards.
+- **Today** in the sidebar gathers late cards and cards due in the next seven days from every project. Tick the circle to mark one done. **My day** at the top is your own plan: add cards with the star and drag them into the order you want.
+- **Timeline** shows cards as bars over days, weeks or months, with arrows between linked cards. Drag a bar to move it, or its end to make it longer. Click a day in the row of a card without a date to give it one.
+- **Table** lists every card with its list, labels, due date, priority, custom fields, checklist progress and creation date. Click a cell to change it where it stands, a column heading to sort, and **Columns** to hide what you don't need. The card names stay in sight when you scroll sideways.
+- **Summary** shows number tiles (finished in the last seven days, overdue, open, due in the next seven days; click overdue or due to see those cards), a bar chart of cards finished per week, cards per list and the most overdue cards. If you use the timer, it also adds up your time by week, project and card.
 - **Calendar**, the tab beside Board, shows the month with each card on its due date, or on every day from its start date to its due date. Drag a card to another day to move its date; cards without a date wait on the right until you drop them on a day. Click a day to add a card due then.
+
+**Quick lists**
+
+For things that don't need a board, such as shopping: press **+** beside **Quick lists** in the sidebar, name the list and type. Tick things off, clear the ticked ones, or untick them all to use the list again next week. Paste several lines and each becomes an item.
+
+![A quick list](docs/quick-list.png)
+
+**Rules**
+
+**Project settings → Rules** lets a project do small things by itself: when a card enters a list, gets a label, is completed or stays in a list for some days, mark it completed, move it, add or remove a label, set its due date or archive it. Four ready-made rules are one click away. A rule works on what changes from then on, and Ctrl+Z undoes what it did.
+
+**Printing**
+
+**Print or save as PDF**, in the `···` menu of a project or a card, opens a clean page in your browser with its print window. Choose a printer or "Save as PDF" there.
 
 **Safety**
 
@@ -67,6 +87,8 @@ Changes are saved as you make them. Close the card with Esc, the × button or a 
 
 ![The calendar](docs/calendar.png)
 
+![The timeline](docs/timeline.png)
+
 ![The table](docs/table.png)
 
 **Quick add**
@@ -75,7 +97,7 @@ Press **Ctrl+Alt+Space** anywhere in Windows, even while Levha is in the tray, t
 
 **Project settings**
 
-The ⋯ menu of a project, in the sidebar or above the board, opens **Project settings**: its name, colour and background, its labels, its custom fields and its archive, each in a section of its own.
+The ⋯ menu of a project, in the sidebar or above the board, opens **Project settings**: its name, colour and background, its labels, its custom fields, its rules and its archive, each in a section of its own.
 
 **Custom fields**
 
@@ -87,7 +109,7 @@ Settings → Import and export → **Spreadsheet (CSV)** saves the open project'
 
 **Sync between computers**
 
-Under **Settings → Backup and sync → Sync folder**, choose a folder that OneDrive, Dropbox or Google Drive keeps in step, then choose the same folder on your other computers. The board and its attachments move there. Levha looks at the file every few seconds; when another computer changed it, both sets of changes are merged, and where both changed the same thing, the computer you're on wins. Copies that a sync app leaves after two computers wrote at once ("conflicted copy") are merged in and moved to `backups/`. If the folder can't be found at start, for example because the drive isn't connected, Levha opens this computer's own copy and says so. **Stop syncing** brings the board back to this computer.
+Under **Settings → Backup and sync → Sync folder**, choose a folder that OneDrive, Dropbox or Google Drive keeps in step, then choose the same folder on your other computers. The board and its attachments move there. Levha looks at the file every few seconds; when another computer changed it, both sets of changes are merged, and where both changed the same thing, the computer you're on wins. Copies that a sync app leaves after two computers wrote at once ("conflicted copy") are merged in and moved to `backups/`. If the folder can't be found at start, for example because the drive isn't connected, Levha opens this computer's own copy and says so. **Stop syncing** brings the board back to this computer. Use the same version of Levha on all of them: an older version drops what it doesn't know when it saves.
 
 **Reminders**
 

@@ -16,7 +16,9 @@ Arayüz 36 dilde kullanılabilir: English, Türkçe, Azərbaycanca, Bahasa Indon
 
 - Soldan bir proje seç ya da yeni bir tane oluştur. Her proje üç listeyle başlar: Yapılacak, Sürüyor, Bitti.
 - Sağdaki **Liste ekle** kutusundan ya da herhangi bir listenin `···` menüsünden o listenin sağına liste ekle. Adını değiştirmek için listenin başlığına tıkla; listeyi aynı menüden taşı.
+- Listeyi taşımak için başlığından sürükle; kartlarını `···` menüsünden tarihe, ada, etikete, önceliğe ya da yeniliğe göre sırala.
 - Kartları listeler arasında ya da liste içinde sürükle. Sürüklerken kartın bırakılacağı yerde kesik çizgili bir boşluk açılır.
+- **Akıllı başlık**: `Fatura öde yarın 15:00 #acil` yaz; kart tarihini, saatini ve etiketini kendiliğinden alır. Ne anlaşıldığı kutunun altında görünür; sözcükler başlıkta kalsın istersen üzerine tıkla. Tarihler Türkçe, İngilizce ve arayüz dilinde okunur.
 - Kart eklerken birkaç satır yazar ya da yapıştırırsan her satır ayrı bir kart olur (Shift+Enter yeni satır açar).
 - Listenin `···` menüsünden:
   - **Listeyi katla**, listeyi başlığı yan duran dar bir şeride dönüştürür. Yeniden açmak için tıkla; katlıyken de üzerine kart bırakabilirsin.
@@ -27,12 +29,15 @@ Arayüz 36 dilde kullanılabilir: English, Türkçe, Azərbaycanca, Bahasa Indon
 
 Bir kartı açmak için üzerine tıkla:
 
-- Başlığın altındaki düğmeler etiket, tarih, kontrol listesi, dosya ya da kapak ekler. Köşedeki `···` kartı şablon olarak kaydeder, arşivler ya da siler.
+- Başlığın altındaki düğmeler etiket, tarih, kontrol listesi, dosya, öncelik, bağlantı, süre ya da kapak ekler. Köşedeki `···` kartı şablon olarak kaydeder, yazdırır, arşivler ya da siler.
+- **Öncelik**: düşük, orta ya da yüksek; kartta küçük bir bayrak olarak görünür.
+- **Bağlı kartlar**: bir kartın başka bir kartı beklediğini belirt ya da küçük kartları büyük bir kartın parçası yap. Bekleyen kartta, öteki bitene kadar kilit görünür; büyük kart biten parçalarını sayar. Bağlantılar projeler arasında da çalışır.
+- **Süre**: kart üzerinde çalışırken sayacı başlat ya da süreyi elle yaz, tahmininle karşılaştır. Çalışan sayaç durum çubuğunda görünür.
 - **Etiketler**: her proje altı etiketle başlar (Kolay, Bekliyor, Önemli, Acil, Fikir, Bilgi). Kartta küçük renkli bir nokta ve ad olarak görünür. Adlarını ve renklerini değiştir ya da kendi etiketlerini ekle.
 - Takvimden seçilen **Son tarih**; istersen **saat** ve **başlangıç** tarihi de eklenir. Tarih yaklaşınca sarıya, gecikince kırmızıya döner; yeşil onay işareti tamamlandığını gösterir.
-- Son tarih günü ya da 1, 2 veya 7 gün öncesi için, seçtiğin saatte **Hatırlatıcı**; her gün, her hafta veya her ay için **Tekrar**. Tekrarlanan bir kart tamamlanınca altında yenisi açılır.
+- Son tarih günü ya da 1, 2 veya 7 gün öncesi için, seçtiğin saatte **Hatırlatıcı**; her gün, her hafta veya her ay, birkaç günde, haftada ya da ayda bir veya yalnızca hafta içi için **Tekrar**. Tekrarlanan bir kart tamamlanınca altında yenisi açılır.
 - **Kapak**: yumuşak renkli bir şerit ya da karttaki görsellerden biri.
-- **Kontrol listesi**: ilerleme kartın üzerinde görünür, örneğin `☑ 2/4`.
+- **Kontrol listesi**: ilerleme kartın üzerinde görünür, örneğin `☑ 2/4`. Bu sayıya tıklayınca liste tahtada açılır, maddeleri orada işaretleyebilirsin. Maddelere tarih verilebilir, sürükleyerek sıraları değiştirilebilir ve ayrı bir karta dönüştürülebilirler.
 - Markdown ile **Açıklama**: başlıklar, **kalın**, *eğik*, listeler, işaretlenebilen görev kutuları (`- [ ]`), alıntılar, `kod` ve bağlantılar. `[[Kart adı]]`, projedeki başka bir karta bağlantı verir. Açıklamayı düzenlemek için üzerine tıkla.
 - **Ekler**: dosyaları **Dosya ekle** düğmesiyle ekle ya da kart penceresine sürükleyip bırak. Görsellerin küçük önizlemesi görünür. Dosyalar Levha'nın veri klasörüne kopyalanır; asıl dosya taşınsa bile kartta kalır.
 - **Yorumlar** ve **Geçmişi göster** altında kartın ne zaman oluşturulduğu, taşındığı, arşivlendiği, geri yüklendiği ya da tamamlandı olarak işaretlendiği.
@@ -46,10 +51,25 @@ Değişiklikler sen yaptıkça kaydedilir. Kartı Esc tuşuyla, × düğmesiyle 
 - **Arama** (Ctrl+F) kart başlıklarına, açıklamalara, kontrol listesi maddelerine, yorumlara ve ek adlarına bakar. I, ı, İ ve i birbiriyle eşleşir; böylece kartlar hangi dilde olursa olsun arama aynı şekilde çalışır.
 - **Arama terimleri** sonuçları daraltır: `label:urgent`, `list:doing`, `date:overdue` (ya da `today`, `tomorrow`, `week`, `done`), `no:date`, `no:label`; bir terimi hariç tutmak için önüne `-` koy. Terimleri Türkçe de yazabilirsin (`etiket:acil`, `tarih:gecikti`). Bunlar komut paletinde de çalışır. Sık kullandığın bir aramayı arama kutusunun yanındaki yer imi düğmesiyle sakla; kenar çubuğunda **Kayıtlı aramalar** altında görünür.
 - Etikete ya da tarih durumuna göre **Filtre** uygula; etiketi ya da tarihi olmayan kartlar da seçilebilir. Listelerde yalnızca eşleşen kartlar görünür, durum çubuğu da kaç tane olduğunu söyler.
-- Kenar çubuğundaki **Bugün**, bütün projelerden geciken ve son tarihi önümüzdeki yedi gün içinde olan kartları toplar. Bir kartı tamamlandı olarak işaretlemek için daireyi işaretle.
-- Üçüncü sekme olan **Tablo**, her kartı listesi, etiketleri, son tarihi, kontrol listesi ilerlemesi ve oluşturulma tarihiyle listeler. Sıralamak için bir sütun başlığına tıkla; kartlar listeye göre gruplanabilir.
-- Dördüncü sekme olan **Özet**, sayı kutucuklarını (son yedi günde biten, geciken, açık ve önümüzdeki yedi günde teslim edilecek kartlar; bu kartları görmek için gecikenlere ya da teslim edileceklere tıkla), haftada biten kartların çubuk grafiğini, listelerdeki kart sayılarını ve en çok geciken kartları gösterir.
+- Kenar çubuğundaki **Bugün**, bütün projelerden geciken ve son tarihi önümüzdeki yedi gün içinde olan kartları toplar. Bir kartı tamamlandı olarak işaretlemek için daireyi işaretle. En üstteki **Günüm** senin kendi planındır: yıldızla kart ekle, istediğin sıraya sürükle.
+- **Zaman çizelgesi** kartları günler, haftalar ya da aylar üzerinde çubuk olarak gösterir; bağlı kartların arasında oklar vardır. Taşımak için çubuğu, uzatmak için ucunu sürükle. Tarihi olmayan bir karta tarih vermek için satırındaki bir güne tıkla.
+- **Tablo**, her kartı listesi, etiketleri, son tarihi, önceliği, özel alanları, kontrol listesi ilerlemesi ve oluşturulma tarihiyle listeler. Bir hücreyi yerinde değiştirmek için üzerine, sıralamak için sütun başlığına tıkla; gerekmeyen sütunları **Sütunlar** ile gizle. Yana kaydırınca kart adları görünür kalır.
+- **Özet**, sayı kutucuklarını (son yedi günde biten, geciken, açık ve önümüzdeki yedi günde teslim edilecek kartlar; bu kartları görmek için gecikenlere ya da teslim edileceklere tıkla), haftada biten kartların çubuk grafiğini, listelerdeki kart sayılarını ve en çok geciken kartları gösterir. Sayacı kullanırsan süreni haftaya, projeye ve karta göre de toplar.
 - Tahta'nın yanındaki **Takvim** sekmesi ayı gösterir; her kart son tarihinin üzerinde ya da başlangıç tarihinden son tarihine kadar her günde durur. Tarihini değiştirmek için kartı başka bir güne sürükle; tarihsiz kartlar, sen onları bir güne bırakana kadar sağda bekler. O güne kart eklemek için güne tıkla.
+
+**Kısa listeler**
+
+Alışveriş gibi, tahta gerektirmeyen şeyler için: kenar çubuğunda **Kısa listeler** yanındaki **+** düğmesine bas, listeye ad ver ve yaz. Maddeleri işaretle, işaretlenenleri temizle ya da listeyi haftaya yeniden kullanmak için tümünün işaretini kaldır. Birden çok satır yapıştırırsan her satır ayrı madde olur.
+
+![Bir kısa liste](docs/tr/quick-list.png)
+
+**Kurallar**
+
+**Proje ayarları → Kurallar** ile proje küçük işleri kendiliğinden yapar: kart bir listeye girince, bir etiket alınca, tamamlanınca ya da bir listede birkaç gün kalınca onu tamamlandı işaretler, taşır, etiket ekler ya da kaldırır, son tarih verir veya arşivler. Dört hazır kural tek tıkla eklenir. Kural bundan sonraki değişikliklerde çalışır; yaptığını Ctrl+Z geri alır.
+
+**Yazdırma**
+
+Projenin ya da kartın `···` menüsündeki **Yazdır veya PDF olarak kaydet**, tarayıcında sade bir sayfayı yazdırma penceresiyle açar. Orada bir yazıcı ya da "PDF olarak kaydet" seç.
 
 **Güvenlik**
 
@@ -67,6 +87,8 @@ Değişiklikler sen yaptıkça kaydedilir. Kartı Esc tuşuyla, × düğmesiyle 
 
 ![Takvim](docs/tr/calendar.png)
 
+![Zaman çizelgesi](docs/tr/timeline.png)
+
 ![Tablo](docs/tr/table.png)
 
 **Hızlı ekle**
@@ -75,7 +97,7 @@ Değişiklikler sen yaptıkça kaydedilir. Kartı Esc tuşuyla, × düğmesiyle 
 
 **Proje ayarları**
 
-Bir projenin kenar çubuğundaki ya da tahtanın üstündeki ⋯ menüsü **Proje ayarları** penceresini açar: projenin adı, rengi ve arka planı, etiketleri, özel alanları ve arşivi, her biri kendi bölümünde.
+Bir projenin kenar çubuğundaki ya da tahtanın üstündeki ⋯ menüsü **Proje ayarları** penceresini açar: projenin adı, rengi ve arka planı, etiketleri, özel alanları, kuralları ve arşivi, her biri kendi bölümünde.
 
 **Özel alanlar**
 
@@ -87,7 +109,7 @@ Ayarlar → İçe ve dışa aktarma → **Tablo (CSV)**, açık projenin kartlar
 
 **Bilgisayarlar arasında eşitleme**
 
-**Ayarlar → Yedek ve eşitleme → Eşitleme klasörü** altında OneDrive, Dropbox ya da Google Drive'ın eşitlediği bir klasör seç, sonra diğer bilgisayarlarında da aynı klasörü seç. Tahta ve ekleri oraya taşınır. Levha dosyaya birkaç saniyede bir bakar; başka bir bilgisayar dosyayı değiştirdiyse iki taraftaki değişiklikler birleştirilir, ikisi de aynı şeyi değiştirdiyse başında olduğun bilgisayarınki geçerli olur. İki bilgisayar aynı anda yazdığında eşitleme uygulamasının bıraktığı kopyalar ("conflicted copy") birleştirilip `backups/` klasörüne taşınır. Açılışta klasör bulunamazsa, örneğin sürücü bağlı değilse, Levha bu bilgisayardaki kopyayı açar ve bunu bildirir. **Eşitlemeyi durdur**, tahtayı bu bilgisayara geri getirir.
+**Ayarlar → Yedek ve eşitleme → Eşitleme klasörü** altında OneDrive, Dropbox ya da Google Drive'ın eşitlediği bir klasör seç, sonra diğer bilgisayarlarında da aynı klasörü seç. Tahta ve ekleri oraya taşınır. Levha dosyaya birkaç saniyede bir bakar; başka bir bilgisayar dosyayı değiştirdiyse iki taraftaki değişiklikler birleştirilir, ikisi de aynı şeyi değiştirdiyse başında olduğun bilgisayarınki geçerli olur. İki bilgisayar aynı anda yazdığında eşitleme uygulamasının bıraktığı kopyalar ("conflicted copy") birleştirilip `backups/` klasörüne taşınır. Açılışta klasör bulunamazsa, örneğin sürücü bağlı değilse, Levha bu bilgisayardaki kopyayı açar ve bunu bildirir. **Eşitlemeyi durdur**, tahtayı bu bilgisayara geri getirir. Bütün bilgisayarlarda aynı Levha sürümünü kullan: eski sürüm, tanımadığı bilgileri kaydederken siler.
 
 **Hatırlatıcılar**
 

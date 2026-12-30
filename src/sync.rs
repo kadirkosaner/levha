@@ -13,24 +13,30 @@
 //! union: everything in them that's missing here is added, nothing is
 //! taken away.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use serde_json::{Map, Value};
 
-use crate::model::{Board, Card, Project, normalize};
+use crate::links::same_label;
+use crate::model::{Board, Card, Field, Label, MAX_FIELDS, MAX_LABELS, Project, normalize};
 
 /// Three-way merge of the board: `base` is the version both sides started
 /// from, `ours` this computer's, `theirs` the one that just arrived.
 pub fn merge(base: &Board, ours: &Board, theirs: &Board) -> Board {
-    merge_values(&to_value(base), ours, theirs)
+    let (mut base, mut ours, mut theirs) = (base.clone(), ours.clone(), theirs.clone());
+    follow_moves(&mut base, &mut ours, &mut theirs);
+    drop_twins(&base, &mut ours, &mut theirs);
+    merge_values(&to_value(&base), &ours, &theirs)
 }
 
 /// Merges a conflicted copy into this computer's board, adding what it has
 /// and this one doesn't.
 pub fn merge_copy(ours: &Board, copy: &Board) -> Board {
-    merge_values(&Value::Null, ours, copy)
+    let (mut ours, mut copy) = (ours.clone(), copy.clone());
+    follow_moves(&mut Board::empty(), &mut ours, &mut copy);
+    merge_values(&Value::Null, &ours, &copy)
 }
 
 /// Merges this computer's board into the one already in a sync folder. Boards
@@ -42,15 +48,32 @@ pub fn join(ours: &Board, theirs: &Board) -> (Board, Vec<(String, String)>) {
     let mut ours = ours.clone();
     let mut next = ours.next_id.max(theirs.next_id);
     let mut moved = Vec::new();
-    let shared: Vec<u64> = ours
-        .projects
-        .keys()
-        .copied()
-        .filter(|id| theirs.projects.contains_key(id))
-        .collect();
-    for id in shared {
-        let there = &theirs.projects[&id];
+    let mut renumbered = Vec::new();
+    // The same number in another project there is another card, unless it is
+    // this very card and was moved.
+    let elsewhere = |project: u64, card: &Card| {
+        theirs.find_card(card.id).is_some_and(|(home, other)| {
+            home != project && (other.created_at != card.created_at || other.title != card.title)
+        })
+    };
+    let ids: Vec<u64> = ours.projects.keys().copied().collect();
+    for id in ids {
         let mut project = ours.projects.remove(&id).expect("just listed");
+        let Some(there) = theirs.projects.get(&id) else {
+            let clashing: Vec<u64> = project
+                .cards
+                .values()
+                .filter(|card| elsewhere(id, card))
+                .map(|card| card.id)
+                .collect();
+            for old in clashing {
+                let new = take_id(&mut next);
+                renumber_card(&mut project, old, new, &mut moved);
+                renumbered.push((old, new));
+            }
+            ours.projects.insert(id, project);
+            continue;
+        };
         let same_card = |card: &Card| {
             there
                 .cards
@@ -63,12 +86,26 @@ pub fn join(ours: &Board, theirs: &Board) -> (Board, Vec<(String, String)>) {
         let clashing: Vec<u64> = project
             .cards
             .values()
-            .filter(|card| !related || (there.cards.contains_key(&card.id) && !same_card(card)))
+            .filter(|card| {
+                !related
+                    || (there.cards.contains_key(&card.id) && !same_card(card))
+                    || elsewhere(id, card)
+            })
             .map(|card| card.id)
             .collect();
         for old in clashing {
             let new = take_id(&mut next);
             renumber_card(&mut project, old, new, &mut moved);
+            renumbered.push((old, new));
+        }
+        for rule in &mut project.rules {
+            if there
+                .rules
+                .iter()
+                .any(|other| other.id == rule.id && other != rule)
+            {
+                rule.id = take_id(&mut next);
+            }
         }
         let mut key = id;
         if !related {
@@ -86,7 +123,224 @@ pub fn join(ours: &Board, theirs: &Board) -> (Board, Vec<(String, String)>) {
         ours.projects.insert(key, project);
     }
     ours.next_id = next;
+    relink(&mut ours, &renumbered);
+    // Lists of things to tick have numbers of their own from the same count.
+    for list in &mut ours.lists {
+        let Some(there) = theirs.quick_list(list.id) else {
+            continue;
+        };
+        if there.name != list.name {
+            list.id = take_id(&mut ours.next_id);
+            continue;
+        }
+        for item in &mut list.items {
+            if there
+                .items
+                .iter()
+                .any(|other| other.id == item.id && other.text != item.text)
+            {
+                item.id = take_id(&mut ours.next_id);
+            }
+        }
+    }
     (merge_copy(&ours, theirs), moved)
+}
+
+/// Points links between cards at their new numbers.
+fn relink(board: &mut Board, renumbered: &[(u64, u64)]) {
+    let new = |id: &mut u64| {
+        if let Some((_, to)) = renumbered.iter().find(|(from, _)| from == id) {
+            *id = *to;
+        }
+    };
+    for project in board.projects.values_mut() {
+        for card in project.cards.values_mut() {
+            card.blocked_by.iter_mut().for_each(new);
+            card.parent.iter_mut().for_each(new);
+        }
+    }
+    board.my_day.iter_mut().for_each(new);
+}
+
+/// The project each card is in.
+fn homes(board: &Board) -> BTreeMap<u64, u64> {
+    board
+        .projects
+        .values()
+        .flat_map(|project| project.cards.keys().map(|card| (*card, project.id)))
+        .collect()
+}
+
+/// A card moved to another project on one side is moved on the others too
+/// before merging. It would otherwise look deleted here and new there, and
+/// a change made to it meanwhile would leave two of it.
+fn follow_moves(base: &mut Board, ours: &mut Board, theirs: &mut Board) {
+    let (was, here, there) = (homes(base), homes(ours), homes(theirs));
+    for (card, mine) in &here {
+        let Some(other) = there.get(card).filter(|other| *other != mine) else {
+            continue;
+        };
+        let (to, holder) = if was.get(card) == Some(mine) {
+            (*other, &*theirs)
+        } else {
+            (*mine, &*ours)
+        };
+        let target = holder.projects[&to].clone();
+        // The project may be new, or deleted on the other side meanwhile.
+        let known = base.projects.get(&to).cloned().unwrap_or_else(|| {
+            let mut bare = target.clone();
+            bare.cards.clear();
+            bare.archived.clear();
+            for column in bare.columns.values_mut() {
+                column.card_ids.clear();
+            }
+            bare
+        });
+        let mut made = Made {
+            next: ours.next_id.max(theirs.next_id),
+            labels: Vec::new(),
+            fields: Vec::new(),
+        };
+        for board in [&mut *base, &mut *ours, &mut *theirs] {
+            if !board.projects.contains_key(&to) {
+                let elsewhere = homes(board);
+                let mut project = known.clone();
+                project.cards.retain(|id, _| !elsewhere.contains_key(id));
+                let kept: BTreeSet<u64> = project.cards.keys().copied().collect();
+                project.archived.retain(|id| kept.contains(id));
+                for column in project.columns.values_mut() {
+                    column.card_ids.retain(|id| kept.contains(id));
+                }
+                board.projects.insert(to, project);
+            }
+            rehome(board, *card, &target, &mut made);
+        }
+        ours.next_id = made.next;
+    }
+}
+
+/// Labels and fields a moved card needs that its new project doesn't have.
+/// All sides get the same ones, under the same number.
+struct Made {
+    next: u64,
+    labels: Vec<Label>,
+    fields: Vec<Field>,
+}
+
+/// Moves a card to the project `target` the way the side that moved it did:
+/// labels and fields become the ones of the same name there.
+fn rehome(board: &mut Board, card: u64, target: &Project, made: &mut Made) {
+    let to = target.id;
+    let Some(from) = board.find_card(card).map(|(project, _)| project) else {
+        return;
+    };
+    if from == to || !board.projects.contains_key(&to) {
+        return;
+    }
+    let source = board.projects.get_mut(&from).expect("found above");
+    let (labels, fields) = (source.labels.clone(), source.fields.clone());
+    let mut taken = source.cards.remove(&card).expect("found above");
+    let archived = source.archived.contains(&card);
+    source.archived.retain(|id| *id != card);
+    for column in source.columns.values_mut() {
+        column.card_ids.retain(|id| *id != card);
+    }
+    let home = board.projects.get_mut(&to).expect("checked above");
+
+    let worn = std::mem::take(&mut taken.labels);
+    for label in labels.iter().filter(|label| worn.contains(&label.id)) {
+        let known = target.labels.iter().chain(&home.labels).chain(&made.labels);
+        let found = known.into_iter().find(|other| same_label(other, label));
+        let there = found.cloned().unwrap_or_else(|| {
+            let mut new = label.clone();
+            new.id = take_id(&mut made.next);
+            made.labels.push(new.clone());
+            new
+        });
+        taken.labels.push(there.id);
+        if home.labels.iter().all(|other| other.id != there.id) && home.labels.len() < MAX_LABELS {
+            home.labels.push(there);
+        }
+    }
+    let values = std::mem::take(&mut taken.fields);
+    for field in &fields {
+        let Some(value) = values.get(&field.id) else {
+            continue;
+        };
+        let known = target.fields.iter().chain(&home.fields).chain(&made.fields);
+        let found = known
+            .into_iter()
+            .find(|other| other.name == field.name && other.kind == field.kind);
+        let there = found.cloned().unwrap_or_else(|| {
+            let mut new = field.clone();
+            new.id = take_id(&mut made.next);
+            made.fields.push(new.clone());
+            new
+        });
+        taken.fields.insert(there.id, value.clone());
+        if home.fields.iter().all(|other| other.id != there.id) && home.fields.len() < MAX_FIELDS {
+            home.fields.push(there);
+        }
+    }
+
+    home.cards.insert(card, taken);
+    let first = home.column_order.first().copied();
+    if archived {
+        home.archived.push(card);
+    } else if let Some(column) = first.and_then(|id| home.columns.get_mut(&id)) {
+        column.card_ids.push(card);
+    }
+}
+
+/// When a repeating card is finished on two computers before they sync, each
+/// makes the next one. They are the same card, so one of them goes; both
+/// computers pick the same one.
+fn drop_twins(base: &Board, ours: &mut Board, theirs: &mut Board) {
+    let bare = |card: &Card| {
+        let mut card = card.clone();
+        card.id = 0;
+        card.created_at = 0;
+        card.activity.clear();
+        card
+    };
+    let fresh = |board: &Board, other: &Board, project: u64| -> Vec<Card> {
+        board
+            .projects
+            .get(&project)
+            .into_iter()
+            .flat_map(|project| project.cards.values())
+            .filter(|card| card.repeat.is_some())
+            .filter(|card| base.find_card(card.id).is_none() && other.find_card(card.id).is_none())
+            .cloned()
+            .collect()
+    };
+    let ids: Vec<u64> = ours.projects.keys().copied().collect();
+    for id in ids {
+        let mut others = fresh(theirs, ours, id);
+        for card in fresh(ours, theirs, id) {
+            let same = bare(&card);
+            let Some(at) = others.iter().position(|other| bare(other) == same) else {
+                continue;
+            };
+            let twin = others.remove(at);
+            if card.id > twin.id {
+                forget(ours, id, card.id);
+            } else {
+                forget(theirs, id, twin.id);
+            }
+        }
+    }
+}
+
+fn forget(board: &mut Board, project: u64, card: u64) {
+    let Some(project) = board.projects.get_mut(&project) else {
+        return;
+    };
+    project.cards.remove(&card);
+    project.archived.retain(|id| *id != card);
+    for column in project.columns.values_mut() {
+        column.card_ids.retain(|id| *id != card);
+    }
 }
 
 fn take_id(next: &mut u64) -> u64 {
@@ -178,6 +432,7 @@ fn merge_values(base: &Value, ours: &Board, theirs: &Board) -> Board {
         .filter(|id| board.projects.contains_key(id))
         .or_else(|| board.project_order.first().copied());
     board.next_id = board.next_id.max(ours.next_id).max(theirs.next_id);
+    board.keep_one_timer();
     normalize(board)
 }
 
@@ -603,5 +858,165 @@ mod tests {
             merged.projects[&project].labels.len(),
             base.projects[&project].labels.len() + 2
         );
+    }
+
+    #[test]
+    fn a_card_moved_to_another_project_keeps_edits_from_the_other_side() {
+        let (mut base, project, todo, _) = board();
+        let card = base.add_card(project, todo, "First", "", 0).unwrap();
+        let other = base.add_project("Other");
+        let to = base.projects[&other].column_order[1];
+        let (mut ours, mut theirs) = (base.clone(), base.clone());
+        ours.move_to_project(project, card, other, to);
+        let mut draft = theirs.card(project, card).unwrap().clone();
+        draft.title = "Edited there".into();
+        theirs.save_card(project, &draft);
+        for merged in [merge(&base, &ours, &theirs), merge(&base, &theirs, &ours)] {
+            assert!(merged.card(project, card).is_none());
+            assert_eq!(merged.card(other, card).unwrap().title, "Edited there");
+            assert_eq!(merged.projects[&other].column_of(card), Some(to));
+        }
+    }
+
+    #[test]
+    fn items_added_to_a_list_on_both_computers_both_stay() {
+        let (mut base, ..) = board();
+        let list = base.add_quick_list("Shopping").unwrap();
+        base.add_quick_items(list, "Milk");
+        let (mut ours, mut theirs) = (base.clone(), base.clone());
+        crate::model::set_spread_ids(true);
+        ours.add_quick_items(list, "Bread");
+        theirs.add_quick_items(list, "Eggs");
+        crate::model::set_spread_ids(false);
+        let milk = base.lists[0].items[0].id;
+        theirs.tick_quick_item(list, milk);
+        let merged = merge(&base, &ours, &theirs);
+        assert_eq!(merged.lists[0].items.len(), 3);
+        assert_eq!(merged.lists[0].open(), 2);
+    }
+
+    #[test]
+    fn joining_keeps_cards_whose_numbers_clash_across_projects() {
+        let mut ours = Board::empty();
+        let home = ours.add_project("Home");
+        let list = ours.projects[&home].column_order[0];
+        for n in 0..40 {
+            ours.add_card(home, list, &format!("Mine {n}"), "", 10)
+                .unwrap();
+        }
+        let mut theirs = Board::empty();
+        theirs.add_project("Home");
+        let job = theirs.add_project("Job");
+        let list = theirs.projects[&job].column_order[0];
+        for n in 0..40 {
+            theirs
+                .add_card(job, list, &format!("Yours {n}"), "", 10)
+                .unwrap();
+        }
+        for (a, b) in [(&ours, &theirs), (&theirs, &ours)] {
+            let (joined, _) = join(a, b);
+            let cards: usize = joined.projects.values().map(|p| p.cards.len()).sum();
+            assert_eq!(cards, 80);
+        }
+    }
+
+    #[test]
+    fn joining_keeps_every_item_of_lists_with_the_same_name() {
+        let filled = |text: &str| {
+            let mut board = Board::empty();
+            let list = board.add_quick_list("Shopping").unwrap();
+            board.add_quick_items(list, text);
+            board
+        };
+        let (joined, _) = join(&filled("Milk\nBread"), &filled("Eggs\nTea\nRice"));
+        let items: usize = joined.lists.iter().map(|list| list.items.len()).sum();
+        assert_eq!(items, 5);
+    }
+
+    #[test]
+    fn a_card_moved_to_a_new_project_stays_one_card_with_both_changes() {
+        let mut base = Board::empty();
+        let home = base.add_project("Home");
+        let list = base.projects[&home].column_order[0];
+        let card = base.add_card(home, list, "Call", "", 0).unwrap();
+        let field = base
+            .add_field(home, "Customer", crate::model::FieldKind::Text, "")
+            .unwrap();
+
+        let mut moved = base.clone();
+        let job = moved.add_project("Job");
+        let there = moved.projects[&job].column_order[1];
+        assert!(moved.move_to_project(home, card, job, there));
+
+        let mut edited = base.clone();
+        edited.set_field_value(home, card, field, "Acme");
+        let label = edited.add_label(home, "Phone", 3).unwrap();
+        edited.toggle_label_on(home, &[card], label);
+        edited.rename_card(home, card, "Call back");
+
+        for (a, b) in [(&moved, &edited), (&edited, &moved)] {
+            let merged = merge(&base, a, b);
+            assert!(!merged.projects[&home].cards.contains_key(&card));
+            let project = &merged.projects[&job];
+            let found = &project.cards[&card];
+            assert_eq!(project.column_of(card), Some(there));
+            assert_eq!(found.title, "Call back");
+            let field = project
+                .fields
+                .iter()
+                .find(|f| f.name == "Customer")
+                .unwrap();
+            assert_eq!(found.fields[&field.id], "Acme");
+            let label = project.labels.iter().find(|l| l.name == "Phone").unwrap();
+            assert_eq!(found.labels, [label.id]);
+        }
+    }
+
+    #[test]
+    fn a_repeating_card_finished_on_both_computers_goes_on_once() {
+        let mut base = Board::empty();
+        let home = base.add_project("Home");
+        let list = base.projects[&home].column_order[0];
+        let card = base.add_card(home, list, "Rent", "", 0).unwrap();
+        let mut draft = base.projects[&home].cards[&card].clone();
+        draft.due = chrono::NaiveDate::from_ymd_opt(2027, 1, 4);
+        draft.repeat = Some(crate::model::Repeat::Weekly);
+        base.save_card(home, &draft);
+        let done = |mut board: Board| {
+            let mut draft = board.projects[&home].cards[&card].clone();
+            draft.due_done = true;
+            board.save_card(home, &draft);
+            board
+        };
+        crate::model::set_spread_ids(true);
+        let mut other = base.clone();
+        other.add_card(home, list, "Something else", "", 0);
+        let (a, b) = (done(base.clone()), done(other));
+        crate::model::set_spread_ids(false);
+        for (a, b) in [(&a, &b), (&b, &a)] {
+            let merged = merge(&base, a, b);
+            let rents = merged.projects[&home].cards.values();
+            assert_eq!(rents.filter(|card| card.title == "Rent").count(), 2);
+        }
+    }
+
+    #[test]
+    fn one_timer_is_left_running_after_a_sync() {
+        let mut base = Board::empty();
+        let home = base.add_project("Home");
+        let list = base.projects[&home].column_order[0];
+        let [one, two] = ["A", "B"].map(|name| base.add_card(home, list, name, "", 0).unwrap());
+        let (mut a, mut b) = (base.clone(), base.clone());
+        a.start_timer(home, one, 1000);
+        b.start_timer(home, two, 1600);
+        let merged = merge(&base, &a, &b);
+        assert_eq!(merged.running_timer(), Some((home, two)));
+        let log = &merged.projects[&home].cards[&one].time_log;
+        assert_eq!(log.len(), 1);
+        assert_eq!(log[0].seconds, 600);
+        // The first computer still has it running; it isn't counted twice.
+        let again = merge(&base, &a, &merged);
+        assert_eq!(again.projects[&home].cards[&one].time_log.len(), 1);
+        assert_eq!(again.running_timer(), Some((home, two)));
     }
 }

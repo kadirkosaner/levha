@@ -51,3 +51,16 @@ Run against a Release build of Levha on Windows. Tick each item once.
 - [ ] Restore that backup after changing a card; attachments return; Ctrl+Z undoes.
 - [ ] **Export board…** writes a JSON; **Restore from file…** loads it.
 - [ ] **Import from Trello…** with a small export; preview then import; Ctrl+Z undoes.
+
+## New in 3.0
+
+- [ ] Timeline: drag a bar, then its end; click a day for a card without a date.
+- [ ] Card window: **Link** a card it waits for; the lock shows on the board and goes when the other is done.
+- [ ] Start a timer; it runs in the status bar and lands in Summary after stopping.
+- [ ] Project settings → Rules: add a ready-made rule, do what it waits for, Ctrl+Z.
+- [ ] Today: star a card into My day, drag to reorder.
+- [ ] Quick lists: add, tick, clear, untick all; paste several lines.
+- [ ] Type `Test tomorrow 15:00 #urgent` as a new card, on the board and in quick add.
+- [ ] Table: edit a field, a date and a title in place; hide a column.
+- [ ] Print a project and a card: the page opens in the browser with its print window.
+- [ ] Sync: update both computers, change different cards, both arrive.

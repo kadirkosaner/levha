@@ -2,6 +2,7 @@
 //! colour and background, its labels and custom fields, and its archive.
 
 use super::chrome::project_color;
+use super::rules_ui::{RuleAsk, RuleDraft, RulePage};
 use super::*;
 use crate::model::{Field, FieldKind, MAX_FIELDS, MAX_LABELS};
 use crate::widgets::{caption, segmented};
@@ -12,6 +13,7 @@ pub(crate) enum ProjectSection {
     General,
     Labels,
     Fields,
+    Rules,
     Archive,
 }
 
@@ -24,6 +26,7 @@ pub(crate) struct ProjectSettings {
     name_was: String,
     label_edit: Option<LabelEdit>,
     field_edit: Option<FieldEdit>,
+    rule_draft: Option<RuleDraft>,
     /// A form was just opened: its name box takes the keyboard.
     focus: bool,
     /// The search in the archive.
@@ -57,6 +60,7 @@ enum Ask {
     DeleteLabel(u64),
     SaveField(FieldEdit),
     DeleteField(u64),
+    Rule(RuleAsk),
     Restore(u64),
     DeleteCard(u64),
     Template,
@@ -85,6 +89,7 @@ impl LevhaApp {
             name_was: project.name.clone(),
             label_edit: None,
             field_edit: None,
+            rule_draft: None,
             focus: false,
             query: String::new(),
         }));
@@ -123,6 +128,7 @@ impl LevhaApp {
                 (field.clone(), project.cards.values().filter(used).count())
             })
             .collect();
+        let rules = RulePage::of(project);
         let archived: Vec<ArchivedCard> = project
             .archived
             .iter()
@@ -171,6 +177,11 @@ impl LevhaApp {
                 title: count(t().fields, fields.len()),
             },
             Section {
+                id: ProjectSection::Rules,
+                glyph: icons::RULE,
+                title: count(t().rules, rules.count()),
+            },
+            Section {
                 id: ProjectSection::Archive,
                 glyph: icons::ARCHIVE,
                 title: count(t().archive, total),
@@ -195,6 +206,9 @@ impl LevhaApp {
                 ProjectSection::General => general(ui, state, look, p, &mut asks),
                 ProjectSection::Labels => label_list(ui, state, &labels, p, &mut asks),
                 ProjectSection::Fields => field_list(ui, state, &fields, p, &mut asks),
+                ProjectSection::Rules => {
+                    asks.extend(rules.show(ui, &mut state.rule_draft, p).map(Ask::Rule));
+                }
                 ProjectSection::Archive => archive_list(ui, state, &archived, total, p, &mut asks),
             },
         );
@@ -248,6 +262,14 @@ impl LevhaApp {
                 Ask::DeleteField(field) => {
                     if self.board.delete_field(id, field) {
                         done = Some(t().field_deleted);
+                    }
+                }
+                Ask::Rule(RuleAsk::Add(when, then)) => {
+                    changed |= self.board.add_rule(id, when, then).is_some();
+                }
+                Ask::Rule(RuleAsk::Remove(rule)) => {
+                    if self.board.remove_rule(id, rule) {
+                        done = Some(t().rule_deleted);
                     }
                 }
                 Ask::Restore(card) => changed |= self.board.restore_card(id, card),

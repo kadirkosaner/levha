@@ -64,6 +64,21 @@ impl LevhaApp {
                     {
                         self.show_today();
                     }
+                    if let Some((project, card)) = self.board.running_timer()
+                        && let Some(on) = self.board.card(project, card)
+                    {
+                        let name: String = on.title.chars().take(40).collect();
+                        if status_item(
+                            ui,
+                            icons::TIMER,
+                            &fill(t().timer_running, &[&name]),
+                            p.text_secondary,
+                        )
+                        .clicked()
+                        {
+                            self.open_card_in(project, card);
+                        }
+                    }
                     if filtering {
                         ui.label(small(fill(t().matches, &[&self.matching_cards()])));
                         if status_item(ui, icons::CLOSE, t().clear_filter, p.text_secondary)
@@ -194,6 +209,21 @@ impl LevhaApp {
                                 self.open_project(id);
                             }
                         }
+                        let lists: Vec<(u64, String)> = self
+                            .board
+                            .lists
+                            .iter()
+                            .map(|list| (list.id, format!("{} ({})", list.name, list.open())))
+                            .collect();
+                        for (id, name) in lists {
+                            let active = self.view == View::List(id);
+                            let mark = Mark::Glyph(icons::LIST_TODO);
+                            let row = rail_button(ui, mark, &name, active, p);
+                            row.context_menu(|ui| self.quick_list_menu(ui, id));
+                            if row.clicked() {
+                                self.show_list(id);
+                            }
+                        }
                     });
             },
         );
@@ -290,6 +320,7 @@ impl LevhaApp {
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         self.project_rows(ui);
+                        self.quick_list_rows(ui);
                         self.saved_search_rows(ui);
                     });
             },
@@ -474,6 +505,10 @@ impl LevhaApp {
             ui.close();
             self.start_csv_export(ui.ctx());
         }
+        if ui.button(t().print).clicked() {
+            self.print_project(ui.ctx(), id);
+            ui.close();
+        }
         let place = self
             .board
             .project_order
@@ -499,6 +534,43 @@ impl LevhaApp {
         if danger_menu_item(ui, t().delete_project_menu, p).clicked() {
             self.dialog = Dialog::DeleteProject { id };
             ui.close();
+        }
+    }
+
+    /// The short lists, each with how much is left on it.
+    fn quick_list_rows(&mut self, ui: &mut egui::Ui) {
+        let p = self.palette;
+        ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            overline(ui, t().lists, p);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(2.0);
+                if quiet_icon(ui, icons::PLUS, p)
+                    .on_hover_text(t().new_quick_list)
+                    .clicked()
+                {
+                    self.open_new_list();
+                }
+            });
+        });
+        let lists: Vec<(u64, String, usize)> = self
+            .board
+            .lists
+            .iter()
+            .map(|list| (list.id, list.name.clone(), list.open()))
+            .collect();
+        for (id, name, open) in lists {
+            let count = (open > 0).then(|| Trailing {
+                text: open.to_string(),
+                color: p.text_tertiary,
+            });
+            let active = self.view == View::List(id);
+            let row = nav_row(ui, Mark::Glyph(icons::LIST_TODO), &name, count, active, p);
+            row.context_menu(|ui| self.quick_list_menu(ui, id));
+            if row.clicked() {
+                self.show_list(id);
+            }
         }
     }
 

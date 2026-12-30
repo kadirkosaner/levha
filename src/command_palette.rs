@@ -24,6 +24,7 @@ pub(crate) enum Command {
     ProjectSettings,
     QuickAdd,
     ExportCsv,
+    Print,
     NewCard,
     Today,
     Archive,
@@ -41,6 +42,8 @@ pub(crate) enum Command {
     Theme(ThemeId),
     Language(Lang),
     OpenProject(u64),
+    NewList,
+    OpenList(u64),
     OpenCard(u64, u64),
     ApplyCardTemplate(usize),
 }
@@ -75,6 +78,7 @@ impl LevhaApp {
         let mut entries = vec![
             command(icons::PLUS, s.cmd_new_card, "N", Command::NewCard),
             command(icons::PROJECT, s.new_project, "", Command::NewProject),
+            command(icons::LIST_TODO, s.new_quick_list, "", Command::NewList),
             command(
                 icons::SETTINGS,
                 s.project_settings,
@@ -88,6 +92,7 @@ impl LevhaApp {
                 Command::QuickAdd,
             ),
             command(icons::TABLE, s.csv_button, "", Command::ExportCsv),
+            command(icons::PRINT, s.print, "", Command::Print),
             command(icons::TODAY, s.today, "", Command::Today),
             command(
                 icons::BOARD,
@@ -100,6 +105,12 @@ impl LevhaApp {
                 s.calendar,
                 "",
                 Command::Mode(BoardMode::Calendar),
+            ),
+            command(
+                icons::TIMELINE,
+                s.timeline,
+                "",
+                Command::Mode(BoardMode::Timeline),
             ),
             command(icons::TABLE, s.table, "", Command::Mode(BoardMode::Table)),
             command(
@@ -193,6 +204,15 @@ impl LevhaApp {
                     });
                 }
             }
+        }
+        for list in &self.board.lists {
+            entries.push(Entry {
+                group: Group::Projects,
+                glyph: icons::LIST_TODO,
+                title: list.name.clone(),
+                detail: s.lists.to_owned(),
+                command: Command::OpenList(list.id),
+            });
         }
         for (index, saved) in self.board.saved_searches.iter().enumerate() {
             entries.push(command(
@@ -412,6 +432,11 @@ impl LevhaApp {
             }
             Command::QuickAdd => self.open_quick_add(false),
             Command::ExportCsv => self.start_csv_export(ctx),
+            Command::Print => {
+                if let Some(id) = self.board.active_project_id {
+                    self.print_project(ctx, id);
+                }
+            }
             Command::NewCard => self.start_new_card(),
             Command::Today => self.show_today(),
             Command::Archive => self.open_archive(),
@@ -448,6 +473,8 @@ impl LevhaApp {
             Command::Theme(theme) => self.set_theme(ctx, theme),
             Command::Language(language) => self.set_language(ctx, language),
             Command::OpenProject(id) => self.open_project(id),
+            Command::NewList => self.open_new_list(),
+            Command::OpenList(id) => self.show_list(id),
             Command::OpenCard(project_id, card_id) => {
                 self.open_project(project_id);
                 self.open_card(card_id);

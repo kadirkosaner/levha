@@ -11,7 +11,15 @@ pub(crate) enum CardCommand {
     ToggleLabel(u64),
     Due(Option<NaiveDate>),
     MoveTo(u64),
+    /// To another project, into the list of the same name or its first.
+    MoveToProject(u64),
+    Priority(u8),
+    ToggleMyDay,
     Duplicate,
+    /// The checklist on the board, shown or hidden.
+    ToggleChecklist,
+    /// One checklist item, by position.
+    TickItem(usize),
     Select,
     Archive,
 }
@@ -19,6 +27,8 @@ pub(crate) enum CardCommand {
 /// What the menu needs to know about the card and its project.
 pub(crate) struct CardMenu<'a> {
     pub card: &'a Card,
+    pub board: &'a Board,
+    pub project: u64,
     pub labels: &'a [Label],
     /// The project's lists, in order.
     pub lists: &'a [(u64, String)],
@@ -40,7 +50,7 @@ impl CardMenu<'_> {
             }
         };
         row(ui, t().open_card, CardCommand::Open);
-        if self.card.due.is_some() {
+        {
             let text = if self.card.due_done {
                 t().mark_undone
             } else {
@@ -68,6 +78,23 @@ impl CardMenu<'_> {
                 ui.close();
             }
         });
+        ui.menu_button(t().priority, |ui| {
+            if let Some(priority) =
+                crate::card_links::priority_rows(ui, Some(self.card.priority), p)
+            {
+                row_set(&mut command, CardCommand::Priority(priority));
+            }
+        });
+        let text = if self.board.my_day.contains(&self.card.id) {
+            t().remove_from_my_day
+        } else {
+            t().add_to_my_day
+        };
+        if ui.button(text).clicked() {
+            row_set(&mut command, CardCommand::ToggleMyDay);
+            ui.close();
+        }
+        ui.separator();
         if self.lists.len() > 1 {
             ui.menu_button(t().move_to, |ui| {
                 ui.set_min_width(180.0);
@@ -82,7 +109,27 @@ impl CardMenu<'_> {
                 });
             });
         }
-        ui.separator();
+        if self.board.projects.len() > 1 {
+            ui.menu_button(t().move_to_project, |ui| {
+                ui.set_min_width(180.0);
+                ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                    let others = self
+                        .board
+                        .project_order
+                        .iter()
+                        .filter(|id| **id != self.project);
+                    for project in others.filter_map(|id| self.board.projects.get(id)) {
+                        if ui
+                            .add_enabled(!project.columns.is_empty(), Button::new(&project.name))
+                            .clicked()
+                        {
+                            row_set(&mut command, CardCommand::MoveToProject(project.id));
+                            ui.close();
+                        }
+                    }
+                });
+            });
+        }
         let mut row = |ui: &mut egui::Ui, text: &str, what: CardCommand| {
             if ui.button(text).clicked() {
                 command = Some(what);
@@ -92,6 +139,14 @@ impl CardMenu<'_> {
         row(ui, t().duplicate, CardCommand::Duplicate);
         if self.can_select {
             row(ui, t().select_card, CardCommand::Select);
+            if !self.card.checklist.is_empty() {
+                let text = if self.card.checklist_open {
+                    t().hide_checklist
+                } else {
+                    t().show_checklist
+                };
+                row(ui, text, CardCommand::ToggleChecklist);
+            }
         }
         row(ui, t().archive_card, CardCommand::Archive);
         command
@@ -101,11 +156,12 @@ impl CardMenu<'_> {
 /// The menu for a card shown outside the board.
 pub(crate) fn card_menu(
     ui: &mut egui::Ui,
-    project: &crate::model::Project,
+    board: &Board,
     card_id: u64,
     today: NaiveDate,
     p: Palette,
 ) -> Option<CardCommand> {
+    let project = &board.projects[&board.find_card(card_id)?.0];
     let card = project.cards.get(&card_id)?;
     let list = project.column_of(card_id)?;
     let lists: Vec<(u64, String)> = project
@@ -116,6 +172,8 @@ pub(crate) fn card_menu(
         .collect();
     let menu = CardMenu {
         card,
+        board,
+        project: project.id,
         labels: &project.labels,
         lists: &lists,
         list,
@@ -235,7 +293,7 @@ impl LevhaApp {
                     let Some(mut card) = self.board.card(project_id, *id).cloned() else {
                         continue;
                     };
-                    if card.due.is_some() && card.due_done == done {
+                    if card.due_done == done {
                         card.due_done = !done;
                         changed |= self.board.save_card(project_id, &card);
                     }
@@ -261,6 +319,44 @@ impl LevhaApp {
                     self.note_undo(ctx, fill(t().cards_moved, &[&moved]));
                 }
             }
+            CardCommand::MoveToProject(target) => {
+                let from = self.board.projects.get(&project_id);
+                let from = from.and_then(|project| {
+                    let column = project.column_of(card_id)?;
+                    Some(project.columns[&column].title.clone())
+                });
+                let Some(to) = self.board.projects.get(&target) else {
+                    return;
+                };
+                let same = to
+                    .column_order
+                    .iter()
+                    .find(|id| from.as_ref() == Some(&to.columns[*id].title));
+                let Some(column) = same.or(to.column_order.first()).copied() else {
+                    return;
+                };
+                let name = to.name.clone();
+                for id in &ids {
+                    changed |= self.board.move_to_project(project_id, *id, target, column);
+                }
+                self.picked.clear();
+                if changed {
+                    self.note_undo(ctx, fill(t().card_moved_to, &[&name]));
+                }
+            }
+            CardCommand::Priority(priority) => {
+                for id in &ids {
+                    changed |= self.board.set_priority(project_id, *id, priority);
+                }
+            }
+            CardCommand::ToggleMyDay => {
+                let was = self.board.my_day.contains(&card_id);
+                for id in &ids {
+                    if self.board.my_day.contains(id) == was {
+                        changed |= self.board.toggle_my_day(*id);
+                    }
+                }
+            }
             CardCommand::Duplicate => {
                 for id in &ids {
                     changed |= self
@@ -268,6 +364,15 @@ impl LevhaApp {
                         .duplicate_card(project_id, *id, now_unix())
                         .is_some();
                 }
+            }
+            CardCommand::ToggleChecklist => {
+                for id in &ids {
+                    changed |= self.board.toggle_checklist_open(project_id, *id);
+                }
+            }
+            // Only this card's, whatever else is picked.
+            CardCommand::TickItem(index) => {
+                changed = self.board.tick_check_item(project_id, card_id, index);
             }
             CardCommand::Select => {
                 self.picked.insert(card_id);

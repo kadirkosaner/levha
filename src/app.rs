@@ -12,7 +12,7 @@ use crate::history::History;
 use crate::i18n::{self, Lang, fill, t};
 use crate::icons::{self, icon};
 use crate::model::{
-    BACKGROUND_COUNT, Board, Card, DueState, Label, MAX_COLUMNS, format_day, format_long,
+    BACKGROUND_COUNT, Board, Card, CardOrder, DueState, Label, MAX_COLUMNS, format_day, format_long,
 };
 use crate::settings::SettingsSection;
 use crate::store::{self, now_unix};
@@ -42,9 +42,11 @@ mod card_menu;
 mod chrome;
 mod dialog_host;
 mod keys;
+mod list_view;
 mod project_settings;
 pub(crate) use project_settings::ProjectSection;
 mod quick_add;
+mod rules_ui;
 mod sync_host;
 mod today_view;
 
@@ -72,6 +74,7 @@ pub(crate) struct CardDrag {
 pub(crate) enum BoardMode {
     Lists,
     Calendar,
+    Timeline,
     Table,
     Summary,
 }
@@ -90,12 +93,16 @@ struct Composer {
     title: String,
     /// Takes the keyboard once, when it opens.
     focus: bool,
+    /// Dates and labels in the titles stay plain words.
+    plain: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum View {
     Board,
     Today,
+    /// A short list, by id.
+    List(u64),
 }
 
 /// The open card window keeps an editable copy of the card.
@@ -119,6 +126,9 @@ pub(crate) struct CardEditor {
     pub editing_note: bool,
     pub focus_note: bool,
     pub new_comment: String,
+    pub links: crate::card_links::LinkTyping,
+    /// The time popup was open in this frame.
+    pub time_open: bool,
 }
 
 impl CardEditor {
@@ -139,6 +149,8 @@ impl CardEditor {
             editing_note: false,
             focus_note: false,
             new_comment: String::new(),
+            links: Default::default(),
+            time_open: false,
         }
     }
 }
@@ -157,6 +169,13 @@ pub(crate) enum Dialog {
         template: Option<usize>,
     },
     RenameProject {
+        id: u64,
+        name: String,
+    },
+    NewQuickList {
+        name: String,
+    },
+    RenameQuickList {
         id: u64,
         name: String,
     },
@@ -206,6 +225,9 @@ enum BoardAction {
     RenameColumn(u64, String),
     DeleteColumn(u64),
     ShiftColumn(u64, i32),
+    /// To this place among the lists, counted without it.
+    PlaceColumn(u64, usize),
+    SortColumn(u64, CardOrder),
     Collapse(u64, bool),
     Limit(u64),
     ArchiveAll(u64),
@@ -267,8 +289,17 @@ pub struct LevhaApp {
     pub(crate) table_sort: crate::table_view::TableSort,
     /// First day of the month the calendar shows.
     pub(crate) calendar_month: NaiveDate,
+    pub(crate) timeline: crate::timeline_view::Timeline,
+    pub(crate) table_edit: Option<crate::table_view::CellEdit>,
+    /// The board was swapped for another; rules leave its cards alone.
+    board_replaced: bool,
     composer: Option<Composer>,
     list_composer: Option<String>,
+    list_typing: list_view::ListTyping,
+    /// Cards that have parts, gathered once a frame.
+    with_parts: std::collections::HashSet<u64>,
+    /// The day the rules that count days last ran.
+    rules_ran: Option<NaiveDate>,
     pub(crate) filter: Filter,
     focus_search: bool,
     /// Where quick add last put a card: the project and the list.
@@ -393,6 +424,9 @@ impl LevhaApp {
             },
             composer: None,
             list_composer: None,
+            list_typing: Default::default(),
+            with_parts: Default::default(),
+            rules_ran: None,
             filter: Filter::default(),
             desktop,
             untouched_sample: !loaded.from_disk,
@@ -404,6 +438,9 @@ impl LevhaApp {
             board_mode: BoardMode::Lists,
             table_sort: Default::default(),
             calendar_month: today.with_day(1).unwrap_or(today),
+            timeline: Default::default(),
+            table_edit: None,
+            board_replaced: false,
             focus_search: false,
             selected: None,
             quick_add_last: None,
@@ -454,6 +491,8 @@ impl LevhaApp {
     /// Puts a whole board in place, e.g. from a backup. Ctrl+Z goes back.
     pub(crate) fn replace_board(&mut self, board: Board) {
         self.board = board;
+        self.board.rules_ran(self.today);
+        self.board_replaced = true;
         self.selected = None;
         self.composer = None;
         self.list_composer = None;
@@ -499,6 +538,7 @@ impl LevhaApp {
             column_id,
             title,
             focus: true,
+            plain: false,
         });
     }
 
@@ -595,8 +635,46 @@ impl LevhaApp {
         }
     }
 
+    /// The open card window shows what a rule just changed on its card.
+    fn refresh_open_card(&mut self) {
+        let project = self.board.active_project_id;
+        if let Dialog::Card(editor) = &mut self.dialog
+            && let Some(card) = project.and_then(|id| self.board.card(id, editor.id))
+        {
+            editor.draft = card.clone();
+        }
+    }
+
+    /// Text still being typed in a table cell or a short list is kept when
+    /// the page it was typed on is no longer shown.
+    fn keep_typed(&mut self) {
+        let table = (self.view == View::Board && self.board_mode == BoardMode::Table)
+            .then_some(self.board.active_project_id)
+            .flatten();
+        if let Some(edit) = self.table_edit.take_if(|edit| Some(edit.project) != table) {
+            self.end_table_edit(&edit);
+        }
+        if self.list_typing.list.map(View::List) != Some(self.view) {
+            self.end_list_edit();
+        }
+    }
+
+    /// Once a day: tidies today's list and runs the rules that count days.
+    fn start_day(&mut self) {
+        if self.rules_ran == Some(self.today) || self.save_blocked {
+            return;
+        }
+        self.rules_ran = Some(self.today);
+        let tidied = self.board.start_my_day(self.today);
+        if self.board.run_daily_rules(self.today) || tidied {
+            self.refresh_open_card();
+            self.touch();
+        }
+    }
+
     fn after_history_step(&mut self) {
         // The restored board is written as is; it is not a new undo step.
+        self.board.rules_ran(self.today);
         self.saved_board = self.board.clone();
         self.dirty = true;
         // What the notice offers to undo may just have been undone.
@@ -615,7 +693,11 @@ impl LevhaApp {
 
 impl eframe::App for LevhaApp {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        if self.retry_save_at.is_some() {
+        self.end_list_edit();
+        if let Some(edit) = self.table_edit.take() {
+            self.end_table_edit(&edit);
+        }
+        if self.retry_save_at.is_some() || self.dirty {
             self.save_before_exit();
         }
     }
@@ -623,6 +705,7 @@ impl eframe::App for LevhaApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.today = chrono::Local::now().date_naive();
+        self.keep_typed();
         if let Some(notice) = &self.notice
             && ctx.input(|input| input.time) > notice.until
         {
@@ -642,9 +725,17 @@ impl eframe::App for LevhaApp {
             self.status_bar(ui);
         }
         self.side_panel(ui);
+        self.with_parts = self
+            .board
+            .projects
+            .values()
+            .flat_map(|project| project.cards.values())
+            .filter_map(|card| card.parent)
+            .collect();
         match self.view {
             View::Board => self.board_panel(ui),
             View::Today => self.today_panel(ui),
+            View::List(id) => self.list_panel(ui, id),
         }
         self.show_dialog(&ctx);
         if matches!(self.dialog, Dialog::None) {
@@ -660,11 +751,16 @@ impl eframe::App for LevhaApp {
         if self.update_check.take_installed() {
             self.restart_into_update();
         }
+        self.start_day();
         let now = ctx.input(|input| input.time);
         if self.dirty {
             // Opening another project is saved, but isn't an undo step.
             self.saved_board.active_project_id = self.board.active_project_id;
             if self.board != self.saved_board {
+                // What the project does by itself is part of the same step.
+                if !self.board_replaced && self.board.run_rules(&self.saved_board, self.today) > 0 {
+                    self.refresh_open_card();
+                }
                 self.history.record(&self.saved_board, now);
                 self.saved_board = self.board.clone();
                 // "Undo" on a notice takes back what it speaks of, so it goes
@@ -676,6 +772,7 @@ impl eframe::App for LevhaApp {
                 }
             }
             self.dirty = false;
+            self.board_replaced = false;
             if !self.save_blocked {
                 self.retry_save_at = Some(now);
             }

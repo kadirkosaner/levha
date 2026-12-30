@@ -172,8 +172,40 @@ pub fn badge(
     response
 }
 
-/// The line under a card title: due date, description and checklist.
-pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette) {
+/// What the board knows about a card beyond the card itself.
+#[derive(Default)]
+pub struct Around {
+    /// Titles of the unfinished cards it waits for.
+    pub waiting: Vec<String>,
+    /// Its parts, done and in all.
+    pub parts: Option<(usize, usize)>,
+}
+
+/// The line under a card title: priority, what it waits for, due date,
+/// description, checklist and so on.
+pub fn card_badges(ui: &mut egui::Ui, card: &Card, around: &Around, today: NaiveDate, p: Palette) {
+    if card.priority > 0 {
+        let color = crate::card_links::priority_color(card.priority, p);
+        let name = t().priority_names[usize::from(card.priority)];
+        ui.label(icon(icons::FLAG, 13.0, color))
+            .on_hover_text(format!("{}: {name}", t().priority));
+    }
+    if !around.waiting.is_empty() {
+        ui.label(icon(icons::LOCK, 13.0, p.warning))
+            .on_hover_text(crate::i18n::fill(
+                t().waiting_hint,
+                &[&around.waiting.join(", ")],
+            ));
+    }
+    if card.due.is_none() && card.due_done {
+        badge(
+            ui,
+            icons::CHECK,
+            RichText::new(t().completed).size(12.0).color(p.success),
+            p.success,
+            Color32::TRANSPARENT,
+        );
+    }
     if let (Some(_), Some(state)) = (card.due, card.due_state(today)) {
         let (fill, color) = due_colors(state, p);
         let mut text = RichText::new(crate::model::schedule_text(card, today, false))
@@ -192,16 +224,37 @@ pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette)
         ui.label(icon(icons::BELL, 13.0, p.text_tertiary))
             .on_hover_text(t().reminder);
     }
-    if let Some(index) = card
-        .repeat
-        .and_then(|repeat| crate::model::Repeat::ALL.iter().position(|r| *r == repeat))
-    {
+    if let Some(text) = crate::model::repeat_text(card) {
         ui.label(icon(icons::REPEAT, 13.0, p.text_tertiary))
-            .on_hover_text(t().repeat_options[index + 1]);
+            .on_hover_text(text);
     }
     if !card.note.trim().is_empty() {
         ui.label(icon(icons::DESCRIPTION, 13.0, p.text_tertiary))
             .on_hover_text(t().has_description);
+    }
+    if let Some((done, total)) = around.parts {
+        let color = if done == total {
+            p.success
+        } else {
+            p.text_secondary
+        };
+        let text = RichText::new(format!("{done}/{total}"))
+            .size(12.0)
+            .color(color);
+        badge(ui, icons::PARTS, text, color, Color32::TRANSPARENT)
+            .on_hover_text(crate::i18n::fill(t().parts_count, &[&done, &total]));
+    }
+    let worked = card.worked(crate::store::now_unix());
+    if worked >= 60 || card.timer_since.is_some() || card.estimate.is_some() {
+        let color = if card.timer_since.is_some() {
+            p.danger
+        } else {
+            p.text_secondary
+        };
+        let text = RichText::new(crate::card_links::time_text(worked, card.estimate))
+            .size(12.0)
+            .color(color);
+        badge(ui, icons::TIMER, text, color, Color32::TRANSPARENT);
     }
     if let Some((done, total)) = card.progress() {
         let color = if done == total {
@@ -242,8 +295,15 @@ pub fn card_badges(ui: &mut egui::Ui, card: &Card, today: NaiveDate, p: Palette)
     }
 }
 
-pub fn has_badges(card: &Card) -> bool {
+pub fn has_badges(card: &Card, around: &Around) -> bool {
     card.due.is_some()
+        || card.due_done
+        || card.priority > 0
+        || !around.waiting.is_empty()
+        || around.parts.is_some()
+        || !card.time_log.is_empty()
+        || card.timer_since.is_some()
+        || card.estimate.is_some()
         || !card.note.trim().is_empty()
         || !card.checklist.is_empty()
         || !card.attachments.is_empty()

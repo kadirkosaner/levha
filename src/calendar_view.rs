@@ -11,7 +11,7 @@ use eframe::egui::{
 use crate::app::{CardCommand, CardDrag, LevhaApp, card_menu};
 use crate::i18n::{self, fill, t};
 use crate::icons;
-use crate::model::{Card, DueState, Project};
+use crate::model::{Board, Card, DueState};
 use crate::theme::{Palette, label_color};
 use crate::widgets::{quiet_icon, semibold};
 
@@ -142,8 +142,8 @@ impl LevhaApp {
         );
         ui.allocate_rect(full, Sense::hover());
 
-        self.month_grid(ui, grid, month, project, &entries, &mut actions);
-        undated_column(ui, undated, project, &entries, today, p, &mut actions);
+        self.month_grid(ui, grid, month, &self.board, &entries, &mut actions);
+        undated_column(ui, undated, &self.board, &entries, today, p, &mut actions);
 
         for action in actions {
             match action {
@@ -166,7 +166,7 @@ impl LevhaApp {
         ui: &mut egui::Ui,
         grid: Rect,
         month: NaiveDate,
-        project: &Project,
+        board: &Board,
         entries: &[Entry],
         actions: &mut Vec<CalendarAction>,
     ) {
@@ -310,7 +310,7 @@ impl LevhaApp {
                 if let Some(action) = chip(
                     &mut child,
                     "day",
-                    project,
+                    board,
                     entry,
                     Some(day),
                     today,
@@ -345,7 +345,7 @@ impl LevhaApp {
                     );
                     for entry in &cards {
                         if let Some(action) =
-                            chip(ui, "more", project, entry, Some(day), today, p, 220.0)
+                            chip(ui, "more", board, entry, Some(day), today, p, 220.0)
                         {
                             actions.push(action);
                         }
@@ -365,7 +365,7 @@ impl LevhaApp {
 fn chip(
     ui: &mut egui::Ui,
     place: &str,
-    project: &Project,
+    board: &Board,
     entry: &Entry,
     on: Option<NaiveDate>,
     today: NaiveDate,
@@ -437,7 +437,7 @@ fn chip(
     )
     .response;
     response.context_menu(|ui| {
-        if let Some(command) = card_menu(ui, project, entry.id, today, p) {
+        if let Some(command) = card_menu(ui, board, entry.id, today, p) {
             action = Some(CalendarAction::Card(entry.id, command));
         }
     });
@@ -447,7 +447,7 @@ fn chip(
 fn undated_column(
     ui: &mut egui::Ui,
     rect: Rect,
-    project: &Project,
+    board: &Board,
     entries: &[Entry],
     today: NaiveDate,
     p: Palette,
@@ -495,8 +495,7 @@ fn undated_column(
             ui.spacing_mut().item_spacing.y = 4.0;
             for entry in undated {
                 Frame::new().inner_margin(Margin::ZERO).show(ui, |ui| {
-                    if let Some(action) = chip(ui, "undated", project, entry, None, today, p, width)
-                    {
+                    if let Some(action) = chip(ui, "undated", board, entry, None, today, p, width) {
                         actions.push(action);
                     }
                 });

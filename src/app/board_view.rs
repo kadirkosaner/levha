@@ -2,6 +2,7 @@
 //! and menus, the lists, the cards, and dragging cards between them.
 
 use super::chrome::project_color;
+use super::list_view::tick_box;
 use super::*;
 
 impl LevhaApp {
@@ -42,6 +43,7 @@ impl LevhaApp {
                 match self.board_mode {
                     BoardMode::Lists => self.columns(ui, project_id),
                     BoardMode::Calendar => self.calendar(ui, project_id),
+                    BoardMode::Timeline => self.timeline(ui, project_id),
                     BoardMode::Table => self.table(ui, project_id),
                     BoardMode::Summary => self.summary(ui, project_id),
                 }
@@ -155,6 +157,7 @@ impl LevhaApp {
         let tabs = [
             (BoardMode::Lists, icons::BOARD, t().ribbon_board),
             (BoardMode::Calendar, icons::CALENDAR, t().calendar),
+            (BoardMode::Timeline, icons::TIMELINE, t().timeline),
             (BoardMode::Table, icons::TABLE, t().table),
             (BoardMode::Summary, icons::CHART, t().summary),
         ];
@@ -361,6 +364,7 @@ impl LevhaApp {
     }
 
     pub(super) fn columns(&mut self, ui: &mut egui::Ui, project_id: u64) {
+        let p = self.palette;
         let project = &self.board.projects[&project_id];
         let labels = project.labels.clone();
         let order = project.column_order.clone();
@@ -420,16 +424,20 @@ impl LevhaApp {
             .pointer_hover_pos()
             .is_some_and(|pos| areas.iter().any(|area| area.contains(pos)));
         let mut areas = Vec::new();
+        // Where each list stands, for a list dragged by its header.
+        let mut stands: Vec<(u64, Rect)> = Vec::new();
+        let carried = egui::DragAndDrop::payload::<ListDrag>(ui.ctx()).map(|payload| payload.0);
         ui.style_mut().always_scroll_the_only_direction = !on_list;
         ScrollArea::horizontal()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                if dragging.is_some() {
+                if dragging.is_some() || carried.is_some() {
                     edge_scroll(ui, true);
                 }
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 16.0;
                     for column in &views {
+                        let left = ui.cursor().left();
                         if column.collapsed {
                             self.collapsed_column_ui(ui, column, &mut actions);
                         } else {
@@ -448,10 +456,42 @@ impl LevhaApp {
                             );
                             areas.push(area);
                         }
+                        let right = ui.cursor().left() - ui.spacing().item_spacing.x;
+                        let stand = Rect::from_x_y_ranges(left..=right, ui.max_rect().y_range());
+                        stands.push((column.id, stand));
                     }
                     self.add_list_ui(ui, project_id, views.len());
                     ui.add_space(8.0);
                 });
+                let Some(list) = carried else {
+                    return;
+                };
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                let Some(pointer) = ui.ctx().pointer_interact_pos() else {
+                    return;
+                };
+                let gap = stands
+                    .iter()
+                    .position(|(_, stand)| pointer.x < stand.center().x)
+                    .unwrap_or(stands.len());
+                let from = stands.iter().position(|(id, _)| *id == list);
+                if let Some((_, stand)) = from.map(|from| &stands[from]) {
+                    ui.painter()
+                        .rect_filled(*stand, 12, p.board.gamma_multiply(0.55));
+                }
+                let x = match stands.get(gap) {
+                    Some((_, stand)) => stand.left() - 8.0,
+                    None => stands.last().map_or(0.0, |(_, stand)| stand.right() + 8.0),
+                };
+                let line = Stroke::new(3.0, p.focus);
+                ui.painter().vline(x, ui.max_rect().y_range(), line);
+                if ui.input(|input| input.pointer.any_released()) {
+                    egui::DragAndDrop::clear_payload(ui.ctx());
+                    if let Some(from) = from {
+                        let to = gap - usize::from(from < gap);
+                        actions.push(BoardAction::PlaceColumn(list, to));
+                    }
+                }
             });
         ui.ctx().data_mut(|d| {
             d.insert_temp::<Option<DropSlot>>(slot_id, next_slot);
@@ -477,6 +517,17 @@ impl LevhaApp {
                 BoardAction::ShiftColumn(id, direction) => {
                     if self.board.shift_column(project_id, id, direction) {
                         self.touch();
+                    }
+                }
+                BoardAction::PlaceColumn(id, index) => {
+                    if self.board.place_column(project_id, id, index) {
+                        self.touch();
+                    }
+                }
+                BoardAction::SortColumn(id, by) => {
+                    if self.board.sort_column(project_id, id, by) {
+                        self.touch();
+                        self.note_undo(ui.ctx(), t().list_sorted);
                     }
                 }
                 BoardAction::Collapse(id, collapsed) => {
@@ -820,10 +871,9 @@ impl LevhaApp {
                 });
             },
         );
-        header
-            .response
-            .interact(Sense::click())
-            .context_menu(|ui| self.list_menu(ui, column, actions));
+        let header = header.response.interact(Sense::click_and_drag());
+        header.dnd_set_drag_payload(ListDrag(column.id));
+        header.context_menu(|ui| self.list_menu(ui, column, actions));
     }
 
     /// What can be done with a list, from its ⋯ or a right-click.
@@ -885,6 +935,23 @@ impl LevhaApp {
             t().move_right,
             BoardAction::ShiftColumn(column.id, 1),
         );
+        ui.add_enabled_ui(column.total > 1, |ui| {
+            ui.menu_button(t().sort_list, |ui| {
+                ui.set_min_width(170.0);
+                for (text, order) in t().sort_choices.iter().zip(CardOrder::ALL) {
+                    if ui.button(*text).clicked() {
+                        actions.push(BoardAction::SortColumn(column.id, order));
+                        ui.close();
+                    }
+                }
+            });
+        });
+        let mut row = |ui: &mut egui::Ui, on: bool, text: &str, action: BoardAction| {
+            if ui.add_enabled(on, Button::new(text)).clicked() {
+                actions.push(action);
+                ui.close();
+            }
+        };
         let insert = BoardAction::InsertColumn(column.index + 1);
         row(ui, true, t().add_list_right, insert);
         ui.separator();
@@ -951,7 +1018,8 @@ impl LevhaApp {
         } else {
             0
         };
-        let draw = |ui: &mut egui::Ui| {
+        let mut boxes: Vec<Rect> = Vec::new();
+        let mut draw = |ui: &mut egui::Ui| {
             crate::widgets::drag_source(
                 ui,
                 drag_id,
@@ -1030,11 +1098,18 @@ impl LevhaApp {
                                 p.focus,
                             );
                         }
-                        if has_badges(card) {
+                        let around = self.around(card);
+                        if has_badges(card, &around) {
                             ui.horizontal_wrapped(|ui| {
                                 ui.spacing_mut().item_spacing = vec2(10.0, 4.0);
-                                card_badges(ui, card, today, p);
+                                card_badges(ui, card, &around, today, p);
                             });
+                        }
+                        if card.checklist_open {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            for item in &card.checklist {
+                                boxes.push(check_line(ui, item, p));
+                            }
                         }
                     });
                 },
@@ -1048,6 +1123,16 @@ impl LevhaApp {
         } else {
             draw(ui)
         };
+        // Over the card, so a click on an item ticks it instead of opening.
+        for (index, rect) in boxes.into_iter().enumerate().filter(|_| !lifted) {
+            let id = drag_id.with(("check", index));
+            let line = ui
+                .interact(rect, id, Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if line.clicked() {
+                actions.push(BoardAction::Card(card.id, CardCommand::TickItem(index)));
+            }
+        }
         ui.ctx().data_mut(|d| {
             d.insert_temp(hover_id, response.hovered());
             if !lifted {
@@ -1066,6 +1151,8 @@ impl LevhaApp {
         response.context_menu(|ui| {
             let menu = CardMenu {
                 card,
+                board: &self.board,
+                project: self.board.active_project_id.unwrap_or(0),
                 labels,
                 lists,
                 list,
@@ -1101,6 +1188,24 @@ impl LevhaApp {
         response.rect
     }
 
+    /// What a card's badges say about other cards. Most cards have no links,
+    /// and those cost nothing here.
+    fn around(&self, card: &Card) -> crate::widgets::Around {
+        crate::widgets::Around {
+            waiting: self
+                .board
+                .waiting_for(card)
+                .into_iter()
+                .filter_map(|id| Some(self.board.find_card(id)?.1.title.clone()))
+                .collect(),
+            parts: self
+                .with_parts
+                .contains(&card.id)
+                .then(|| self.board.parts_progress(card.id))
+                .flatten(),
+        }
+    }
+
     pub(super) fn composer_ui(&mut self, ui: &mut egui::Ui, column_id: u64) {
         let p = self.palette;
         let open = self
@@ -1124,6 +1229,12 @@ impl LevhaApp {
         }
         let mut submit = false;
         let mut cancel = false;
+        let labels = self
+            .board
+            .active()
+            .map(|project| project.labels.clone())
+            .unwrap_or_default();
+        let today = self.today;
         if let Some(composer) = &mut self.composer {
             // Enter adds; Shift+Enter starts a new line. Several lines make several cards.
             let edit = TextEdit::multiline(&mut composer.title)
@@ -1141,6 +1252,16 @@ impl LevhaApp {
                 && ui.input(|input| input.key_pressed(Key::Enter) && !input.modifiers.shift)
             {
                 submit = true;
+            }
+            if !composer.plain {
+                // What the last line with a date or label in it means.
+                let line = composer.title.lines().rev().find_map(|line| {
+                    let typed = crate::quick_parse::read(line, &labels, today);
+                    typed.found().then_some(typed)
+                });
+                if let Some(typed) = line {
+                    composer.plain = typed_note(ui, &typed.summary(&labels, today), p);
+                }
             }
             ui.horizontal(|ui| {
                 submit |= accent_button(ui, t().add_card, p).clicked();
@@ -1171,11 +1292,16 @@ impl LevhaApp {
             let Some(project_id) = self.board.active_project_id else {
                 return;
             };
+            let plain = self
+                .composer
+                .as_ref()
+                .is_some_and(|composer| composer.plain);
             let mut added = 0;
             for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+                let typed = typed_title(line, plain, &labels, today);
                 if self
                     .board
-                    .add_card(project_id, column_id, line, "", now_unix())
+                    .add_typed_card(project_id, column_id, &typed, now_unix())
                     .is_some()
                 {
                     added += 1;
@@ -1187,6 +1313,7 @@ impl LevhaApp {
             if let Some(composer) = &mut self.composer {
                 composer.title.clear();
                 composer.focus = true;
+                composer.plain = false;
             }
         }
     }
@@ -1273,6 +1400,42 @@ impl LevhaApp {
                 self.list_composer = Some(String::new());
             }
         }
+    }
+}
+
+/// A list being carried by its header.
+struct ListDrag(u64);
+
+/// What a title was understood as, under its box. Returns true when it was
+/// clicked: the words are to stay in the title.
+pub(super) fn typed_note(ui: &mut egui::Ui, text: &str, p: Palette) -> bool {
+    ui.add(
+        Button::new((
+            icon(icons::WAND, 12.0, p.focus),
+            RichText::new(text).size(12.0).color(p.ink),
+            icon(icons::CLOSE, 11.0, p.text_tertiary),
+        ))
+        .frame_when_inactive(false)
+        .stroke(Stroke::NONE)
+        .corner_radius(6),
+    )
+    .on_hover_text(t().typed_words_hint)
+    .clicked()
+}
+
+pub(super) fn typed_title(
+    text: &str,
+    plain: bool,
+    labels: &[Label],
+    today: NaiveDate,
+) -> crate::quick_parse::Typed {
+    if plain {
+        crate::quick_parse::Typed {
+            title: text.trim().to_owned(),
+            ..Default::default()
+        }
+    } else {
+        crate::quick_parse::read(text, labels, today)
     }
 }
 
@@ -1386,4 +1549,34 @@ pub(super) fn edge_scroll(ui: &mut egui::Ui, sideways: bool) {
     };
     ui.scroll_with_delta(delta);
     ui.ctx().request_repaint();
+}
+
+/// A checklist item on a card on the board.
+fn check_line(ui: &mut egui::Ui, item: &crate::model::CheckItem, p: Palette) -> Rect {
+    let color = if item.done { p.text_tertiary } else { p.ink };
+    let mut job = egui::text::LayoutJob::simple(
+        item.text.clone(),
+        egui::FontId::proportional(13.0),
+        color,
+        ui.available_width() - 24.0,
+    );
+    if item.done {
+        job.sections[0].format.strikethrough = Stroke::new(1.0, p.text_tertiary);
+    }
+    let words = ui.painter().layout_job(job);
+    let size = vec2(ui.available_width(), words.size().y + 8.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    if ui.rect_contains_pointer(rect) {
+        ui.painter()
+            .rect_filled(rect.expand2(vec2(4.0, 0.0)), 4, p.hover);
+    }
+    tick_box(
+        ui.painter(),
+        pos2(rect.left() + 8.0, rect.top() + 12.0),
+        item.done,
+        p,
+    );
+    ui.painter()
+        .galley(rect.min + vec2(24.0, 4.0), words, color);
+    rect
 }

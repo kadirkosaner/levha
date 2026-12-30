@@ -108,6 +108,9 @@ pub(crate) fn project_csv(project: &Project, sep: char) -> String {
         t().checklist,
         t().description,
         t().created_column,
+        t().priority,
+        t().estimate,
+        t().time_worked,
     ]
     .iter()
     .map(|text| (*text).to_owned())
@@ -143,7 +146,7 @@ pub(crate) fn project_csv(project: &Project, sep: char) -> String {
                 day(card.start),
                 day(card.due),
                 card.due_time.map(|time| time.label()).unwrap_or_default(),
-                if card.due.is_some() && card.due_done {
+                if card.due_done {
                     "✓".to_owned()
                 } else {
                     String::new()
@@ -159,6 +162,16 @@ pub(crate) fn project_csv(project: &Project, sep: char) -> String {
                     String::new()
                 },
             ];
+            let minutes = |minutes: i64| match minutes {
+                0 => String::new(),
+                some => crate::timelog::clock(some * 60),
+            };
+            row.push(match card.priority {
+                0 => String::new(),
+                priority => t().priority_names[usize::from(priority)].to_owned(),
+            });
+            row.push(minutes(card.estimate.map_or(0, i64::from)));
+            row.push(minutes(card.worked(crate::store::now_unix()) / 60));
             row.extend(
                 project
                     .fields
