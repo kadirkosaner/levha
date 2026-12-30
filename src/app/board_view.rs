@@ -2,6 +2,7 @@
 //! and menus, the lists, the cards, and dragging cards between them.
 
 use super::chrome::project_color;
+use super::list_view::tick_box;
 use super::*;
 
 impl LevhaApp {
@@ -951,7 +952,8 @@ impl LevhaApp {
         } else {
             0
         };
-        let draw = |ui: &mut egui::Ui| {
+        let mut boxes: Vec<Rect> = Vec::new();
+        let mut draw = |ui: &mut egui::Ui| {
             crate::widgets::drag_source(
                 ui,
                 drag_id,
@@ -1036,6 +1038,12 @@ impl LevhaApp {
                                 card_badges(ui, card, today, p);
                             });
                         }
+                        if card.checklist_open {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            for item in &card.checklist {
+                                boxes.push(check_line(ui, item, p));
+                            }
+                        }
                     });
                 },
             )
@@ -1048,6 +1056,16 @@ impl LevhaApp {
         } else {
             draw(ui)
         };
+        // Over the card, so a click on an item ticks it instead of opening.
+        for (index, rect) in boxes.into_iter().enumerate().filter(|_| !lifted) {
+            let id = drag_id.with(("check", index));
+            let line = ui
+                .interact(rect, id, Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if line.clicked() {
+                actions.push(BoardAction::Card(card.id, CardCommand::TickItem(index)));
+            }
+        }
         ui.ctx().data_mut(|d| {
             d.insert_temp(hover_id, response.hovered());
             if !lifted {
@@ -1386,4 +1404,34 @@ pub(super) fn edge_scroll(ui: &mut egui::Ui, sideways: bool) {
     };
     ui.scroll_with_delta(delta);
     ui.ctx().request_repaint();
+}
+
+/// A checklist item on a card on the board.
+fn check_line(ui: &mut egui::Ui, item: &crate::model::CheckItem, p: Palette) -> Rect {
+    let color = if item.done { p.text_tertiary } else { p.ink };
+    let mut job = egui::text::LayoutJob::simple(
+        item.text.clone(),
+        egui::FontId::proportional(13.0),
+        color,
+        ui.available_width() - 24.0,
+    );
+    if item.done {
+        job.sections[0].format.strikethrough = Stroke::new(1.0, p.text_tertiary);
+    }
+    let words = ui.painter().layout_job(job);
+    let size = vec2(ui.available_width(), words.size().y + 8.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    if ui.rect_contains_pointer(rect) {
+        ui.painter()
+            .rect_filled(rect.expand2(vec2(4.0, 0.0)), 4, p.hover);
+    }
+    tick_box(
+        ui.painter(),
+        pos2(rect.left() + 8.0, rect.top() + 12.0),
+        item.done,
+        p,
+    );
+    ui.painter()
+        .galley(rect.min + vec2(24.0, 4.0), words, color);
+    rect
 }

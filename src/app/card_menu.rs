@@ -12,6 +12,10 @@ pub(crate) enum CardCommand {
     Due(Option<NaiveDate>),
     MoveTo(u64),
     Duplicate,
+    /// The checklist on the board, shown or hidden.
+    ToggleChecklist,
+    /// One checklist item, by position.
+    TickItem(usize),
     Select,
     Archive,
 }
@@ -40,7 +44,7 @@ impl CardMenu<'_> {
             }
         };
         row(ui, t().open_card, CardCommand::Open);
-        if self.card.due.is_some() {
+        {
             let text = if self.card.due_done {
                 t().mark_undone
             } else {
@@ -92,6 +96,14 @@ impl CardMenu<'_> {
         row(ui, t().duplicate, CardCommand::Duplicate);
         if self.can_select {
             row(ui, t().select_card, CardCommand::Select);
+            if !self.card.checklist.is_empty() {
+                let text = if self.card.checklist_open {
+                    t().hide_checklist
+                } else {
+                    t().show_checklist
+                };
+                row(ui, text, CardCommand::ToggleChecklist);
+            }
         }
         row(ui, t().archive_card, CardCommand::Archive);
         command
@@ -235,7 +247,7 @@ impl LevhaApp {
                     let Some(mut card) = self.board.card(project_id, *id).cloned() else {
                         continue;
                     };
-                    if card.due.is_some() && card.due_done == done {
+                    if card.due_done == done {
                         card.due_done = !done;
                         changed |= self.board.save_card(project_id, &card);
                     }
@@ -268,6 +280,15 @@ impl LevhaApp {
                         .duplicate_card(project_id, *id, now_unix())
                         .is_some();
                 }
+            }
+            CardCommand::ToggleChecklist => {
+                for id in &ids {
+                    changed |= self.board.toggle_checklist_open(project_id, *id);
+                }
+            }
+            // Only this card's, whatever else is picked.
+            CardCommand::TickItem(index) => {
+                changed = self.board.tick_check_item(project_id, card_id, index);
             }
             CardCommand::Select => {
                 self.picked.insert(card_id);

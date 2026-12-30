@@ -927,6 +927,23 @@ pub struct Strings {
     pub card_from_template: &'static str,
     /// Saving one more template or search than fits.
     pub limit_reached: &'static str,
+    pub lists: &'static str,
+    pub new_quick_list: &'static str,
+    pub new_quick_list_hint: &'static str,
+    pub quick_list_name: &'static str,
+    pub rename_quick_list: &'static str,
+    pub delete_quick_list: &'static str,
+    pub quick_list_deleted: &'static str,
+    pub quick_item_hint: &'static str,
+    pub quick_list_empty: &'static str,
+    pub quick_list_empty_hint: &'static str,
+    pub ticked_items: &'static str,
+    pub clear_ticked: &'static str,
+    pub untick_all: &'static str,
+    pub ticked_cleared: &'static str,
+    pub edit_item: &'static str,
+    pub show_checklist: &'static str,
+    pub hide_checklist: &'static str,
 }
 
 #[cfg(test)]

@@ -41,6 +41,8 @@ pub(crate) enum Command {
     Theme(ThemeId),
     Language(Lang),
     OpenProject(u64),
+    NewList,
+    OpenList(u64),
     OpenCard(u64, u64),
     ApplyCardTemplate(usize),
 }
@@ -75,6 +77,7 @@ impl LevhaApp {
         let mut entries = vec![
             command(icons::PLUS, s.cmd_new_card, "N", Command::NewCard),
             command(icons::PROJECT, s.new_project, "", Command::NewProject),
+            command(icons::LIST_TODO, s.new_quick_list, "", Command::NewList),
             command(
                 icons::SETTINGS,
                 s.project_settings,
@@ -193,6 +196,15 @@ impl LevhaApp {
                     });
                 }
             }
+        }
+        for list in &self.board.lists {
+            entries.push(Entry {
+                group: Group::Projects,
+                glyph: icons::LIST_TODO,
+                title: list.name.clone(),
+                detail: s.lists.to_owned(),
+                command: Command::OpenList(list.id),
+            });
         }
         for (index, saved) in self.board.saved_searches.iter().enumerate() {
             entries.push(command(
@@ -448,6 +460,8 @@ impl LevhaApp {
             Command::Theme(theme) => self.set_theme(ctx, theme),
             Command::Language(language) => self.set_language(ctx, language),
             Command::OpenProject(id) => self.open_project(id),
+            Command::NewList => self.open_new_list(),
+            Command::OpenList(id) => self.show_list(id),
             Command::OpenCard(project_id, card_id) => {
                 self.open_project(project_id);
                 self.open_card(card_id);

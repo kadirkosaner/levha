@@ -42,6 +42,7 @@ mod card_menu;
 mod chrome;
 mod dialog_host;
 mod keys;
+mod list_view;
 mod project_settings;
 pub(crate) use project_settings::ProjectSection;
 mod quick_add;
@@ -96,6 +97,8 @@ struct Composer {
 pub(crate) enum View {
     Board,
     Today,
+    /// A short list, by id.
+    List(u64),
 }
 
 /// The open card window keeps an editable copy of the card.
@@ -157,6 +160,13 @@ pub(crate) enum Dialog {
         template: Option<usize>,
     },
     RenameProject {
+        id: u64,
+        name: String,
+    },
+    NewQuickList {
+        name: String,
+    },
+    RenameQuickList {
         id: u64,
         name: String,
     },
@@ -269,6 +279,9 @@ pub struct LevhaApp {
     pub(crate) calendar_month: NaiveDate,
     composer: Option<Composer>,
     list_composer: Option<String>,
+    list_typing: list_view::ListTyping,
+    /// The day the rules that count days last ran.
+    rules_ran: Option<NaiveDate>,
     pub(crate) filter: Filter,
     focus_search: bool,
     /// Where quick add last put a card: the project and the list.
@@ -393,6 +406,8 @@ impl LevhaApp {
             },
             composer: None,
             list_composer: None,
+            list_typing: Default::default(),
+            rules_ran: None,
             filter: Filter::default(),
             desktop,
             untouched_sample: !loaded.from_disk,
@@ -595,6 +610,29 @@ impl LevhaApp {
         }
     }
 
+    /// The open card window shows what a rule just changed on its card.
+    fn refresh_open_card(&mut self) {
+        let project = self.board.active_project_id;
+        if let Dialog::Card(editor) = &mut self.dialog
+            && let Some(card) = project.and_then(|id| self.board.card(id, editor.id))
+        {
+            editor.draft = card.clone();
+        }
+    }
+
+    /// Once a day: tidies today's list and runs the rules that count days.
+    fn start_day(&mut self) {
+        if self.rules_ran == Some(self.today) || self.save_blocked {
+            return;
+        }
+        self.rules_ran = Some(self.today);
+        let tidied = self.board.start_my_day(self.today);
+        if self.board.run_daily_rules(self.today) > 0 || tidied {
+            self.refresh_open_card();
+            self.touch();
+        }
+    }
+
     fn after_history_step(&mut self) {
         // The restored board is written as is; it is not a new undo step.
         self.saved_board = self.board.clone();
@@ -645,6 +683,7 @@ impl eframe::App for LevhaApp {
         match self.view {
             View::Board => self.board_panel(ui),
             View::Today => self.today_panel(ui),
+            View::List(id) => self.list_panel(ui, id),
         }
         self.show_dialog(&ctx);
         if matches!(self.dialog, Dialog::None) {
@@ -660,11 +699,16 @@ impl eframe::App for LevhaApp {
         if self.update_check.take_installed() {
             self.restart_into_update();
         }
+        self.start_day();
         let now = ctx.input(|input| input.time);
         if self.dirty {
             // Opening another project is saved, but isn't an undo step.
             self.saved_board.active_project_id = self.board.active_project_id;
             if self.board != self.saved_board {
+                // What the project does by itself is part of the same step.
+                if self.board.run_rules(&self.saved_board, self.today) > 0 {
+                    self.refresh_open_card();
+                }
                 self.history.record(&self.saved_board, now);
                 self.saved_board = self.board.clone();
                 // "Undo" on a notice takes back what it speaks of, so it goes

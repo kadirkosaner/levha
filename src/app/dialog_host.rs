@@ -110,6 +110,47 @@ impl LevhaApp {
                     }
                 }
             }
+            Dialog::NewQuickList { name } => match text_modal(
+                ctx,
+                p,
+                t().new_quick_list,
+                t().new_quick_list_hint,
+                t().quick_list_name,
+                "",
+                name,
+                t().create,
+            ) {
+                Outcome::Open => true,
+                Outcome::Close => false,
+                Outcome::Confirm => {
+                    if let Some(id) = self.board.add_quick_list(name) {
+                        self.touch();
+                        self.show_list(id);
+                    } else {
+                        self.note(ctx, t().limit_reached);
+                    }
+                    false
+                }
+            },
+            Dialog::RenameQuickList { id, name } => match text_modal(
+                ctx,
+                p,
+                t().rename_quick_list,
+                "",
+                t().quick_list_name,
+                "",
+                name,
+                t().save,
+            ) {
+                Outcome::Open => true,
+                Outcome::Close => false,
+                Outcome::Confirm => {
+                    if self.board.rename_quick_list(*id, name) {
+                        self.touch();
+                    }
+                    false
+                }
+            },
             Dialog::NewColumn { index, name } => match text_modal(
                 ctx,
                 p,

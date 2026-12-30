@@ -1516,6 +1516,27 @@ impl Board {
         true
     }
 
+    /// Ticks one checklist item, from the board.
+    pub fn tick_check_item(&mut self, project_id: u64, card_id: u64, index: usize) -> bool {
+        let Some(item) = self
+            .card_mut(project_id, card_id)
+            .and_then(|card| card.checklist.get_mut(index))
+        else {
+            return false;
+        };
+        item.done = !item.done;
+        true
+    }
+
+    /// Shows or hides a card's checklist on the board.
+    pub fn toggle_checklist_open(&mut self, project_id: u64, card_id: u64) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        card.checklist_open = !card.checklist_open;
+        true
+    }
+
     /// A copy of a card right below it, without its comments and files.
     pub fn duplicate_card(
         &mut self,
