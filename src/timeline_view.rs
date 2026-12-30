@@ -228,6 +228,17 @@ impl LevhaApp {
                         let (rect, line) =
                             ui.allocate_exact_size(vec2(body.width(), ROW), Sense::click());
                         let id = row.card.id;
+                        // Out of sight, only its place counts, for the arrows.
+                        let held = ui.ctx().is_being_dragged(Id::unique(("timeline-bar", id)));
+                        if !ui.is_rect_visible(rect) && !held {
+                            if let Some(due) = row.card.due {
+                                let start = row.card.start.unwrap_or(due);
+                                let lane =
+                                    Rect::from_min_max(pos2(days.left(), rect.top()), rect.max);
+                                bars.insert(id, bar_place(&x_of, (start, due), lane, wide));
+                            }
+                            continue;
+                        }
                         // The line under everything the row shows.
                         ui.painter()
                             .hline(rect.x_range(), rect.top(), Stroke::new(1.0, p.line));
@@ -334,6 +345,19 @@ impl LevhaApp {
     }
 }
 
+fn bar_place(
+    x_of: &dyn Fn(NaiveDate) -> f32,
+    (start, due): (NaiveDate, NaiveDate),
+    lane: Rect,
+    wide: f32,
+) -> Rect {
+    let (from, to) = (x_of(start), x_of(due) + wide);
+    Rect::from_min_max(
+        pos2(from + 1.0, lane.top() + 5.0),
+        pos2((to - 1.0).max(from + 7.0), lane.bottom() - 5.0),
+    )
+}
+
 /// One card's bar. While it is dragged it is drawn where it would land, and
 /// the card changes once it is let go.
 #[allow(clippy::too_many_arguments)]
@@ -348,13 +372,7 @@ fn bar(
     p: Palette,
 ) -> (Rect, Option<Ask>) {
     let card = row.card;
-    let place = |start: NaiveDate, due: NaiveDate| {
-        let (from, to) = (x_of(start), x_of(due) + wide);
-        Rect::from_min_max(
-            pos2(from + 1.0, lane.top() + 5.0),
-            pos2((to - 1.0).max(from + 7.0), lane.bottom() - 5.0),
-        )
-    };
+    let place = |start, due| bar_place(x_of, (start, due), lane, wide);
     let still = place(start, due);
     let id = Id::unique(("timeline-bar", card.id));
     let seen = still.expand2(vec2(3.0, 0.0)).intersect(lane);

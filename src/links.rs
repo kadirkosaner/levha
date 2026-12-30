@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::NaiveDate;
 
-use crate::model::{Board, Card, Label, MAX_FIELDS, MAX_LABELS};
+use crate::model::{Activity, Board, Card, Label, MAX_FIELDS, MAX_LABELS};
 
 pub const MAX_LINKS: usize = 50;
 pub const MAX_MY_DAY: usize = 200;
@@ -201,11 +201,11 @@ impl Board {
         }
         let fits = |board: &Board| {
             let source = board.projects.get(&from)?;
-            source.column_of(card_id)?;
+            let list = &source.columns[&source.column_of(card_id)?].title;
             board.projects.get(&to)?.columns.get(&column)?;
-            Some((source.labels.clone(), source.fields.clone()))
+            Some((source.labels.clone(), source.fields.clone(), list.clone()))
         };
-        let Some((labels, fields)) = fits(self) else {
+        let Some((labels, fields, from_list)) = fits(self) else {
             return false;
         };
         let mut card = self
@@ -258,6 +258,13 @@ impl Board {
                 card.fields.insert(id, value.clone());
             }
         }
+        // In the history like any other move, so "days in a list" starts anew.
+        card.log(Activity::Moved {
+            at: crate::store::now_unix(),
+            from: format!("{} · {from_list}", self.projects[&from].name),
+            to: self.projects[&to].columns[&column].title.clone(),
+            to_id: Some(column),
+        });
         let project = self.projects.get_mut(&to).expect("checked above");
         project.cards.insert(card_id, card);
         project
@@ -313,7 +320,7 @@ impl Board {
     }
 }
 
-fn same_label(a: &Label, b: &Label) -> bool {
+pub(crate) fn same_label(a: &Label, b: &Label) -> bool {
     a.name == b.name && (!a.name.trim().is_empty() || a.color == b.color)
 }
 

@@ -112,6 +112,7 @@ impl Col {
 
 /// The title or a field being typed in its cell.
 pub(crate) struct CellEdit {
+    pub(crate) project: u64,
     card: u64,
     /// `None` is the title.
     field: Option<u64>,
@@ -121,6 +122,12 @@ pub(crate) struct CellEdit {
 }
 
 /// A change made in a cell.
+/// What a line of the table shows: a list's heading or a card.
+enum Line<'a> {
+    Group(&'a Row, usize),
+    Card(&'a Row),
+}
+
 enum CellAsk {
     Card(CardCommand),
     Edit(CellEdit),
@@ -350,7 +357,10 @@ impl LevhaApp {
         });
         ui.add_space(4.0);
 
-        let mut asked: Option<(u64, CellAsk)> = None;
+        let mut asked: Vec<(u64, CellAsk)> = Vec::new();
+        // Whether the cell being typed in was drawn; scrolled or filtered
+        // away it can't tell when the typing ends.
+        let mut drawn = false;
         let mut add = false;
         let available = ui.available_rect_before_wrap();
         let frame_rect = egui::Rect::from_min_max(
@@ -440,6 +450,14 @@ impl LevhaApp {
                         // left edge once the table is scrolled sideways.
                         let mut titles: Vec<(egui::Rect, egui::Rect, Option<&Row>)> = Vec::new();
                         let mut head = None;
+                        let mut lines: Vec<Line> = Vec::with_capacity(rows.len());
+                        for group in rows.chunk_by(|a, b| !grouped || a.list_index == b.list_index)
+                        {
+                            if grouped {
+                                lines.push(Line::Group(&group[0], group.len()));
+                            }
+                            lines.extend(group.iter().map(Line::Card));
+                        }
                         let mut shape: Vec<String> =
                             cols.iter().map(|col| col.key(&fields)).collect();
                         shape.push(project_id.to_string());
@@ -474,165 +492,160 @@ impl LevhaApp {
                                     });
                                 }
                             })
-                            .body(|mut body| {
-                                let mut last_list = None;
-                                for row_data in &rows {
-                                    if grouped && last_list != Some(row_data.list_index) {
-                                        last_list = Some(row_data.list_index);
-                                        let count = rows
-                                            .iter()
-                                            .filter(|r| r.list_index == row_data.list_index)
-                                            .count();
-                                        body.row(30.0, |mut row| {
+                            .body(|body| {
+                                let heights = lines.iter().map(|line| match line {
+                                    Line::Group(..) => 30.0,
+                                    Line::Card(_) => 34.0,
+                                });
+                                // Only the rows in sight are drawn.
+                                body.heterogeneous_rows(heights, |mut row| {
+                                    let row_data = match lines[row.index()] {
+                                        Line::Group(first, count) => {
                                             row.col(|ui| {
                                                 titles.push((ui.max_rect(), ui.clip_rect(), None));
-                                                group_cell(ui, row_data, count, p);
+                                                group_cell(ui, first, count, p);
                                             });
                                             for _ in &cols {
                                                 row.col(|_| {});
                                             }
-                                        });
-                                    }
-                                    let id = row_data.id;
-                                    let mut ask = |what: CellAsk| asked = Some((id, what));
-                                    body.row(34.0, |mut row| {
-                                        // The table lays its own click area over
-                                        // each cell, so what a cell opens hangs on
-                                        // that and not on anything drawn inside.
-                                        let mut taken = false;
-                                        let mut pencil = false;
-                                        let (_, cell) = row.col(|ui| {
-                                            titles.push((
-                                                ui.max_rect(),
-                                                ui.clip_rect(),
-                                                Some(row_data),
-                                            ));
-                                            ui.add_space(if grouped { 10.0 } else { 0.0 });
-                                            pencil = title_cell(ui, row_data, p);
-                                        });
-                                        if pencil {
-                                            taken = true;
-                                            ask(CellAsk::Edit(CellEdit {
-                                                card: id,
-                                                field: None,
-                                                text: row_data.title.clone(),
-                                                focus: true,
-                                            }));
+                                            return;
                                         }
-                                        let typing = editing
-                                            .as_mut()
-                                            .filter(|edit| edit.card == id && edit.field.is_none());
-                                        if let Some(edit) = typing
-                                            && let Some(keep) = cell_typing(&cell, edit, p)
-                                        {
+                                        Line::Card(row_data) => row_data,
+                                    };
+                                    let id = row_data.id;
+                                    let mut ask = |what: CellAsk| asked.push((id, what));
+                                    // The table lays its own click area over
+                                    // each cell, so what a cell opens hangs on
+                                    // that and not on anything drawn inside.
+                                    let mut taken = false;
+                                    let mut pencil = false;
+                                    let (_, cell) = row.col(|ui| {
+                                        titles.push((
+                                            ui.max_rect(),
+                                            ui.clip_rect(),
+                                            Some(row_data),
+                                        ));
+                                        ui.add_space(if grouped { 10.0 } else { 0.0 });
+                                        pencil = title_cell(ui, row_data, p);
+                                    });
+                                    if pencil {
+                                        taken = true;
+                                        ask(CellAsk::Edit(CellEdit {
+                                            project: project_id,
+                                            card: id,
+                                            field: None,
+                                            text: row_data.title.clone(),
+                                            focus: true,
+                                        }));
+                                    }
+                                    let typing = editing
+                                        .as_mut()
+                                        .filter(|edit| edit.card == id && edit.field.is_none());
+                                    if let Some(edit) = typing {
+                                        drawn = true;
+                                        if let Some(keep) = cell_typing(&cell, edit, p) {
                                             ask(CellAsk::EndEdit(keep));
                                         }
-                                        for col in &cols {
-                                            let (_, cell) = row.col(|ui| {
-                                                draw_cell(ui, *col, row_data, today, p);
-                                            });
-                                            taken |= cell.clicked()
-                                                && !matches!(col, Col::Checklist | Col::Created);
-                                            match col {
-                                                Col::List => {
-                                                    let lists = project
-                                                        .column_order
-                                                        .iter()
-                                                        .map(|id| &project.columns[id]);
-                                                    egui::Popup::menu(&cell).show(|ui| {
-                                                        ui.set_min_width(170.0);
-                                                        for list in lists {
-                                                            let here = list.card_ids.contains(&id);
-                                                            let button =
-                                                                egui::Button::new(&list.title)
-                                                                    .selected(here);
-                                                            if ui.add(button).clicked() {
-                                                                ask(CellAsk::Card(
-                                                                    CardCommand::MoveTo(list.id),
-                                                                ));
-                                                                ui.close();
-                                                            }
-                                                        }
-                                                    });
-                                                }
-                                                Col::Labels => {
-                                                    let worn = &project.cards[&id].labels;
-                                                    if let Some(label) =
-                                                        label_popup(&cell, labels, worn, p)
-                                                    {
-                                                        ask(CellAsk::Card(
-                                                            CardCommand::ToggleLabel(label),
-                                                        ));
-                                                    }
-                                                }
-                                                Col::Due => {
-                                                    if let Some(due) =
-                                                        due_popup(&cell, row_data.due, today, p)
-                                                    {
-                                                        ask(CellAsk::Card(CardCommand::Due(due)));
-                                                    }
-                                                }
-                                                Col::Priority => {
-                                                    let now = Some(row_data.priority);
-                                                    let chosen =
-                                                        egui::Popup::menu(&cell).show(|ui| {
-                                                            crate::card_links::priority_rows(
-                                                                ui, now, p,
-                                                            )
-                                                        });
-                                                    if let Some(to) = chosen.and_then(|c| c.inner) {
-                                                        ask(CellAsk::Card(CardCommand::Priority(
-                                                            to,
-                                                        )));
-                                                    }
-                                                }
-                                                Col::Field(index) => {
-                                                    let field = &fields[*index];
-                                                    let value = &row_data.fields[*index].0;
-                                                    let typing = editing.as_mut().filter(|edit| {
-                                                        edit.card == id
-                                                            && edit.field == Some(field.id)
-                                                    });
-                                                    if let Some(edit) = typing {
-                                                        if let Some(keep) =
-                                                            cell_typing(&cell, edit, p)
-                                                        {
-                                                            ask(CellAsk::EndEdit(keep));
-                                                        }
-                                                    } else if field.kind == FieldKind::Choice {
-                                                        if let Some(choice) =
-                                                            choice_menu(&cell, field, value)
-                                                        {
-                                                            ask(CellAsk::Choice(field.id, choice));
-                                                        }
-                                                    } else if cell.clicked() {
-                                                        ask(CellAsk::Edit(CellEdit {
-                                                            card: id,
-                                                            field: Some(field.id),
-                                                            text: value.clone(),
-                                                            focus: true,
-                                                        }));
-                                                    }
-                                                }
-                                                Col::Checklist | Col::Created => {}
-                                            }
-                                        }
-                                        let response = row.response();
-                                        if response.hovered() {
-                                            ui_cursor(&response);
-                                        }
-                                        if response.clicked() && !taken {
-                                            ask(CellAsk::Card(CardCommand::Open));
-                                        }
-                                        response.context_menu(|ui| {
-                                            if let Some(command) =
-                                                card_menu(ui, &self.board, id, today, p)
-                                            {
-                                                ask(CellAsk::Card(command));
-                                            }
+                                    }
+                                    for col in &cols {
+                                        let (_, cell) = row.col(|ui| {
+                                            draw_cell(ui, *col, row_data, today, p);
                                         });
+                                        taken |= cell.clicked()
+                                            && !matches!(col, Col::Checklist | Col::Created);
+                                        match col {
+                                            Col::List => {
+                                                let lists = project
+                                                    .column_order
+                                                    .iter()
+                                                    .map(|id| &project.columns[id]);
+                                                egui::Popup::menu(&cell).show(|ui| {
+                                                    ui.set_min_width(170.0);
+                                                    for list in lists {
+                                                        let here = list.card_ids.contains(&id);
+                                                        let button = egui::Button::new(&list.title)
+                                                            .selected(here);
+                                                        if ui.add(button).clicked() {
+                                                            ask(CellAsk::Card(
+                                                                CardCommand::MoveTo(list.id),
+                                                            ));
+                                                            ui.close();
+                                                        }
+                                                    }
+                                                });
+                                            }
+                                            Col::Labels => {
+                                                let worn = &project.cards[&id].labels;
+                                                if let Some(label) =
+                                                    label_popup(&cell, labels, worn, p)
+                                                {
+                                                    ask(CellAsk::Card(CardCommand::ToggleLabel(
+                                                        label,
+                                                    )));
+                                                }
+                                            }
+                                            Col::Due => {
+                                                if let Some(due) =
+                                                    due_popup(&cell, row_data.due, today, p)
+                                                {
+                                                    ask(CellAsk::Card(CardCommand::Due(due)));
+                                                }
+                                            }
+                                            Col::Priority => {
+                                                let now = Some(row_data.priority);
+                                                let chosen = egui::Popup::menu(&cell).show(|ui| {
+                                                    crate::card_links::priority_rows(ui, now, p)
+                                                });
+                                                if let Some(to) = chosen.and_then(|c| c.inner) {
+                                                    ask(CellAsk::Card(CardCommand::Priority(to)));
+                                                }
+                                            }
+                                            Col::Field(index) => {
+                                                let field = &fields[*index];
+                                                let value = &row_data.fields[*index].0;
+                                                let typing = editing.as_mut().filter(|edit| {
+                                                    edit.card == id && edit.field == Some(field.id)
+                                                });
+                                                if let Some(edit) = typing {
+                                                    drawn = true;
+                                                    if let Some(keep) = cell_typing(&cell, edit, p)
+                                                    {
+                                                        ask(CellAsk::EndEdit(keep));
+                                                    }
+                                                } else if field.kind == FieldKind::Choice {
+                                                    if let Some(choice) =
+                                                        choice_menu(&cell, field, value)
+                                                    {
+                                                        ask(CellAsk::Choice(field.id, choice));
+                                                    }
+                                                } else if cell.clicked() {
+                                                    ask(CellAsk::Edit(CellEdit {
+                                                        project: project_id,
+                                                        card: id,
+                                                        field: Some(field.id),
+                                                        text: value.clone(),
+                                                        focus: true,
+                                                    }));
+                                                }
+                                            }
+                                            Col::Checklist | Col::Created => {}
+                                        }
+                                    }
+                                    let response = row.response();
+                                    if response.hovered() {
+                                        ui_cursor(&response);
+                                    }
+                                    if response.clicked() && !taken {
+                                        ask(CellAsk::Card(CardCommand::Open));
+                                    }
+                                    response.context_menu(|ui| {
+                                        if let Some(command) =
+                                            card_menu(ui, &self.board, id, today, p)
+                                        {
+                                            ask(CellAsk::Card(command));
+                                        }
                                     });
-                                }
+                                });
                             });
                         if let Some((cell, clip)) = head
                             .filter(|(cell, _): &(egui::Rect, _)| cell.left() < view.left() - 1.0)
@@ -696,7 +709,7 @@ impl LevhaApp {
                                     frozen_title(&mut ui, row, p);
                                     if over.clicked() {
                                         let open = CellAsk::Card(CardCommand::Open);
-                                        asked = Some((row.id, open));
+                                        asked.push((row.id, open));
                                     }
                                     ui_cursor_on(&over);
                                 }
@@ -721,39 +734,49 @@ impl LevhaApp {
             self.touch();
         }
         let ctx = ui.ctx().clone();
-        let mut end = None;
-        match asked {
-            Some((id, CellAsk::Card(command))) => {
-                self.run_card_command(&ctx, project_id, id, command);
-            }
-            Some((_, CellAsk::Edit(edit))) => {
-                // Going straight to another cell keeps what this one says.
-                end = editing.replace(edit);
-            }
-            Some((id, CellAsk::Choice(field, value))) => {
-                let text = value.unwrap_or_default();
-                if self.board.set_field_value(project_id, id, field, &text) {
-                    self.touch();
-                }
-            }
-            Some((_, CellAsk::EndEdit(true))) => end = editing.take(),
-            Some((_, CellAsk::EndEdit(false))) => editing = None,
-            None => {}
+        // What was typed is saved first; what was clicked works on that.
+        if let Some(edit) = editing.take_if(|_| !drawn) {
+            self.end_table_edit(&edit);
         }
-        if let Some(edit) = end {
-            let changed = match edit.field {
-                None => self.board.rename_card(project_id, edit.card, &edit.text),
-                Some(field) => self
-                    .board
-                    .set_field_value(project_id, edit.card, field, &edit.text),
-            };
-            if changed {
-                self.touch();
+        asked.sort_by_key(|(_, ask)| !matches!(ask, CellAsk::EndEdit(_)));
+        for (id, ask) in asked {
+            match ask {
+                CellAsk::Card(command) => self.run_card_command(&ctx, project_id, id, command),
+                CellAsk::Edit(edit) => {
+                    if let Some(last) = editing.replace(edit) {
+                        self.end_table_edit(&last);
+                    }
+                }
+                CellAsk::Choice(field, value) => {
+                    let text = value.unwrap_or_default();
+                    if self.board.set_field_value(project_id, id, field, &text) {
+                        self.touch();
+                    }
+                }
+                CellAsk::EndEdit(keep) => {
+                    if let Some(edit) = editing.take()
+                        && keep
+                    {
+                        self.end_table_edit(&edit);
+                    }
+                }
             }
         }
         self.table_edit = editing;
         if add {
             self.open_quick_add(false);
+        }
+    }
+
+    pub(crate) fn end_table_edit(&mut self, edit: &CellEdit) {
+        let changed = match edit.field {
+            None => self.board.rename_card(edit.project, edit.card, &edit.text),
+            Some(field) => self
+                .board
+                .set_field_value(edit.project, edit.card, field, &edit.text),
+        };
+        if changed {
+            self.touch();
         }
     }
 }

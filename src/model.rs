@@ -501,7 +501,7 @@ impl Card {
             .find(|attachment| attachment.id == id && attachment.is_image())
     }
 
-    fn log(&mut self, activity: Activity) {
+    pub(crate) fn log(&mut self, activity: Activity) {
         self.activity.push(activity);
         let extra = self.activity.len().saturating_sub(MAX_ACTIVITY);
         self.activity.drain(..extra);
@@ -631,6 +631,9 @@ pub struct Project {
     /// What happens by itself, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<crate::rules::Rule>,
+    /// The last day the rules that count days ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules_on: Option<NaiveDate>,
     /// Table columns that are hidden, by key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table_hidden: Vec<String>,
@@ -841,6 +844,7 @@ impl Board {
                 fields: Vec::new(),
                 color: None,
                 rules: Vec::new(),
+                rules_on: None,
                 table_hidden: Vec::new(),
             },
         );
@@ -894,6 +898,7 @@ impl Board {
             fields: Vec::new(),
             color: None,
             rules: Vec::new(),
+            rules_on: None,
             table_hidden: Vec::new(),
         };
         let mut column_ids = Vec::new();

@@ -90,6 +90,20 @@ fn in_list_since(card: &Card) -> NaiveDate {
     date_of(moved.unwrap_or(card.created_at))
 }
 
+/// Whether a new card is what a repeating one turned into when it was done.
+fn is_next_of_repeat(card: &Card, project: &Project, old: &Project) -> bool {
+    card.repeat.is_some()
+        && project.cards.values().any(|other| {
+            other.due_done
+                && other.repeat.is_none()
+                && other.title == card.title
+                && old
+                    .cards
+                    .get(&other.id)
+                    .is_some_and(|other| other.repeat.is_some())
+        })
+}
+
 impl Board {
     pub fn add_rule(&mut self, project: u64, when: Cause, then: Effect) -> Option<u64> {
         let id = self.alloc();
@@ -132,6 +146,11 @@ impl Board {
                     if was == Some(card) && old.column_of(*id) == Some(column.id) {
                         continue;
                     }
+                    // The next one of a repeating card is just there, it
+                    // wasn't put there.
+                    if was.is_none() && is_next_of_repeat(card, project, old) {
+                        continue;
+                    }
                     for rule in &project.rules {
                         let set_off = match rule.when {
                             Cause::EntersList { list } => {
@@ -153,13 +172,25 @@ impl Board {
                 }
             }
         }
-        self.carry_out(work, today)
+        self.carry_out(work, Some(before), today)
     }
 
-    /// Runs the rules that wait a number of days, once a day.
-    pub fn run_daily_rules(&mut self, today: NaiveDate) -> usize {
+    /// Runs the rules that wait a number of days, once a day: for the cards
+    /// whose day came since the last time, so nothing is done to a card twice
+    /// or again after it was undone. Returns whether anything changed.
+    pub fn run_daily_rules(&mut self, today: NaiveDate) -> bool {
         let mut work = Vec::new();
-        for project in self.projects.values() {
+        let mut noted = false;
+        for project in self.projects.values_mut() {
+            let counts = |rule: &Rule| matches!(rule.when, Cause::DaysInList { .. });
+            let on = project.rules.iter().any(counts).then_some(today);
+            // A clock set back must not make the days in between count twice.
+            if project.rules_on == on || (on.is_some() && project.rules_on > on) {
+                continue;
+            }
+            let last = project.rules_on.or(today.pred_opt()).unwrap_or(today);
+            project.rules_on = on;
+            noted = true;
             for rule in &project.rules {
                 let Cause::DaysInList { list, days } = rule.when else {
                     continue;
@@ -168,20 +199,50 @@ impl Board {
                     continue;
                 };
                 for id in &column.card_ids {
-                    if (today - in_list_since(&project.cards[id])).num_days() >= i64::from(days) {
+                    let day = in_list_since(&project.cards[id])
+                        .checked_add_days(chrono::Days::new(days.into()));
+                    if day.is_some_and(|day| day > last && day <= today) {
                         work.push((project.id, *id, rule.then));
                     }
                 }
             }
         }
-        self.carry_out(work, today)
+        self.carry_out(work, None, today) > 0 || noted
     }
 
-    fn carry_out(&mut self, work: Vec<(u64, u64, Effect)>, today: NaiveDate) -> usize {
+    /// After going back to an older board: the days in between are past.
+    pub fn rules_ran(&mut self, today: NaiveDate) {
+        for project in self.projects.values_mut() {
+            project.rules_on = project.rules_on.map(|day| day.max(today));
+        }
+    }
+
+    fn carry_out(
+        &mut self,
+        work: Vec<(u64, u64, Effect)>,
+        before: Option<&Board>,
+        today: NaiveDate,
+    ) -> usize {
         let mut changed = BTreeSet::new();
         for (project, card, effect) in work {
-            if self.carry_out_one(project, card, effect, today) {
-                changed.insert(card);
+            let next = self.next_id;
+            if !self.carry_out_one(project, card, effect, today) {
+                continue;
+            }
+            changed.insert(card);
+            // Finished by being moved to Done: the next one of a repeating
+            // card waits in the list this one came from.
+            let came_from = before
+                .and_then(|board| board.projects.get(&project))
+                .and_then(|project| project.column_of(card));
+            // The number given out last, if any was, is the next card's.
+            let next = (self.next_id != next).then(|| self.next_id - 1);
+            if effect == Effect::MarkDone
+                && let Some(next) = next.filter(|id| self.card(project, *id).is_some())
+                && let Some(list) = came_from
+                && self.projects[&project].column_of(next) != Some(list)
+            {
+                self.place_card(project, next, list, usize::MAX);
             }
         }
         changed.len()
@@ -310,8 +371,53 @@ mod tests {
         board.add_rule(id, rule, Effect::Archive);
         board.place_card(id, cards[0], lists[2], 0);
         let today = date_of(chrono::Local::now().timestamp());
-        assert_eq!(board.run_daily_rules(today + chrono::Duration::days(6)), 0);
-        assert_eq!(board.run_daily_rules(today + chrono::Duration::days(7)), 1);
+        board.run_daily_rules(today + chrono::Duration::days(3));
+        assert!(board.projects[&id].archived.is_empty());
+        // Levha was closed on the seventh day.
+        assert!(board.run_daily_rules(today + chrono::Duration::days(9)));
         assert_eq!(board.projects[&id].archived, [cards[0]]);
+    }
+
+    #[test]
+    fn a_rule_that_counts_days_runs_once_for_a_card() {
+        let (mut board, id, lists, cards) = board();
+        let rule = Cause::DaysInList {
+            list: lists[2],
+            days: 2,
+        };
+        board.add_rule(id, rule, Effect::SetDue { days: 3 });
+        board.place_card(id, cards[0], lists[2], 0);
+        let today = date_of(chrono::Local::now().timestamp());
+        let after = |days| today + chrono::Duration::days(days);
+        board.run_daily_rules(after(1));
+        for days in [2, 2, 3, 6] {
+            board.run_daily_rules(after(days));
+            assert_eq!(board.card(id, cards[0]).unwrap().due, Some(after(5)));
+        }
+    }
+
+    #[test]
+    fn a_repeating_card_moved_to_done_goes_on_where_it_came_from() {
+        let (mut board, id, lists, cards) = board();
+        board.add_rule(id, Cause::EntersList { list: lists[2] }, Effect::MarkDone);
+        let mut draft = board.card(id, cards[0]).unwrap().clone();
+        draft.due = Some(day(4));
+        draft.repeat = Some(crate::model::Repeat::Weekly);
+        board.save_card(id, &draft);
+        let before = board.clone();
+        board.place_card(id, cards[0], lists[2], 0);
+        assert_eq!(board.run_rules(&before, day(4)), 1);
+        assert_eq!(board.projects[&id].columns[&lists[2]].card_ids, [cards[0]]);
+        assert_eq!(board.projects[&id].columns[&lists[0]].card_ids.len(), 2);
+        // Ticked in Done by hand, the next one isn't done as well.
+        let mut board = before;
+        board.projects.get_mut(&id).unwrap().rules.clear();
+        board.place_card(id, cards[0], lists[2], 0);
+        board.add_rule(id, Cause::EntersList { list: lists[2] }, Effect::MarkDone);
+        let before = board.clone();
+        let mut draft = board.card(id, cards[0]).unwrap().clone();
+        draft.due_done = true;
+        board.save_card(id, &draft);
+        assert_eq!(board.run_rules(&before, day(4)), 0);
     }
 }

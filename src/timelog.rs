@@ -62,6 +62,34 @@ impl Board {
         true
     }
 
+    /// Timers started on two computers before they synced: the last one goes
+    /// on, the others end where it began. Time already logged for the same
+    /// start isn't logged again.
+    pub fn keep_one_timer(&mut self) {
+        let mut running: Vec<(i64, u64, u64)> = self
+            .projects
+            .values()
+            .flat_map(|project| project.cards.values().map(move |card| (project.id, card)))
+            .filter_map(|(project, card)| Some((card.timer_since?, card.id, project)))
+            .collect();
+        running.sort_unstable();
+        let Some((last, ..)) = running.pop() else {
+            return;
+        };
+        for (since, card, project) in running {
+            let logged = self
+                .card(project, card)
+                .is_some_and(|card| card.time_log.iter().any(|entry| entry.at == since));
+            if logged {
+                if let Some(card) = self.card_mut(project, card) {
+                    card.timer_since = None;
+                }
+            } else {
+                self.stop_timer(project, card, last);
+            }
+        }
+    }
+
     pub fn stop_timer(&mut self, project: u64, card: u64, now: i64) -> bool {
         let Some(since) = self
             .card_mut(project, card)

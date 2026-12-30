@@ -4,7 +4,8 @@
 //! app's language is, and its own words for today, tomorrow and the months.
 //!
 //! Dates count at the end of the title, today and tomorrow at its start too;
-//! in the middle they are taken as part of the sentence.
+//! in the middle they are taken as part of the sentence. What is as likely
+//! to be a name ("Room at 12", "Black Friday", a score of 2:10) is left alone.
 
 use chrono::{Datelike, Duration, NaiveDate};
 
@@ -163,7 +164,7 @@ fn date(words: &[&str], today: NaiveDate) -> Option<NaiveDate> {
                 return today.checked_add_signed(Duration::days(ahead));
             }
             if let Ok(date) = NaiveDate::parse_from_str(word, "%Y-%m-%d") {
-                return Some(date).filter(|date| (2000..=9999).contains(&date.year()));
+                return Some(date).filter(|date| *date >= today && date.year() <= 9999);
             }
             let parts: Vec<&str> = word.split('.').collect();
             let number = |text: &str, digits: usize| {
@@ -179,7 +180,8 @@ fn date(words: &[&str], today: NaiveDate) -> Option<NaiveDate> {
                     month.parse().ok()?,
                     day.parse().ok()?,
                 )
-                .filter(|date| date.year() >= 2000),
+                // A day long gone is part of the name: "Contract 01.02.2020".
+                .filter(|date| *date >= today),
                 _ => None,
             }
         }
@@ -213,6 +215,7 @@ fn date(words: &[&str], today: NaiveDate) -> Option<NaiveDate> {
                 .ok()
                 .filter(|year| (2000..=9999).contains(year))?;
             NaiveDate::from_ymd_opt(year, month(name)?, day.trim_end_matches('.').parse().ok()?)
+                .filter(|date| *date >= today)
         }
         _ => None,
     }
@@ -266,6 +269,11 @@ fn label(word: &str, labels: &[Label]) -> Option<u64> {
         .map(|label| label.id)
 }
 
+/// After these words a date belongs to the name.
+const BELONGS: [&str; 12] = [
+    "for", "of", "the", "about", "since", "from", "to", "and", "until", "black", "good", "kara",
+];
+
 pub fn read(text: &str, labels: &[Label], today: NaiveDate) -> Typed {
     let mut typed = Typed::default();
     let mut words: Vec<&str> = Vec::new();
@@ -283,18 +291,30 @@ pub fn read(text: &str, labels: &[Label], today: NaiveDate) -> Typed {
     let folded: Vec<String> = words.iter().map(|word| plain(word)).collect();
     let folded: Vec<&str> = folded.iter().map(String::as_str).collect();
     let (mut from, mut to) = (0, words.len());
+    // "at 5" or "2:10" with no day beside it is as often a place or a score.
+    let mut weak = None;
     // From the end, the longest run of words that means something.
     'next: while to > from {
         for length in (1..=3.min(to - from)).rev() {
             let run = &folded[to - length..to];
+            let before = folded[from..to - length].last();
             if typed.due.is_none()
                 && let Some(day) = date(run, today)
             {
+                // "Plan for tomorrow", "Watch Black Friday"
+                if before.is_some_and(|word| BELONGS.contains(word)) {
+                    break 'next;
+                }
                 typed.due = Some(day);
             } else if typed.time.is_none()
                 && let Some(at) = time(run)
             {
                 typed.time = Some(at);
+                let hour_only = run[0] == "at" && !run[length - 1].contains(':');
+                let short = run[length - 1].find(':') == Some(1) && run[0] != "saat";
+                if (hour_only && !run[length - 1].ends_with('m')) || (length == 1 && short) {
+                    weak = Some(to);
+                }
             } else {
                 continue;
             }
@@ -323,6 +343,10 @@ pub fn read(text: &str, labels: &[Label], today: NaiveDate) -> Typed {
                 }
             }
         }
+    }
+    if let Some(end) = weak.filter(|_| typed.due.is_none()) {
+        typed.time = None;
+        to = end;
     }
     if from == to {
         // Nothing left to call the card: it was a title after all.
@@ -380,6 +404,25 @@ mod tests {
     /// Wednesday.
     fn today() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 12, 30).unwrap()
+    }
+
+    #[test]
+    fn names_that_only_look_like_dates_stay_whole() {
+        for name in [
+            "Final score 2:10",
+            "Look at 5",
+            "Room at 12",
+            "Watch Black Friday",
+            "Plan for tomorrow",
+            "Contract 01.02.2020",
+        ] {
+            assert_eq!(typed(name), (name.to_owned(), None, None));
+        }
+        let (title, due, time) = typed("Dentist tomorrow at 5");
+        assert_eq!(title, "Dentist");
+        assert_eq!(due.as_deref(), Some("2026-12-31"));
+        assert!(time.is_some());
+        assert_eq!(typed("Call mum 15:00").0, "Call mum");
     }
 
     /// The example shown in quick add has to work in every language.

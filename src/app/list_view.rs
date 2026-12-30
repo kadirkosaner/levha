@@ -7,6 +7,8 @@ use crate::lists::MAX_ITEM_TEXT;
 /// What is being typed on the page.
 #[derive(Default)]
 pub(super) struct ListTyping {
+    /// The list this is typed in.
+    pub(super) list: Option<u64>,
     new_item: String,
     /// The item whose text is being changed, and its new text.
     edit: Option<(u64, String)>,
@@ -32,7 +34,9 @@ const ROW: f32 = 36.0;
 impl LevhaApp {
     pub(crate) fn show_list(&mut self, id: u64) {
         if self.view != View::List(id) {
+            self.end_list_edit();
             self.list_typing = ListTyping {
+                list: Some(id),
                 focus: true,
                 ..Default::default()
             };
@@ -41,6 +45,16 @@ impl LevhaApp {
         self.selected = None;
         self.picked.clear();
         self.composer = None;
+    }
+
+    /// Saves the item whose text is being changed, if there is one.
+    pub(super) fn end_list_edit(&mut self) {
+        if let Some((item, text)) = self.list_typing.edit.take()
+            && let Some(list) = self.list_typing.list
+            && self.board.edit_quick_item(list, item, &text)
+        {
+            self.touch();
+        }
     }
 
     pub(crate) fn open_new_list(&mut self) {
@@ -179,8 +193,15 @@ impl LevhaApp {
             && ui.input(|input| input.key_pressed(Key::Enter) && !input.modifiers.shift);
         if enter && !typing.new_item.trim().is_empty() {
             let text = std::mem::take(&mut typing.new_item);
-            if self.board.add_quick_items(id, &text) > 0 {
+            let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+            let added = self.board.add_quick_items(id, &text);
+            if added > 0 {
                 self.touch();
+            }
+            if added < lines.len() {
+                // The list is full: what didn't fit stays in the box.
+                self.list_typing.new_item = lines[added..].join("\n");
+                self.note(ui.ctx(), t().limit_reached);
             }
         }
     }

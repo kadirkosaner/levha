@@ -291,6 +291,8 @@ pub struct LevhaApp {
     pub(crate) calendar_month: NaiveDate,
     pub(crate) timeline: crate::timeline_view::Timeline,
     pub(crate) table_edit: Option<crate::table_view::CellEdit>,
+    /// The board was swapped for another; rules leave its cards alone.
+    board_replaced: bool,
     composer: Option<Composer>,
     list_composer: Option<String>,
     list_typing: list_view::ListTyping,
@@ -438,6 +440,7 @@ impl LevhaApp {
             calendar_month: today.with_day(1).unwrap_or(today),
             timeline: Default::default(),
             table_edit: None,
+            board_replaced: false,
             focus_search: false,
             selected: None,
             quick_add_last: None,
@@ -488,6 +491,8 @@ impl LevhaApp {
     /// Puts a whole board in place, e.g. from a backup. Ctrl+Z goes back.
     pub(crate) fn replace_board(&mut self, board: Board) {
         self.board = board;
+        self.board.rules_ran(self.today);
+        self.board_replaced = true;
         self.selected = None;
         self.composer = None;
         self.list_composer = None;
@@ -640,6 +645,20 @@ impl LevhaApp {
         }
     }
 
+    /// Text still being typed in a table cell or a short list is kept when
+    /// the page it was typed on is no longer shown.
+    fn keep_typed(&mut self) {
+        let table = (self.view == View::Board && self.board_mode == BoardMode::Table)
+            .then_some(self.board.active_project_id)
+            .flatten();
+        if let Some(edit) = self.table_edit.take_if(|edit| Some(edit.project) != table) {
+            self.end_table_edit(&edit);
+        }
+        if self.list_typing.list.map(View::List) != Some(self.view) {
+            self.end_list_edit();
+        }
+    }
+
     /// Once a day: tidies today's list and runs the rules that count days.
     fn start_day(&mut self) {
         if self.rules_ran == Some(self.today) || self.save_blocked {
@@ -647,7 +666,7 @@ impl LevhaApp {
         }
         self.rules_ran = Some(self.today);
         let tidied = self.board.start_my_day(self.today);
-        if self.board.run_daily_rules(self.today) > 0 || tidied {
+        if self.board.run_daily_rules(self.today) || tidied {
             self.refresh_open_card();
             self.touch();
         }
@@ -655,6 +674,7 @@ impl LevhaApp {
 
     fn after_history_step(&mut self) {
         // The restored board is written as is; it is not a new undo step.
+        self.board.rules_ran(self.today);
         self.saved_board = self.board.clone();
         self.dirty = true;
         // What the notice offers to undo may just have been undone.
@@ -673,7 +693,11 @@ impl LevhaApp {
 
 impl eframe::App for LevhaApp {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        if self.retry_save_at.is_some() {
+        self.end_list_edit();
+        if let Some(edit) = self.table_edit.take() {
+            self.end_table_edit(&edit);
+        }
+        if self.retry_save_at.is_some() || self.dirty {
             self.save_before_exit();
         }
     }
@@ -681,6 +705,7 @@ impl eframe::App for LevhaApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.today = chrono::Local::now().date_naive();
+        self.keep_typed();
         if let Some(notice) = &self.notice
             && ctx.input(|input| input.time) > notice.until
         {
@@ -733,7 +758,7 @@ impl eframe::App for LevhaApp {
             self.saved_board.active_project_id = self.board.active_project_id;
             if self.board != self.saved_board {
                 // What the project does by itself is part of the same step.
-                if self.board.run_rules(&self.saved_board, self.today) > 0 {
+                if !self.board_replaced && self.board.run_rules(&self.saved_board, self.today) > 0 {
                     self.refresh_open_card();
                 }
                 self.history.record(&self.saved_board, now);
@@ -747,6 +772,7 @@ impl eframe::App for LevhaApp {
                 }
             }
             self.dirty = false;
+            self.board_replaced = false;
             if !self.save_blocked {
                 self.retry_save_at = Some(now);
             }
