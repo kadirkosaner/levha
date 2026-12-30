@@ -966,7 +966,9 @@ fn title_cell(ui: &mut egui::Ui, row: &Row, p: Palette) -> bool {
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         if hovered {
-            pencil = crate::widgets::small_icon(ui, icons::PENCIL, p).clicked();
+            pencil = crate::widgets::small_icon(ui, icons::PENCIL, p)
+                .on_hover_text(t().edit_title)
+                .clicked();
         }
         for (glyph, count) in [
             (icons::COMMENT, row.comments),

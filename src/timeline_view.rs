@@ -370,16 +370,27 @@ fn bar(
             Part::Whole
         }
     };
-    let origin = ui.input(|input| input.pointer.press_origin());
-    let part = match origin.filter(|_| response.dragged() || response.drag_stopped()) {
-        Some(origin) => part_at(origin.x),
+    // On the frame of the release the pointer no longer knows where it was
+    // pressed, so the drag is kept from the frame before.
+    if response.dragged()
+        && let Some(from) = ui.input(|input| input.pointer.press_origin())
+        && let Some(to) = ui.ctx().pointer_interact_pos()
+    {
+        ui.data_mut(|data| data.insert_temp(id, (from.x, to.x - from.x)));
+    }
+    let drag: Option<(f32, f32)> = (response.dragged() || response.drag_stopped())
+        .then(|| ui.data(|data| data.get_temp(id)))
+        .flatten();
+    if response.drag_stopped() {
+        ui.data_mut(|data| data.remove::<(f32, f32)>(id));
+    }
+    let part = match drag {
+        Some((from, _)) => part_at(from),
         None => response
             .hover_pos()
             .map_or(Part::Whole, |pos| part_at(pos.x)),
     };
-    let moved = origin
-        .zip(ui.ctx().pointer_interact_pos())
-        .map_or(0.0, |(from, to)| to.x - from.x);
+    let moved = drag.map_or(0.0, |(_, moved)| moved);
     let days = (moved / wide).round() as i64;
     let mut ask = None;
     let (mut from, mut to) = (start, due);
