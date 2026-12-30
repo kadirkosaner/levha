@@ -169,6 +169,30 @@ impl Board {
         }
     }
 
+    /// A new card right below `card`, as a part of it.
+    pub fn add_part(
+        &mut self,
+        project: u64,
+        card: u64,
+        title: &str,
+        due: Option<NaiveDate>,
+    ) -> Option<u64> {
+        let home = self.projects.get(&project)?;
+        let column = home
+            .column_of(card)
+            .or_else(|| home.column_order.first().copied())?;
+        let place = home.columns[&column]
+            .card_ids
+            .iter()
+            .position(|id| *id == card)
+            .map_or(usize::MAX, |at| at + 1);
+        let id = self.add_card(project, column, title, "", crate::store::now_unix())?;
+        self.place_card(project, id, column, place);
+        self.set_due(project, id, due);
+        self.set_parent(project, id, Some(card));
+        Some(id)
+    }
+
     /// Moves a card to the end of a list in another project. Labels and
     /// fields go along by name; missing ones are added there while they fit.
     pub fn move_to_project(&mut self, from: u64, card_id: u64, to: u64, column: u64) -> bool {

@@ -3,6 +3,7 @@
 mod app;
 mod calendar_view;
 mod card_fields;
+mod card_links;
 mod card_modal;
 mod card_sections;
 mod command_palette;
@@ -30,6 +31,7 @@ mod system;
 mod table_view;
 mod templates;
 mod theme;
+mod timeline_view;
 mod timelog;
 mod trello;
 mod update;

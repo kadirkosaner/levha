@@ -43,6 +43,7 @@ impl LevhaApp {
                 match self.board_mode {
                     BoardMode::Lists => self.columns(ui, project_id),
                     BoardMode::Calendar => self.calendar(ui, project_id),
+                    BoardMode::Timeline => self.timeline(ui, project_id),
                     BoardMode::Table => self.table(ui, project_id),
                     BoardMode::Summary => self.summary(ui, project_id),
                 }
@@ -156,6 +157,7 @@ impl LevhaApp {
         let tabs = [
             (BoardMode::Lists, icons::BOARD, t().ribbon_board),
             (BoardMode::Calendar, icons::CALENDAR, t().calendar),
+            (BoardMode::Timeline, icons::TIMELINE, t().timeline),
             (BoardMode::Table, icons::TABLE, t().table),
             (BoardMode::Summary, icons::CHART, t().summary),
         ];
@@ -1032,10 +1034,11 @@ impl LevhaApp {
                                 p.focus,
                             );
                         }
-                        if has_badges(card) {
+                        let around = self.around(card);
+                        if has_badges(card, &around) {
                             ui.horizontal_wrapped(|ui| {
                                 ui.spacing_mut().item_spacing = vec2(10.0, 4.0);
-                                card_badges(ui, card, today, p);
+                                card_badges(ui, card, &around, today, p);
                             });
                         }
                         if card.checklist_open {
@@ -1117,6 +1120,24 @@ impl LevhaApp {
             );
         }
         response.rect
+    }
+
+    /// What a card's badges say about other cards. Most cards have no links,
+    /// and those cost nothing here.
+    fn around(&self, card: &Card) -> crate::widgets::Around {
+        crate::widgets::Around {
+            waiting: self
+                .board
+                .waiting_for(card)
+                .into_iter()
+                .filter_map(|id| Some(self.board.find_card(id)?.1.title.clone()))
+                .collect(),
+            parts: self
+                .with_parts
+                .contains(&card.id)
+                .then(|| self.board.parts_progress(card.id))
+                .flatten(),
+        }
     }
 
     pub(super) fn composer_ui(&mut self, ui: &mut egui::Ui, column_id: u64) {

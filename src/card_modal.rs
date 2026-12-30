@@ -9,6 +9,7 @@ use eframe::egui::{
 
 use crate::app::{CardEditor, LabelEdit, LevhaApp, ProjectSection, label_row};
 use crate::card_fields;
+use crate::card_links;
 use crate::card_sections::{self, CardContext, CardOp};
 use crate::filter::fold;
 use crate::i18n::{fill, t};
@@ -87,6 +88,7 @@ impl LevhaApp {
         let data_path = self.path.clone();
         let cx = CardContext {
             card: &card_now,
+            board: &self.board,
             data_path: &data_path,
             today: self.today,
             titles: &titles,
@@ -204,6 +206,7 @@ impl LevhaApp {
                         ed,
                         &labels,
                         cover_image.is_some(),
+                        &cx,
                         p,
                         today,
                         &mut ops,
@@ -364,13 +367,13 @@ impl LevhaApp {
                 }
             }
         }
-        if let Some(next) = self.apply_card_ops(ctx, project_id, ed, card_ops) {
+        if let Some((project, next)) = self.apply_card_ops(ctx, project_id, ed, card_ops) {
             // Save this card first, then open the linked one.
             self.keep_unsent(ed);
             if self.board.save_card(project_id, &ed.draft) {
                 self.touch();
             }
-            self.open_card(next);
+            self.open_card_in(project, next);
             return false;
         }
         if delete {
@@ -422,6 +425,10 @@ impl LevhaApp {
                 ed.draft.repeat = None;
             }
         }
+        // The estimate box starts from the card's own the next time.
+        if !std::mem::take(&mut ed.time_open) {
+            ed.links.estimate = None;
+        }
         if ed.draft.cover.is_some()
             && card_now.cover_image.is_some()
             && self.board.set_cover_image(project_id, ed.id, None)
@@ -447,7 +454,7 @@ impl LevhaApp {
         project_id: u64,
         ed: &mut CardEditor,
         ops: Vec<CardOp>,
-    ) -> Option<u64> {
+    ) -> Option<(u64, u64)> {
         let mut open = None;
         for op in ops {
             match op {
@@ -485,8 +492,68 @@ impl LevhaApp {
                     }
                 }
                 CardOp::OpenUrl(url) => crate::system::open_url(&url),
-                CardOp::OpenCard(id) if id != ed.id => open = Some(id),
+                CardOp::OpenCard(id) if id != ed.id => open = Some((project_id, id)),
                 CardOp::OpenCard(_) => {}
+                CardOp::OpenCardIn(project, id) => open = Some((project, id)),
+                CardOp::AddBlocker(id) => {
+                    if self.board.add_blocker(project_id, ed.id, id) {
+                        self.touch();
+                    } else {
+                        self.note(ctx, t().link_refused);
+                    }
+                }
+                CardOp::RemoveBlocker(id) => {
+                    if self.board.remove_blocker(project_id, ed.id, id) {
+                        self.touch();
+                    }
+                }
+                CardOp::SetParent(card, parent) => {
+                    let home = self.board.find_card(card).map(|(project, _)| project);
+                    if home.is_some_and(|home| self.board.set_parent(home, card, parent)) {
+                        self.touch();
+                    } else if parent.is_some() {
+                        self.note(ctx, t().link_refused);
+                    }
+                }
+                CardOp::NewPart(title) => {
+                    self.board.add_part(project_id, ed.id, &title, None);
+                    self.touch();
+                }
+                CardOp::ItemToCard(index) if index < ed.draft.checklist.len() => {
+                    let item = ed.draft.checklist.remove(index);
+                    if self
+                        .board
+                        .add_part(project_id, ed.id, &item.text, item.due)
+                        .is_some()
+                    {
+                        self.note_undo(ctx, t().item_now_card);
+                        self.touch();
+                    } else {
+                        ed.draft.checklist.insert(index, item);
+                    }
+                }
+                CardOp::ItemToCard(_) => {}
+                CardOp::StartTimer => {
+                    if self.board.start_timer(project_id, ed.id, store::now_unix()) {
+                        self.touch();
+                    }
+                }
+                CardOp::StopTimer => {
+                    if self.board.stop_timer(project_id, ed.id, store::now_unix()) {
+                        self.touch();
+                    }
+                }
+                CardOp::AddTime(minutes) => {
+                    let now = store::now_unix();
+                    if self.board.add_time(project_id, ed.id, minutes, now) {
+                        self.touch();
+                    }
+                }
+                CardOp::RemoveTime(id) => {
+                    if self.board.remove_time(project_id, ed.id, id) {
+                        self.touch();
+                    }
+                }
             }
         }
         open
@@ -546,6 +613,7 @@ fn action_row(
     ed: &mut CardEditor,
     labels: &[Label],
     image_cover: bool,
+    cx: &CardContext,
     p: Palette,
     today: NaiveDate,
     ops: &mut Vec<LabelOp>,
@@ -568,6 +636,12 @@ fn action_row(
         {
             card_ops.push(CardOp::PickFiles);
         }
+        let response = outline_icon_button(ui, icons::FLAG, t().priority, p);
+        card_links::priority_popup(&response, ed, p);
+        let response = outline_icon_button(ui, icons::LINK, t().side_links, p);
+        card_links::link_popup(&response, ed, cx, p, card_ops);
+        let response = outline_icon_button(ui, icons::TIMER, t().side_time, p);
+        card_links::time_popup(&response, ed, cx, p, card_ops);
         let response = outline_icon_button(ui, icons::COVER, t().side_cover, p);
         cover_popup(&response, ed, image_cover, p, card_ops);
     });
@@ -604,18 +678,18 @@ fn body(
         });
         ui.add_space(6.0);
     }
-    if let (Some(_), Some(state)) = (ed.draft.due, ed.draft.due_state(today)) {
-        due_row(ui, ed, state, p, today);
-    }
-    if !ed.draft.labels.is_empty() || ed.draft.due.is_some() {
-        ui.add_space(GAP - 6.0);
-    }
+    status_row(ui, ed, cx, p, today, card_ops);
+    ui.add_space(GAP - 6.0);
     card_sections::description(ui, ed, cx, p, card_ops);
     ui.add_space(GAP);
 
     let mut deleted = None;
     if ed.show_checklist || !ed.draft.checklist.is_empty() {
         deleted = checklist(ui, ed, p);
+        ui.add_space(GAP);
+    }
+    if card_links::has_links(cx) {
+        ui.scope(|ui| card_links::links(ui, ed, cx, p, card_ops));
         ui.add_space(GAP);
     }
     if !cx.card.attachments.is_empty() {
@@ -630,35 +704,37 @@ fn body(
     deleted
 }
 
-/// The dates, the tick that marks them done, and any reminder and repeat.
-fn due_row(ui: &mut egui::Ui, ed: &mut CardEditor, state: DueState, p: Palette, today: NaiveDate) {
+/// Where the card stands: its dates, the tick that marks it done, its
+/// priority, the time worked, and any reminder and repeat.
+fn status_row(
+    ui: &mut egui::Ui,
+    ed: &mut CardEditor,
+    cx: &CardContext,
+    p: Palette,
+    today: NaiveDate,
+    ops: &mut Vec<CardOp>,
+) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(12.0, 4.0);
-        let (ground, color) = due_colors(state, p);
-        let ground = if ground == Color32::TRANSPARENT {
-            p.chip
-        } else {
-            ground
-        };
-        let dates = crate::model::schedule_text(&ed.draft, today, true);
-        let word = due_word(state);
-        let text = if word.is_empty() || state == DueState::Done {
-            dates
-        } else {
-            format!("{dates} · {word}")
-        };
-        let response = ui.add(
-            Button::new((
-                icon(due_icon(state), 14.0, color),
-                RichText::new(text).size(13.0).color(color),
+        if let (Some(_), Some(state)) = (ed.draft.due, ed.draft.due_state(today)) {
+            due_button(ui, ed, state, p, today);
+        }
+        ui.checkbox(&mut ed.draft.due_done, t().completed);
+        if ed.draft.priority > 0 {
+            let name = t().priority_names[usize::from(ed.draft.priority)];
+            let color = card_links::priority_color(ed.draft.priority, p);
+            let button = Button::new((
+                icon(icons::FLAG, 13.0, color),
+                RichText::new(name).size(13.0).color(p.ink),
             ))
-            .fill(ground)
+            .fill(p.chip)
             .stroke(Stroke::NONE)
             .corner_radius(6)
-            .min_size(vec2(0.0, 28.0)),
-        );
-        date_popup(&response, ed, p, today);
-        ui.checkbox(&mut ed.draft.due_done, t().completed);
+            .min_size(vec2(0.0, 24.0));
+            let response = ui.add(button).on_hover_text(t().priority);
+            card_links::priority_popup(&response, ed, p);
+        }
+        card_links::time_chip(ui, ed, cx, p, ops);
         for (glyph, text) in schedule_summary(ed) {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
@@ -667,6 +743,40 @@ fn due_row(ui: &mut egui::Ui, ed: &mut CardEditor, state: DueState, p: Palette, 
             });
         }
     });
+}
+
+/// The dates as a button that opens the date popup.
+fn due_button(
+    ui: &mut egui::Ui,
+    ed: &mut CardEditor,
+    state: DueState,
+    p: Palette,
+    today: NaiveDate,
+) {
+    let (ground, color) = due_colors(state, p);
+    let ground = if ground == Color32::TRANSPARENT {
+        p.chip
+    } else {
+        ground
+    };
+    let dates = crate::model::schedule_text(&ed.draft, today, true);
+    let word = due_word(state);
+    let text = if word.is_empty() || state == DueState::Done {
+        dates
+    } else {
+        format!("{dates} · {word}")
+    };
+    let response = ui.add(
+        Button::new((
+            icon(due_icon(state), 14.0, color),
+            RichText::new(text).size(13.0).color(color),
+        ))
+        .fill(ground)
+        .stroke(Stroke::NONE)
+        .corner_radius(6)
+        .min_size(vec2(0.0, 28.0)),
+    );
+    date_popup(&response, ed, p, today);
 }
 
 /// Puts the item being typed at the end of the checklist.
@@ -1142,7 +1252,24 @@ fn repeat_controls(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) {
             }
         }
     });
-    if ed.draft.repeat.is_some() {
+    if let Some(repeat) = ed.draft.repeat {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            caption(ui, t().repeat_every, p);
+            let mut every = ed.draft.repeat_every.max(1);
+            let range = 1..=crate::model::MAX_REPEAT_EVERY;
+            if ui
+                .add(egui::DragValue::new(&mut every).range(range).speed(0.1))
+                .changed()
+            {
+                ed.draft.repeat_every = if every > 1 { every } else { 0 };
+            }
+            let index = Repeat::ALL.iter().position(|r| *r == repeat).unwrap_or(0);
+            caption(ui, t().repeat_units[index], p);
+        });
+        if repeat == Repeat::Daily {
+            ui.checkbox(&mut ed.draft.repeat_weekdays, t().weekdays_only);
+        }
         caption(ui, t().repeat_hint, p);
     }
 }
@@ -1163,10 +1290,8 @@ fn schedule_summary(ed: &CardEditor) -> Vec<(&'static str, String)> {
             ),
         ));
     }
-    if let Some(repeat) = ed.draft.repeat
-        && let Some(index) = Repeat::ALL.iter().position(|r| *r == repeat)
-    {
-        parts.push((icons::REPEAT, t().repeat_options[index + 1].to_owned()));
+    if let Some(text) = crate::model::repeat_text(&ed.draft) {
+        parts.push((icons::REPEAT, text));
     }
     parts
 }

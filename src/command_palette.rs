@@ -104,6 +104,12 @@ impl LevhaApp {
                 "",
                 Command::Mode(BoardMode::Calendar),
             ),
+            command(
+                icons::TIMELINE,
+                s.timeline,
+                "",
+                Command::Mode(BoardMode::Timeline),
+            ),
             command(icons::TABLE, s.table, "", Command::Mode(BoardMode::Table)),
             command(
                 icons::CHART,

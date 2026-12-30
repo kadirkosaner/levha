@@ -1516,6 +1516,31 @@ impl Board {
         true
     }
 
+    /// Sets the days a card takes, from the timeline. A single day has no
+    /// start of its own.
+    pub fn set_dates(
+        &mut self,
+        project_id: u64,
+        card_id: u64,
+        start: NaiveDate,
+        due: NaiveDate,
+    ) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        let start = (start < due).then_some(start);
+        if card.due == Some(due) && card.start == start {
+            return false;
+        }
+        if card.due != Some(due) {
+            card.snoozed_until = None;
+        }
+        card.due = Some(due);
+        card.start = start;
+        card.tidy_schedule();
+        true
+    }
+
     /// Ticks one checklist item, from the board.
     pub fn tick_check_item(&mut self, project_id: u64, card_id: u64, index: usize) -> bool {
         let Some(item) = self
@@ -2520,6 +2545,25 @@ pub fn schedule_text(card: &Card, today: NaiveDate, long: bool) -> String {
 }
 
 /// "20 Kasım 2026" / "November 20, 2026" in the interface language.
+/// "Every week", "Every 3 days" or "Weekdays only".
+pub fn repeat_text(card: &Card) -> Option<String> {
+    let repeat = card.repeat?;
+    let index = Repeat::ALL.iter().position(|other| *other == repeat)?;
+    let s = crate::i18n::t();
+    let text = if card.repeat_every > 1 {
+        crate::i18n::fill(s.repeat_every_n[index], &[&card.repeat_every])
+    } else if card.repeat_weekdays {
+        return Some(s.weekdays_only.to_owned());
+    } else {
+        s.repeat_options[index + 1].to_owned()
+    };
+    Some(if card.repeat_weekdays {
+        format!("{text} · {}", s.weekdays_only)
+    } else {
+        text
+    })
+}
+
 pub fn format_long(date: NaiveDate) -> String {
     crate::i18n::format_long_in(crate::i18n::current(), date)
 }

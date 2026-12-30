@@ -39,12 +39,27 @@ pub(crate) enum CardOp {
     OpenUrl(String),
     /// Open another card in the same project.
     OpenCard(u64),
+    /// Open a card in some project: the project, then the card.
+    OpenCardIn(u64, u64),
+    AddBlocker(u64),
+    RemoveBlocker(u64),
+    /// Makes the first card part of the second, or of none.
+    SetParent(u64, Option<u64>),
+    /// A new card that is part of this one.
+    NewPart(String),
+    StartTimer,
+    StopTimer,
+    AddTime(u32),
+    RemoveTime(u64),
+    /// Turns a checklist item into a card that is part of this one.
+    ItemToCard(usize),
 }
 
 /// What the sections need to know about the card and its surroundings.
 pub(crate) struct CardContext<'a> {
     /// The card as it is on the board.
     pub card: &'a Card,
+    pub board: &'a crate::model::Board,
     /// The save file, which attachment paths are relative to.
     pub data_path: &'a Path,
     pub today: NaiveDate,

@@ -73,6 +73,7 @@ pub(crate) struct CardDrag {
 pub(crate) enum BoardMode {
     Lists,
     Calendar,
+    Timeline,
     Table,
     Summary,
 }
@@ -122,6 +123,9 @@ pub(crate) struct CardEditor {
     pub editing_note: bool,
     pub focus_note: bool,
     pub new_comment: String,
+    pub links: crate::card_links::LinkTyping,
+    /// The time popup was open in this frame.
+    pub time_open: bool,
 }
 
 impl CardEditor {
@@ -142,6 +146,8 @@ impl CardEditor {
             editing_note: false,
             focus_note: false,
             new_comment: String::new(),
+            links: Default::default(),
+            time_open: false,
         }
     }
 }
@@ -277,9 +283,12 @@ pub struct LevhaApp {
     pub(crate) table_sort: crate::table_view::TableSort,
     /// First day of the month the calendar shows.
     pub(crate) calendar_month: NaiveDate,
+    pub(crate) timeline: crate::timeline_view::Timeline,
     composer: Option<Composer>,
     list_composer: Option<String>,
     list_typing: list_view::ListTyping,
+    /// Cards that have parts, gathered once a frame.
+    with_parts: std::collections::HashSet<u64>,
     /// The day the rules that count days last ran.
     rules_ran: Option<NaiveDate>,
     pub(crate) filter: Filter,
@@ -407,6 +416,7 @@ impl LevhaApp {
             composer: None,
             list_composer: None,
             list_typing: Default::default(),
+            with_parts: Default::default(),
             rules_ran: None,
             filter: Filter::default(),
             desktop,
@@ -419,6 +429,7 @@ impl LevhaApp {
             board_mode: BoardMode::Lists,
             table_sort: Default::default(),
             calendar_month: today.with_day(1).unwrap_or(today),
+            timeline: Default::default(),
             focus_search: false,
             selected: None,
             quick_add_last: None,
@@ -680,6 +691,13 @@ impl eframe::App for LevhaApp {
             self.status_bar(ui);
         }
         self.side_panel(ui);
+        self.with_parts = self
+            .board
+            .projects
+            .values()
+            .flat_map(|project| project.cards.values())
+            .filter_map(|card| card.parent)
+            .collect();
         match self.view {
             View::Board => self.board_panel(ui),
             View::Today => self.today_panel(ui),
