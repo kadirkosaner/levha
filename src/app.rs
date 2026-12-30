@@ -290,6 +290,7 @@ pub struct LevhaApp {
     /// First day of the month the calendar shows.
     pub(crate) calendar_month: NaiveDate,
     pub(crate) timeline: crate::timeline_view::Timeline,
+    pub(crate) table_edit: Option<crate::table_view::CellEdit>,
     composer: Option<Composer>,
     list_composer: Option<String>,
     list_typing: list_view::ListTyping,
@@ -436,6 +437,7 @@ impl LevhaApp {
             table_sort: Default::default(),
             calendar_month: today.with_day(1).unwrap_or(today),
             timeline: Default::default(),
+            table_edit: None,
             focus_search: false,
             selected: None,
             quick_add_last: None,

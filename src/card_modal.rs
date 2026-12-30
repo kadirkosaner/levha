@@ -122,6 +122,7 @@ impl LevhaApp {
         let mut archive = false;
         let mut save_template = false;
         let mut edit_fields = false;
+        let mut print = false;
         let mut deleted = None;
         let mut ops = Vec::new();
 
@@ -288,6 +289,9 @@ impl LevhaApp {
                     if ui.button(t().edit_fields).clicked() {
                         edit_fields = true;
                     }
+                    if ui.button(t().print).clicked() {
+                        print = true;
+                    }
                     ui.separator();
                     if ui
                         .button(t().archive_card)
@@ -424,6 +428,9 @@ impl LevhaApp {
             {
                 ed.draft.repeat = None;
             }
+        }
+        if print {
+            self.print_card(ctx, project_id, ed.id);
         }
         // The estimate box starts from the card's own the next time.
         if !std::mem::take(&mut ed.time_open) {

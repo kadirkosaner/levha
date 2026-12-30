@@ -1592,6 +1592,51 @@ impl Board {
         true
     }
 
+    pub fn rename_card(&mut self, project_id: u64, card_id: u64, title: &str) -> bool {
+        let Some(mut card) = self.card(project_id, card_id).cloned() else {
+            return false;
+        };
+        if title.trim().is_empty() {
+            return false;
+        }
+        card.title = title.to_owned();
+        self.save_card(project_id, &card)
+    }
+
+    /// Sets a custom field on a card; an empty text clears it.
+    pub fn set_field_value(
+        &mut self,
+        project_id: u64,
+        card_id: u64,
+        field: u64,
+        text: &str,
+    ) -> bool {
+        let Some(mut card) = self.card(project_id, card_id).cloned() else {
+            return false;
+        };
+        if text.trim().is_empty() {
+            card.fields.remove(&field);
+        } else {
+            card.fields.insert(field, text.trim().to_owned());
+        }
+        self.save_card(project_id, &card)
+    }
+
+    pub fn hide_table_column(&mut self, project_id: u64, key: &str, hidden: bool) -> bool {
+        let Some(project) = self.projects.get_mut(&project_id) else {
+            return false;
+        };
+        let was = project.table_hidden.iter().any(|other| other == key);
+        if was == hidden {
+            return false;
+        }
+        project.table_hidden.retain(|other| other != key);
+        if hidden {
+            project.table_hidden.push(key.to_owned());
+        }
+        true
+    }
+
     pub fn set_priority(&mut self, project_id: u64, card_id: u64, priority: u8) -> bool {
         let Some(card) = self.card_mut(project_id, card_id) else {
             return false;

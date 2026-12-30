@@ -505,6 +505,10 @@ impl LevhaApp {
             ui.close();
             self.start_csv_export(ui.ctx());
         }
+        if ui.button(t().print).clicked() {
+            self.print_project(ui.ctx(), id);
+            ui.close();
+        }
         let place = self
             .board
             .project_order

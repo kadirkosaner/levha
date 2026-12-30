@@ -24,6 +24,7 @@ pub(crate) enum Command {
     ProjectSettings,
     QuickAdd,
     ExportCsv,
+    Print,
     NewCard,
     Today,
     Archive,
@@ -91,6 +92,7 @@ impl LevhaApp {
                 Command::QuickAdd,
             ),
             command(icons::TABLE, s.csv_button, "", Command::ExportCsv),
+            command(icons::PRINT, s.print, "", Command::Print),
             command(icons::TODAY, s.today, "", Command::Today),
             command(
                 icons::BOARD,
@@ -430,6 +432,11 @@ impl LevhaApp {
             }
             Command::QuickAdd => self.open_quick_add(false),
             Command::ExportCsv => self.start_csv_export(ctx),
+            Command::Print => {
+                if let Some(id) = self.board.active_project_id {
+                    self.print_project(ctx, id);
+                }
+            }
             Command::NewCard => self.start_new_card(),
             Command::Today => self.show_today(),
             Command::Archive => self.open_archive(),

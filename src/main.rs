@@ -20,6 +20,7 @@ mod links;
 mod lists;
 mod markdown;
 mod model;
+mod print;
 mod quick_parse;
 mod reminders;
 mod rules;
