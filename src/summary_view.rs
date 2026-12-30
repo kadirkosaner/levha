@@ -7,8 +7,9 @@ use eframe::egui::{self, Align2, CursorIcon, Frame, Margin, RichText, Sense, Str
 
 use crate::app::LevhaApp;
 use crate::i18n::t;
-use crate::model::{Activity, Card, Column, DueState, Project, format_day};
+use crate::model::{Activity, Board, Card, Column, DueState, Project, format_day};
 use crate::theme::Palette;
+use crate::timelog::clock;
 use crate::widgets::{badge, due_colors, due_icon, medium, semibold};
 
 const WEEKS: usize = 8;
@@ -133,6 +134,70 @@ pub(crate) fn stats(project: &Project, today: NaiveDate) -> Stats {
     stats
 }
 
+/// How many cards the time section names.
+const MOST_WORKED: usize = 8;
+
+/// Time worked, in seconds. The weeks begin on Monday.
+struct TimeStats {
+    this_week: i64,
+    last_week: i64,
+    all: i64,
+    /// This project's cards worked on this week, the most first.
+    cards: Vec<(String, usize)>,
+    /// Every project worked on this week.
+    projects: Vec<(String, usize)>,
+}
+
+fn time_stats(board: &Board, project_id: u64, today: NaiveDate, now: i64) -> TimeStats {
+    let monday = today - Duration::days(i64::from(today.weekday().num_days_from_monday()));
+    let before = monday - Duration::days(7);
+    let mut stats = TimeStats {
+        this_week: 0,
+        last_week: 0,
+        all: 0,
+        cards: Vec::new(),
+        projects: Vec::new(),
+    };
+    for project in board.projects.values() {
+        let own = project.id == project_id;
+        let mut in_project = 0;
+        for card in project.cards.values() {
+            let mut in_week = card.timer_since.map_or(0, |since| (now - since).max(0));
+            if own {
+                stats.all += card.worked(now);
+            }
+            for entry in &card.time_log {
+                let Some(day) = local_date(entry.at) else {
+                    continue;
+                };
+                let seconds = i64::from(entry.seconds);
+                if day >= monday {
+                    in_week += seconds;
+                } else if own && day >= before {
+                    stats.last_week += seconds;
+                }
+            }
+            in_project += in_week;
+            if own && in_week >= 60 {
+                stats.cards.push((card.title.clone(), in_week as usize));
+            }
+        }
+        if own {
+            stats.this_week = in_project;
+        }
+        if in_project >= 60 {
+            stats
+                .projects
+                .push((project.name.clone(), in_project as usize));
+        }
+    }
+    for rows in [&mut stats.cards, &mut stats.projects] {
+        rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    }
+    stats.cards.truncate(MOST_WORKED);
+    stats
+}
+
 /// The top of the chart: the largest count rounded up to 4, 8, 12, 20, 40…
 /// so that half of it is a whole number too.
 fn chart_max(largest: usize) -> usize {
@@ -158,6 +223,7 @@ impl LevhaApp {
             return;
         };
         let stats = stats(project, today);
+        let time = time_stats(&self.board, project_id, today, crate::store::now_unix());
         let mut open = None;
         let mut filter_by = None;
 
@@ -265,6 +331,44 @@ impl LevhaApp {
                         empty_line(ui, p);
                     } else {
                         list_bars(ui, p, &stats.per_list);
+                    }
+                });
+
+                // Time worked.
+                section(ui, p, width, t().time_worked, |ui| {
+                    let time = &time;
+                    if time.all == 0 {
+                        ui.label(
+                            RichText::new(t().no_time_yet)
+                                .size(12.5)
+                                .color(p.text_secondary),
+                        );
+                        return;
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 28.0;
+                        for (label, seconds) in [
+                            (t().time_this_week, time.this_week),
+                            (t().time_last_week, time.last_week),
+                            (t().time_all, time.all),
+                        ] {
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 2.0;
+                                let text = RichText::new(clock(seconds));
+                                ui.label(text.font(semibold(20.0)).color(p.ink));
+                                let text = RichText::new(label);
+                                ui.label(text.size(12.0).color(p.text_secondary));
+                            });
+                        }
+                    });
+                    for (title, rows) in [
+                        (t().time_by_card, &time.cards),
+                        (t().time_by_project, &time.projects),
+                    ] {
+                        if !rows.is_empty() {
+                            crate::widgets::overline(ui, title, p);
+                            bars(ui, p, rows, |seconds| clock(seconds as i64));
+                        }
                     }
                 });
 
@@ -392,6 +496,10 @@ fn weekly_chart(ui: &mut egui::Ui, p: Palette, weekly: &[(NaiveDate, usize)], to
 }
 
 fn list_bars(ui: &mut egui::Ui, p: Palette, lists: &[(String, usize)]) {
+    bars(ui, p, lists, |count| count.to_string());
+}
+
+fn bars(ui: &mut egui::Ui, p: Palette, lists: &[(String, usize)], shown: impl Fn(usize) -> String) {
     let largest = lists
         .iter()
         .map(|(_, count)| *count)
@@ -410,7 +518,7 @@ fn list_bars(ui: &mut egui::Ui, p: Palette, lists: &[(String, usize)]) {
         });
         let track = egui::Rect::from_min_max(
             egui::pos2(rect.left() + name_width, rect.center().y - 5.0),
-            egui::pos2(rect.right() - 36.0, rect.center().y + 5.0),
+            egui::pos2(rect.right() - 48.0, rect.center().y + 5.0),
         );
         painter.rect_filled(track, 5, p.hover);
         if *count > 0 {
@@ -426,7 +534,7 @@ fn list_bars(ui: &mut egui::Ui, p: Palette, lists: &[(String, usize)]) {
         painter.text(
             egui::pos2(rect.right(), rect.center().y),
             Align2::RIGHT_CENTER,
-            count.to_string(),
+            shown(*count),
             medium(12.5),
             p.ink,
         );

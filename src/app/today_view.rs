@@ -49,13 +49,38 @@ impl LevhaApp {
         items
     }
 
-    /// Late and close cards from every project, in date order.
+    /// The cards picked for today, in their own order.
+    fn my_day_items(&self) -> Vec<TodayItem> {
+        self.board
+            .my_day
+            .iter()
+            .filter_map(|id| {
+                let (project_id, card) = self.board.find_card(*id)?;
+                let project = &self.board.projects[&project_id];
+                let column = &project.columns[&project.column_of(*id)?];
+                Some(TodayItem {
+                    project_id,
+                    color: chrome::project_color(project),
+                    project: project.name.clone(),
+                    column: column.title.clone(),
+                    card: card.clone(),
+                    state: card.due_state(self.today).unwrap_or(DueState::Later),
+                })
+            })
+            .collect()
+    }
+
+    /// The cards picked for today, then late and close ones from every
+    /// project in date order.
     pub(super) fn today_panel(&mut self, ui: &mut egui::Ui) {
         let p = self.palette;
         let ctx = &ui.ctx().clone();
         let week = self.today + chrono::Duration::days(6);
-        let items = self.dated_items(week);
+        let mine = self.my_day_items();
+        let mut items = self.dated_items(week);
+        items.retain(|item| !self.board.my_day.contains(&item.card.id));
         let mut asked = None;
+        let mut place = None;
         egui::CentralPanel::default()
             .frame(Frame::new().fill(p.board).inner_margin(Margin {
                 left: 24,
@@ -74,22 +99,26 @@ impl LevhaApp {
                     );
                 });
                 ui.add_space(8.0);
-                if items.is_empty() {
-                    ui.add_space(60.0);
-                    ui.vertical_centered(|ui| {
-                        ui.label(
-                            RichText::new(t().today_empty)
-                                .font(semibold(15.0))
-                                .color(p.ink),
-                        );
-                        ui.label(RichText::new(t().today_empty_hint).color(p.text_secondary));
-                    });
-                    return;
-                }
                 ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.set_max_width(780.0_f32.min(ui.available_width()));
+                        let mut carried = None;
+                        let top = ui.cursor().top();
+                        group_title(ui, t().my_day, mine.len(), p);
+                        if mine.is_empty() {
+                            hint_box(ui, t().my_day_hint, p);
+                        }
+                        let mut rows = Vec::with_capacity(mine.len());
+                        for item in &mine {
+                            let answer = today_row(ui, item, &self.board, self.today, true, p);
+                            rows.push(answer.rect);
+                            carried = carried.or(answer.carried.map(|end| (item.card.id, end)));
+                            if let Some(command) = answer.command {
+                                asked = Some((item.project_id, item.card.id, command));
+                            }
+                        }
+                        let bottom = ui.cursor().top() + 8.0;
                         let tomorrow = self.today + chrono::Duration::days(1);
                         let day = |item: &TodayItem| item.card.due.unwrap_or(self.today);
                         for (index, title) in
@@ -97,7 +126,7 @@ impl LevhaApp {
                                 .into_iter()
                                 .enumerate()
                         {
-                            let rows: Vec<&TodayItem> = items
+                            let group: Vec<&TodayItem> = items
                                 .iter()
                                 .filter(|item| {
                                     index
@@ -109,31 +138,101 @@ impl LevhaApp {
                                         }
                                 })
                                 .collect();
-                            if rows.is_empty() {
+                            if group.is_empty() {
                                 continue;
                             }
-                            ui.add_space(8.0);
-                            ui.horizontal(|ui| {
-                                overline(ui, title, p);
-                                count_pill(ui, &rows.len().to_string(), p.text_secondary, p.chip);
-                            });
-                            ui.add_space(2.0);
-                            for item in rows {
-                                let project = &self.board.projects[&item.project_id];
+                            group_title(ui, title, group.len(), p);
+                            for item in group {
                                 // The day is in the group's title already.
                                 let dated = index == 0 || index == 3;
-                                let command = today_row(ui, item, project, self.today, dated, p);
-                                if let Some(command) = command {
+                                let answer = today_row(ui, item, &self.board, self.today, dated, p);
+                                carried = carried.or(answer.carried.map(|end| (item.card.id, end)));
+                                if let Some(command) = answer.command {
                                     asked = Some((item.project_id, item.card.id, command));
                                 }
                             }
                         }
+                        if items.is_empty() && mine.is_empty() {
+                            ui.add_space(40.0);
+                            ui.vertical_centered(|ui| {
+                                let title = RichText::new(t().today_empty);
+                                ui.label(title.font(semibold(15.0)).color(p.ink));
+                                let hint = RichText::new(t().today_empty_hint);
+                                ui.label(hint.color(p.text_secondary));
+                            });
+                        }
+
+                        // A row carried over My day lands between its rows.
+                        let Some((card, dropped)) = carried else {
+                            return;
+                        };
+                        let Some(pointer) = ui.ctx().pointer_interact_pos() else {
+                            return;
+                        };
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                        if !(top..=bottom).contains(&pointer.y) {
+                            return;
+                        }
+                        let gap = rows
+                            .iter()
+                            .position(|row| pointer.y < row.center().y)
+                            .unwrap_or(rows.len());
+                        let y = match (rows.get(gap), rows.last()) {
+                            (Some(row), _) => row.top() - 2.0,
+                            (None, Some(row)) => row.bottom() + 2.0,
+                            (None, None) => bottom - 12.0,
+                        };
+                        let line = Stroke::new(2.0, p.focus);
+                        ui.painter().hline(ui.max_rect().x_range(), y, line);
+                        if dropped {
+                            let from = mine.iter().position(|item| item.card.id == card);
+                            let to = gap - usize::from(from.is_some_and(|from| from < gap));
+                            place = Some((card, to));
+                        }
                     });
             });
+        if let Some((card, to)) = place
+            && self.board.place_in_my_day(card, to)
+        {
+            self.touch();
+        }
         if let Some((project_id, card_id, command)) = asked {
             self.run_card_command(ctx, project_id, card_id, command);
         }
     }
+}
+
+fn group_title(ui: &mut egui::Ui, title: &str, count: usize, p: Palette) {
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        overline(ui, title, p);
+        if count > 0 {
+            count_pill(ui, &count.to_string(), p.text_secondary, p.chip);
+        }
+    });
+    ui.add_space(2.0);
+}
+
+fn hint_box(ui: &mut egui::Ui, text: &str, p: Palette) {
+    let font = egui::FontId::proportional(13.0);
+    let width = ui.available_width();
+    let words = ui
+        .painter()
+        .layout(text.to_owned(), font, p.text_secondary, width - 28.0);
+    let size = vec2(width, words.size().y + 24.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let line = Stroke::new(1.0, p.line_strong);
+    ui.painter()
+        .rect_stroke(rect, 8, line, egui::StrokeKind::Inside);
+    ui.painter()
+        .galley(rect.min + vec2(14.0, 12.0), words, p.text_secondary);
+}
+
+struct RowAnswer {
+    command: Option<CardCommand>,
+    rect: Rect,
+    /// The row is being dragged; true when it was let go in this frame.
+    carried: Option<bool>,
 }
 
 /// One card in the Today view: a circle that ticks it off, its title, and
@@ -141,15 +240,19 @@ impl LevhaApp {
 fn today_row(
     ui: &mut egui::Ui,
     item: &TodayItem,
-    project: &crate::model::Project,
+    board: &Board,
     today: NaiveDate,
     dated: bool,
     p: Palette,
-) -> Option<CardCommand> {
+) -> RowAnswer {
     let mut command = None;
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::click());
+    let size = vec2(ui.available_width(), 42.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
+    let carried = (response.dragged() || response.drag_stopped()).then(|| response.drag_stopped());
+    let picked = board.my_day.contains(&item.card.id);
+    let done = item.card.due_done;
     let painter = ui.painter().clone();
-    let ground = if response.contains_pointer() {
+    let ground = if response.contains_pointer() || carried == Some(false) {
         p.hover
     } else {
         p.card
@@ -171,24 +274,51 @@ fn today_row(
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(t().mark_done);
-    let color = if tick.hovered() {
+        .on_hover_text(if done { t().mark_undone } else { t().mark_done });
+    let color = if done || tick.hovered() {
         p.success
     } else {
         p.text_tertiary
     };
     painter.circle_stroke(ring.center(), 8.0, Stroke::new(1.5, color));
-    if tick.hovered() {
+    if done || tick.hovered() {
         let (middle, mark) = (egui::Align2::CENTER_CENTER, icons::CHECK);
         painter.text(ring.center(), middle, mark, icons::font(11.0), color);
     }
 
     // From the right: the place, then the date, then what is left is the title's.
     let small = egui::FontId::proportional(12.0);
+    let star = Rect::from_center_size(pos2(rect.right() - 20.0, y), vec2(28.0, 28.0));
+    let star = ui
+        .interact(
+            star,
+            Id::unique(("today-star", item.project_id, item.card.id)),
+            Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(if picked {
+            t().remove_from_my_day
+        } else {
+            t().add_to_my_day
+        });
+    let color = if picked {
+        p.warning
+    } else if star.hovered() {
+        p.ink
+    } else {
+        p.text_tertiary
+    };
+    painter.text(
+        star.rect.center(),
+        egui::Align2::CENTER_CENTER,
+        icons::STAR,
+        icons::font(15.0),
+        color,
+    );
     let place = format!("{} · {}", item.project, item.column);
     let room = (rect.width() * 0.38).min(280.0);
     let place = crate::widgets::one_line(&painter, &place, small.clone(), p.text_secondary, room);
-    let mut right = rect.right() - 14.0 - place.size().x;
+    let mut right = rect.right() - 42.0 - place.size().x;
     painter.galley(
         pos2(right, y - place.size().y / 2.0),
         place,
@@ -222,18 +352,29 @@ fn today_row(
     }
     let left = ring.right() + 6.0;
     let font = egui::FontId::proportional(14.0);
-    let title = crate::widgets::one_line(&painter, &item.card.title, font, p.ink, right - left);
-    painter.galley(pos2(left, y - title.size().y / 2.0), title, p.ink);
+    let ink = if done { p.text_tertiary } else { p.ink };
+    let title = crate::widgets::one_line(&painter, &item.card.title, font, ink, right - left);
+    let end = left + title.size().x;
+    painter.galley(pos2(left, y - title.size().y / 2.0), title, ink);
+    if done {
+        painter.hline(left..=end, y, Stroke::new(1.0, ink));
+    }
 
     response.context_menu(|ui| {
-        command = card_menu(ui, project, item.card.id, today, p);
+        command = card_menu(ui, board, item.card.id, today, p);
     });
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if tick.clicked() {
         command = Some(CardCommand::ToggleDone);
+    } else if star.clicked() {
+        command = Some(CardCommand::ToggleMyDay);
     } else if response.clicked() {
         command = Some(CardCommand::Open);
     }
     ui.add_space(1.0);
-    command
+    RowAnswer {
+        command,
+        rect,
+        carried,
+    }
 }

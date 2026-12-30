@@ -1516,6 +1516,14 @@ impl Board {
         true
     }
 
+    pub fn set_priority(&mut self, project_id: u64, card_id: u64, priority: u8) -> bool {
+        let Some(card) = self.card_mut(project_id, card_id) else {
+            return false;
+        };
+        let priority = priority.min(MAX_PRIORITY);
+        std::mem::replace(&mut card.priority, priority) != priority
+    }
+
     /// Sets the days a card takes, from the timeline. A single day has no
     /// start of its own.
     pub fn set_dates(

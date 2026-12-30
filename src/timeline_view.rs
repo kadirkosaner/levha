@@ -255,7 +255,7 @@ impl LevhaApp {
                             );
                         }
                         line.context_menu(|ui| {
-                            if let Some(command) = card_menu(ui, project, id, today, p) {
+                            if let Some(command) = card_menu(ui, &self.board, id, today, p) {
                                 asks.push(Ask::Card(id, command));
                             }
                         });

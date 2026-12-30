@@ -46,6 +46,7 @@ mod list_view;
 mod project_settings;
 pub(crate) use project_settings::ProjectSection;
 mod quick_add;
+mod rules_ui;
 mod sync_host;
 mod today_view;
 

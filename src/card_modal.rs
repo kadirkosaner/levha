@@ -685,7 +685,7 @@ fn body(
 
     let mut deleted = None;
     if ed.show_checklist || !ed.draft.checklist.is_empty() {
-        deleted = checklist(ui, ed, p);
+        deleted = checklist(ui, ed, today, p, card_ops);
         ui.add_space(GAP);
     }
     if card_links::has_links(cx) {
@@ -793,7 +793,13 @@ fn add_item(ed: &mut CardEditor) {
 }
 
 /// The checklist. Returns what to say when something was deleted from it.
-fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'static str> {
+fn checklist(
+    ui: &mut egui::Ui,
+    ed: &mut CardEditor,
+    today: NaiveDate,
+    p: Palette,
+    ops: &mut Vec<CardOp>,
+) -> Option<&'static str> {
     let total = ed.draft.checklist.len();
     let done = ed.draft.checklist.iter().filter(|item| item.done).count();
     let mut deleted = false;
@@ -831,14 +837,33 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
     }
     let mut remove = None;
     let mut next = None;
+    let mut to_card = None;
+    let mut carried: Option<(usize, bool)> = None;
+    let mut rows: Vec<egui::Rect> = Vec::with_capacity(total);
     let card = ed.id;
     let width = ui.available_width();
     ui.spacing_mut().item_spacing.y = 5.0;
     for (index, item) in ed.draft.checklist.iter_mut().enumerate() {
         let row = ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
+            let (grip, _) = ui.allocate_exact_size(vec2(12.0, 24.0), Sense::hover());
+            let grip = ui
+                .interact(grip, Id::unique(("check-grip", card, index)), Sense::drag())
+                .on_hover_cursor(egui::CursorIcon::Grab)
+                .on_hover_text(t().drag_to_order);
+            if grip.dragged() || grip.drag_stopped() {
+                carried = Some((index, grip.drag_stopped()));
+            }
             ui.checkbox(&mut item.done, "");
             let color = if item.done { p.text_secondary } else { p.ink };
+            let date = item.due.map(|due| crate::model::format_day(due, today));
+            let date = date.map(|text| {
+                let late = !item.done && item.due.is_some_and(|due| due < today);
+                let color = if late { p.danger } else { p.text_secondary };
+                ui.painter()
+                    .layout_no_wrap(text, egui::FontId::proportional(12.0), color)
+            });
+            let date_room = date.as_ref().map_or(0.0, |date| date.size().x + 10.0);
             let edit = ui.add(
                 TextEdit::multiline(&mut item.text)
                     .id(check_item_id(card, index))
@@ -848,7 +873,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
                     .desired_rows(1)
                     .return_key(None)
                     .text_color(color)
-                    .desired_width(width - 62.0),
+                    .desired_width(width - 82.0 - date_room),
             );
             if edit.changed() {
                 item.text = item.text.replace(['\n', '\r'], " ");
@@ -856,22 +881,90 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
             if edit.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                 next = Some(index + 1);
             }
+            (date, grip)
         });
-        // The ✕ shows on the row under the pointer; its room is always kept.
+        // The handle and the menu show on the row under the pointer; their
+        // room is always kept.
         let line = row.response.rect.with_max_x(ui.max_rect().right());
-        if ui.rect_contains_pointer(line) {
+        rows.push(line);
+        let (date, grip) = row.inner;
+        if let Some(date) = date {
+            let place = egui::pos2(line.right() - 32.0 - date.size().x, line.top() + 6.0);
+            ui.painter().galley(place, date, p.text_secondary);
+        }
+        let menu = Id::unique(("check-menu", card, index));
+        let menu_open = egui::Popup::is_id_open(ui.ctx(), menu);
+        let hovered = ui.rect_contains_pointer(line);
+        if hovered || grip.dragged() {
+            ui.painter().text(
+                grip.rect.center(),
+                egui::Align2::CENTER_CENTER,
+                icons::GRIP,
+                icons::font(13.0),
+                p.text_tertiary,
+            );
+        }
+        if hovered || menu_open {
             let place = egui::Rect::from_min_size(
                 egui::pos2(line.right() - 26.0, line.top()),
                 vec2(24.0, 24.0),
             );
             let mut corner = ui.new_child(egui::UiBuilder::new().max_rect(place));
-            if small_icon(&mut corner, icons::CLOSE, p)
-                .on_hover_text(t().delete_item)
-                .clicked()
-            {
-                remove = Some(index);
-            }
+            let button = small_icon(&mut corner, icons::CHEVRON_DOWN, p);
+            egui::Popup::from_toggle_button_response(&button)
+                .id(menu)
+                .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+                .width(236.0)
+                .show(|ui| {
+                    ui.set_width(236.0);
+                    overline(ui, t().item_date, p);
+                    if let Some(day) = calendar(ui, &mut ed.month, item.due, today, p) {
+                        item.due = Some(day);
+                        ui.close();
+                    }
+                    if item.due.is_some() && quiet_button(ui, t().remove_date, p.ink).clicked() {
+                        item.due = None;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if quiet_button(ui, t().item_to_card, p.ink).clicked() {
+                        to_card = Some(index);
+                        ui.close();
+                    }
+                    if quiet_button(ui, t().delete_item, p.danger).clicked() {
+                        remove = Some(index);
+                        ui.close();
+                    }
+                });
         }
+    }
+    if let Some((from, dropped)) = carried
+        && let Some(pointer) = ui.ctx().pointer_interact_pos()
+    {
+        // The gap the item would land in, counted with the item still there.
+        let gap = rows
+            .iter()
+            .position(|row| pointer.y < row.center().y)
+            .unwrap_or(rows.len());
+        let y = match rows.get(gap) {
+            Some(row) => row.top() - 2.0,
+            None => rows[rows.len() - 1].bottom() + 2.0,
+        };
+        let stroke = Stroke::new(2.0, p.focus);
+        ui.painter().hline(rows[from].x_range(), y, stroke);
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        if dropped {
+            let to = if gap > from { gap - 1 } else { gap };
+            let item = ed.draft.checklist.remove(from);
+            ed.draft.checklist.insert(to, item);
+            forget_typing(ui.ctx(), card, from.min(to)..total);
+        }
+    }
+    if let Some(index) = to_card
+        && !ed.draft.checklist[index].text.trim().is_empty()
+    {
+        ops.push(CardOp::ItemToCard(index));
+        forget_typing(ui.ctx(), card, index..total);
     }
     if let Some(index) = next {
         if index < total {
@@ -882,15 +975,7 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
     }
     let deleted = remove.map(|index| {
         ed.draft.checklist.remove(index);
-        // The rows below move up one box; Ctrl+Z there must not bring back
-        // what another item said.
-        for row in index..total {
-            let id = check_item_id(card, row);
-            if let Some(mut state) = TextEdit::load_state(ui.ctx(), id) {
-                state.clear_undoer();
-                state.store(ui.ctx(), id);
-            }
-        }
+        forget_typing(ui.ctx(), card, index..total);
         t().item_deleted
     });
     if total < MAX_CHECK_ITEMS {
@@ -922,6 +1007,18 @@ fn checklist(ui: &mut egui::Ui, ed: &mut CardEditor, p: Palette) -> Option<&'sta
         }
     }
     deleted
+}
+
+/// Items moved to other rows' boxes: Ctrl+Z there must not bring back what
+/// another item said.
+fn forget_typing(ctx: &egui::Context, card: u64, rows: std::ops::Range<usize>) {
+    for row in rows {
+        let id = check_item_id(card, row);
+        if let Some(mut state) = TextEdit::load_state(ctx, id) {
+            state.clear_undoer();
+            state.store(ctx, id);
+        }
+    }
 }
 
 /// A checklist row's text box. It names the card, because a box keeps its own

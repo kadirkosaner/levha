@@ -64,6 +64,21 @@ impl LevhaApp {
                     {
                         self.show_today();
                     }
+                    if let Some((project, card)) = self.board.running_timer()
+                        && let Some(on) = self.board.card(project, card)
+                    {
+                        let name: String = on.title.chars().take(40).collect();
+                        if status_item(
+                            ui,
+                            icons::TIMER,
+                            &fill(t().timer_running, &[&name]),
+                            p.text_secondary,
+                        )
+                        .clicked()
+                        {
+                            self.open_card_in(project, card);
+                        }
+                    }
                     if filtering {
                         ui.label(small(fill(t().matches, &[&self.matching_cards()])));
                         if status_item(ui, icons::CLOSE, t().clear_filter, p.text_secondary)

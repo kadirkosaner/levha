@@ -507,7 +507,7 @@ impl LevhaApp {
                                         response.context_menu(|ui| {
                                             let id = row_data.id;
                                             if let Some(command) =
-                                                card_menu(ui, project, id, today, p)
+                                                card_menu(ui, &self.board, id, today, p)
                                             {
                                                 asked = Some((id, command));
                                             }

@@ -1087,6 +1087,8 @@ impl LevhaApp {
         response.context_menu(|ui| {
             let menu = CardMenu {
                 card,
+                board: &self.board,
+                project: self.board.active_project_id.unwrap_or(0),
                 labels,
                 lists,
                 list,
